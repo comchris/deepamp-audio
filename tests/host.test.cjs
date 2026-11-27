@@ -21085,7 +21085,13 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // T-565 (2026-10-17): a row whose INFORMATIVE name is long on purpose, so the soft limit is measured and not
     // assumed. The stem is 130 characters, which is past the 100-character finished-name limit the operator set.
     const LONG468 = `${SUITE_STORE}/takes/ap-1004_deep-voice-model_long-voice-name_a-take-whose-describing-words-run-well-past-the-soft-limit-of-a-name.wav`;
-    const TWIN468 = `${SUITE_STORE}/dl_tmp/ap-1001.ogg`;
+    // T-468 first measured the twin by its exact name, because its name used to be the row id plus the
+    // format. Since the 2026-11-27 pass a twin is named PER REQUEST — two downloads of one row are two
+    // files, because a browser opening several range connections for one download ran ffmpeg twice at one
+    // path and each read removed the other's file mid-flight. The claim these assertions test is
+    // unchanged, and re-expressed rather than relaxed (AGENTS 8.5): the twin sits inside the scratch
+    // directory, it carries the row it came from, and it is gone once its bytes are in memory.
+    const TWIN_DIR468 = `${SUITE_STORE}/dl_tmp/`;
     const seed468 = {
       version: 2, endpoints: LANE909, counter: 1003,
       playlist: [
@@ -21179,16 +21185,27 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const conv468 = (m468.L.bag.conversions468 || [])[0] || {};
     ok('T-468 (the ruling-s own words, "transcode into copy for the user on DL request"): the download hands out a converted copy in the configured container, read as a real file with real bytes',
       dl468.code === 200 && String(dl468.headers['Content-Type']) === 'audio/ogg'
-      && String(dl468.body).indexOf('FAKEAUDIO') === 0 && conv468.src === TAKE468 && conv468.out === TWIN468,
+      && String(dl468.body).indexOf('FAKEAUDIO') === 0 && conv468.src === TAKE468
+      && String(conv468.out || '').indexOf(TWIN_DIR468) === 0 && String(conv468.out || '').indexOf('ap-1001') >= 0,
       { code: dl468.code, ctype: dl468.headers['Content-Type'], src: conv468.src, out: conv468.out, bytes: String(dl468.body).length });
     ok('T-468 (the half that matters most): the STORED file is byte-for-byte what it was. The conversion wrote a different path, and the row-s own file was never the output of anything',
       m468.L.bag.fsMap[TAKE468] === storedBefore468 && conv468.out !== TAKE468
       && String(m468.L.bag.fsMap[TAKE468]).indexOf('RIFF-WAVE-STORED-BYTES') === 0,
       { stored_unchanged: m468.L.bag.fsMap[TAKE468] === storedBefore468, stored_path: TAKE468, twin_path: conv468.out });
     ok('T-468 (the "on the fly to tmp" the user asked for): the twin is removed once its bytes are in memory, so a download leaves nothing behind in the store',
-      m468.L.bag.fsMap[TWIN468] === undefined
-      && m468.L.bag.shellCalls.some(function (c468) { return String(c468) === "rm -f '" + TWIN468 + "'"; }),
-      { twin_left: m468.L.bag.fsMap[TWIN468] !== undefined, removed_by: "rm -f '" + TWIN468 + "'" });
+      conv468.out && m468.L.bag.fsMap[conv468.out] === undefined
+      && m468.L.bag.shellCalls.some(function (c468) { return String(c468) === "rm -f '" + conv468.out + "'"; }),
+      { twin: conv468.out, twin_left: m468.L.bag.fsMap[conv468.out] !== undefined,
+        removed_by: "rm -f '" + conv468.out + "'" });
+    const dl468b = await call(m468.audio, '/deepamp/ap-1001?dl=1', 'GET');
+    const conv468b = (m468.L.bag.conversions468 || [])[1] || {};
+    ok('the twin is named per request, not per row (found in the 2026-11-27 review pass): a SECOND download of the SAME row writes a DIFFERENT scratch file, so two concurrent downloads of one row cannot delete or overwrite each other mid-read — and this one is removed too',
+      dl468b.code === 200 && String(dl468b.body).indexOf('FAKEAUDIO') === 0
+      && !!conv468b.out && conv468b.out !== conv468.out
+      && String(conv468b.out).indexOf(TWIN_DIR468) === 0
+      && m468.L.bag.fsMap[conv468b.out] === undefined
+      && m468.L.bag.shellCalls.some(function (c468) { return String(c468) === "rm -f '" + conv468b.out + "'"; }),
+      { first_twin: conv468.out, second_twin: conv468b.out, code: dl468b.code });
 
     const mF468 = mk468({ convertFail468: true });
     await tick(60);
@@ -26460,6 +26477,78 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       ok('T-934 no document pointer leaves the package: ' + k934 + ' does not appear in a tracked document',
         hits934[k934].length === 0, hits934[k934].slice(0, 6));
     });
+  }
+
+  // ===== 2026-11-27: four small gates a review of this package found (TODOS part one 127-137, pass 1) =====
+  // The review was run through a cloud model at the operator-s request; every point was re-read in this tree
+  // before it was filed (scratch/review_verification_20261127.md), and only the ones that cannot change what a
+  // working call accepts were fixed in this pass. The path-ROOT question is deliberately not closed here.
+  {
+    const SRC937 = require('fs').readFileSync(LIB, 'utf8');
+
+    // (1) The pump that never pumped. pump(fn) opens with `queues[fn]`, so a call with no argument resolves to
+    // queues[undefined] and returns before the walk. Two of the three sites sit in the retry continuation, which
+    // runs a microtask AFTER the runner completion has already drained, so nothing else drains them. The
+    // queued-cancel is the one with no drain anywhere: finishJob does not pump, and a row dequeued before
+    // dispatch never reaches a runner completion — and the pump rule lets a batch part go precisely once its
+    // predecessor has LEFT the queue.
+    ok('no pump() is called without the lane it belongs to: every call statement in the host half names its fn',
+      !/\bpump\(\s*\)\s*;/.test(SRC937), { bare_calls: (SRC937.match(/\bpump\(\s*\)\s*;/g) || []).length });
+    const recov937 = (SRC937.match(/function scheduleBatchRecovery383[\s\S]*?\n  \}\n/) || [''])[0];
+    const cancel937 = (SRC937.match(/function cancelJob[\s\S]*?\n  \}\n/) || [''])[0];
+    const finish937 = (SRC937.match(/function finishJob[\s\S]*?\n  \}\n/) || [''])[0];
+    ok('the batch-recovery ladder drains at all three of its exits and the queued-cancel drains once, while finishJob still does NOT pump - which is why those exits owe the drain, and a refactor that moves the ladder cannot drop it silently',
+      (recov937.match(/pump\(job\.fn\);/g) || []).length === 3
+      && (cancel937.match(/pump\(job\.fn\);/g) || []).length === 1
+      && !!recov937 && !!cancel937 && !!finish937 && !/pump\(/.test(finish937),
+      { ladder: (recov937.match(/pump\(job\.fn\);/g) || []).length, cancel: (cancel937.match(/pump\(job\.fn\)/g) || []).length,
+        finish_pumps: /pump\(/.test(finish937) });
+
+    // (2) The request body had no ceiling: every cap this package has (a batch document at 2 MiB, one take at
+    // 4 000 characters, a path at 512) is applied after the whole body is in memory and parsed, and a caller
+    // that sends no Origin is not gated by the origin door at all.
+    const B937 = makeCtx();
+    mod.apply(B937.ctx);
+    const apiB937 = B937.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    const big937 = await call(apiB937, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1', text: 'x'.repeat(9 * 1024 * 1024) });
+    const bigJ937 = JSON.parse(big937.body || '{}');
+    ok('a request body over the ceiling is refused with 413 and both numbers before any verb runs, and the refusal names the largest body the lane does take',
+      big937.code === 413 && bigJ937.max_bytes === 8 * 1024 * 1024 && /batch document of 2097152 bytes/.test(String(bigJ937.error)),
+      { code: big937.code, body: String(big937.body).slice(0, 160) });
+    const near937 = await call(apiB937, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1', text: 'y'.repeat(7 * 1024 * 1024) });
+    ok('a body under the ceiling is NOT refused by it - the ceiling sits above the largest body this lane can legitimately receive, so nothing that works today is cut by it',
+      near937.code !== 413, { code: near937.code });
+    B937.bag.release();
+
+    // (3) The download twin was named by the row, so two downloads of one row were one path.
+    ok('the download twin path carries a per-request counter, not the row alone',
+      /var twinPath468 = DL_TMP_DIR468 \+ '\/' \+ job\.id \+ '-' \+ \(\+\+dlTmpSeq937\)/.test(SRC937), null);
+
+    // (4) A restored path was the only field the restore handed back with no gate, in a block that states the
+    // state file is on-disk state and not a trust boundary. What is refused is the traversal shape a prefixed
+    // comparison is fooled by; which roots are legitimate is a separate, unanswered question.
+    const GOOD937 = `${SUITE_STORE}/wavtest/ap-9501.wav`;
+    const BAD937 = `${SUITE_STORE}/wavtest/../../../../etc/passwd`;
+    const RS937 = makeCtx();
+    RS937.bag.fsMap[STATE] = JSON.stringify({ playlist: [
+      { id: 'ap-9501', fn: 'tts', kind: 'tts', status: 'ok', output_path: GOOD937, created: 1, ended: 2 },
+      { id: 'ap-9502', fn: 'tts', kind: 'tts', status: 'ok', output_path: BAD937, file_path: '/x/../../y.wav', created: 1, ended: 2 },
+    ] });
+    mod.apply(RS937.ctx);
+    const apiR937 = RS937.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const audioR937 = RS937.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
+    const rows937 = JSON.parse((await call(apiR937, '/api/deepamp/playlist_list?page_size=20', 'GET')).body).items || [];
+    const good937 = rows937.find(function (x) { return x.id === 'ap-9501'; }) || {};
+    const bad937 = rows937.find(function (x) { return x.id === 'ap-9502'; }) || {};
+    ok('a path restored from the state file is treated exactly as its neighbours are: a normal path comes back untouched, so no real row is affected',
+      good937.output_path === GOOD937, { output_path: good937.output_path });
+    ok('a traversal path is not carried back in, and the row itself survives the refusal (this is a gate on a path, not a deletion of a record)',
+      !!bad937.id && !bad937.output_path && !bad937.file_path, { row: { id: bad937.id, out: bad937.output_path, file: bad937.file_path } });
+    const serve937 = await call(audioR937, '/deepamp/ap-9502', 'GET');
+    ok('and the media route can no longer be pointed at an arbitrary file by a hand-edited state file: the row answers it has no file, and nothing outside is read',
+      serve937.code === 404, { code: serve937.code, body: String(serve937.body).slice(0, 120) });
+    RS937.bag.release();
   }
 
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
