@@ -949,9 +949,9 @@ function host(url, opts) {
         // T-743 (2026-11-07): the host's own words for this switch now name the store, at the operator's word
         // ("7.3 yes, fix"). This stand-in answer is kept in step with lib/index.js so the panel is rendered
         // against what the host really answers.
-        applies_to: 'the typed-path import door \u2014 a file whose path is outside the store',
+        applies_to: 'every door that takes a file path \u2014 for a file outside the store',
         default_is: 'off \u2014 a fresh install gets no door to files outside the store',
-        what_it_does_not_touch: 'a path inside the store (always accepted), the upload door, the stream door, and every file check (extension, header against name, size, measured duration) \u2014 those run either way',
+        what_it_does_not_touch: 'a path inside the store (always accepted), a "." or ".." segment (always refused, switch or no switch), the upload door, the stream door, and every file check (extension, header against name, size, measured duration) \u2014 those run either way',
       };
     } else {
       const ib458 = JSON.parse(String((opts && opts.body) || '{}'));

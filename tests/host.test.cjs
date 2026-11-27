@@ -14981,7 +14981,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('METRICS 256 (d) ' + JSON.stringify({ row: d1.error, path: d2.error, count: d3.error, gain: d4.error, cmds: D.mixCmd().length }));
     ok('T-256 (d): every layer must be a row that rendered ok or a path inside the plugin output tree, the layer count is capped, and an out-of-range gain is refused before ffmpeg is built:',
       d1.ok === false && /ap-0004 is error/.test(d1.error || '')
-      && d2.ok === false && /outside the plugin output tree/.test(d2.error || '')
+      && d2.ok === false && /cannot be read here[\s\S]{0,240}import_outside_store/.test(d2.error || '')
       && d3.ok === false && /at most 12/.test(d3.error || '')
       && d4.ok === false && /bed_gain must be a number 0\.\.4/.test(d4.error || '')
       && D.mixCmd().length === 0,
@@ -15056,11 +15056,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   {
     const SRC257 = require('fs').readFileSync(LIB, 'utf8');
     const T257 = `${SUITE_STORE}/tts`;
-    const VID = '/home/deepamp-test/downloads/strek6_scene01.mp4';
+    // The fixture video used to sit outside the plugin store, because until 2026-11-27 this door took any
+    // absolute path on the host and wrote its output beside it. It now answers the same rule as every other
+    // path door — inside the store, or outside it only where `import_outside_store` declares that this lane
+    // may take a file outside the store — so the fixture sits inside it, and the outside case is tested on
+    // its own terms in (g) below: refused without the declaration, taken with it.
+    const VID = `${SUITE_STORE}/downloads/strek6_scene01.mp4`;
     const BEDV = T257 + '/ap-0001_instrumental.wav';
     const MIXV = T257 + '/ap-0001_mix_ap-0005.wav';
     const RENDER = T257 + '/ap-0002_breeze-tts_seth_mayers.wav';
-    const WEBM = '/home/deepamp-test/projects/white.webm';
+    const WEBM = `${SUITE_STORE}/projects/white.webm`;
     const mk257 = function (opts) {
       opts = opts || {};
       const seed = { version: 3,
@@ -15099,7 +15104,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       r1.ok === true && A.remuxCmd().length === 1 && A.vprobe() === 1
       && /-map 0:v -map 1:a -c:v copy -c:a aac/.test(cmdA)
       && cmdA.indexOf("-i '" + VID + "'") === cmdA.indexOf('-i ') && cmdA.indexOf("-i '" + RENDER + "'") > 0
-      && r1.output_path === '/home/deepamp-test/downloads/strek6-scene01_dubbed_ap-0005.mp4'
+      && r1.output_path === `${SUITE_STORE}/downloads/strek6-scene01_dubbed_ap-0005.mp4`
       && r1.output_path !== VID && A.bag.fsMap[VID] === 'ftypmp4fakeheader'
       && r1.audio_codec === 'aac' && r1.trim === 'longest' && r1.audio_source === 'ap-0002'
       && A.bag.fsMap[r1.output_path] === 'fakevideoheader',
@@ -15123,8 +15128,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const C = mk257({});
     await tick(40);
     const c1 = await C.verb('remux_video', { audio_job_id: 'ap-0002' });
-    const c2 = await C.verb('remux_video', { video_path: '/home/deepamp-test/other/dir/take.wav', audio_job_id: 'ap-0002' });
-    const c3 = await C.verb('remux_video', { video_path: '/home/deepamp-test/downloads/not_there.mp4', audio_job_id: 'ap-0002' });
+    const c2 = await C.verb('remux_video', { video_path: `${SUITE_STORE}/downloads/take.wav`, audio_job_id: 'ap-0002' });
+    const c3 = await C.verb('remux_video', { video_path: `${SUITE_STORE}/downloads/not_there.mp4`, audio_job_id: 'ap-0002' });
     const c4 = await C.verb('remux_video', { video_path: VID, audio_job_id: 'ap-0004' });
     const c5 = await C.verb('remux_video', { video_path: VID, audio_job_id: 'ap-0001', stem_id: 'ghost' });
     const c6 = await C.verb('remux_video', { video_path: VID, audio_path: '/etc/passwd' });
@@ -15136,7 +15141,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       [c1, c2, c3, c4, c5, c6, c7, c8].every(function (x) { return x.ok === false && !!x.error; })
       && /video_path is required/.test(c1.error) && /must be \.mp4, \.mkv, \.webm or \.mov/.test(c2.error)
       && /no such file/.test(c3.error) && /ap-0004 is error/.test(c4.error)
-      && /has no stem "ghost"/.test(c5.error) && /outside the plugin output tree/.test(c6.error)
+      && /has no stem "ghost"/.test(c5.error) && /cannot be read here[\s\S]{0,240}import_outside_store/.test(c6.error)
       && /audio_codec must be "aac"/.test(c7.error) && /trim must be "longest"/.test(c8.error)
       && C.remuxCmd().length === 0,
       { cmds: C.remuxCmd().length, errs: [c1.error, c3.error, c5.error] });
@@ -15198,10 +15203,39 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && qAfter.queues.tts.slots.used === 0 && (plAfter.items || []).length === (plBefore.items || []).length
       && remuxSpec.length === 1 && remuxSpec[0].sandboxPolicy
       && remuxSpec[0].sandboxPolicy.mode === 'workspace-write'
-      && remuxSpec[0].sandboxPolicy.workspaceRoot === '/home/deepamp-test/downloads'
+      && remuxSpec[0].sandboxPolicy.workspaceRoot === `${SUITE_STORE}/downloads`
       && remuxSpec[0].timeoutMs === 600000,
       { engine_calls: engineCalls, rows: (plAfter.items || []).length,
         policy: remuxSpec[0] ? remuxSpec[0].sandboxPolicy : null, timeout: remuxSpec[0] ? remuxSpec[0].timeoutMs : null });
+
+    // (f2) the root rule the operator ruled on 2026-11-27, at their choice of "The store, plus a file the
+    // declared Config allowed". This door took ANY absolute path on the host and wrote its output beside it;
+    // it now answers the same rule as every other path door, and the switch that widens it is the one this
+    // package already has for import — `import_outside_store`.
+    const OUTVID = '/home/deepamp-test/downloads/outside.mp4';
+    const G2 = mk257({ files: { [OUTVID]: 'ftypmp4fakeheader' } });
+    await tick(40);
+    const g1 = await G2.verb('remux_video', { video_path: OUTVID, audio_job_id: 'ap-0002' });
+    await tick(60);
+    console.log('METRICS 257 (f2) ' + JSON.stringify({ refused: String(g1.error).slice(0, 120), ffmpeg_built: G2.remuxCmd().length }));
+    ok('T-257 (f2): a video outside the store is refused before anything is built, and the refusal names the switch that would allow it:',
+      g1.ok === false && /cannot be read here[\s\S]{0,240}import_outside_store/.test(String(g1.error))
+      && G2.remuxCmd().length === 0 && G2.vprobe() === 0,
+      { err: String(g1.error).slice(0, 200), cmds: G2.remuxCmd().length, probes: G2.vprobe() });
+    // (f3) and with that switch declared, the same file is taken — with the consequence the declaration accepts:
+    // the write lands beside the video, outside the store, and the sandbox policy that carries it is rooted there.
+    const G3 = mk257({ files: { [OUTVID]: 'ftypmp4fakeheader' } });
+    await tick(40);
+    const sw257 = await G3.verb('import_outside_store', { enabled: true });
+    const g2 = await G3.verb('remux_video', { video_path: OUTVID, audio_job_id: 'ap-0002' });
+    await tick(80);
+    const g2Spec = (G3.bag.specs || []).filter(function (sp) { return /-map 0:v -map 1:a/.test(String(sp && sp.command)); });
+    console.log('METRICS 257 (f3) ' + JSON.stringify({ switch_ok: sw257.ok, ok: g2.ok, out: g2.output_path, policy: g2Spec[0] && g2Spec[0].sandboxPolicy }));
+    ok('T-257 (f3): with `import_outside_store` declared the same video outside the store IS taken, the take lands beside it, and the sandbox policy that carries that write is rooted beside the video — which is exactly what the declaration accepts, and what a session must know before declaring it:',
+      sw257.ok === true && g2.ok === true
+      && g2.output_path === '/home/deepamp-test/downloads/outside_dubbed_ap-0005.mp4'
+      && g2Spec.length === 1 && g2Spec[0].sandboxPolicy && g2Spec[0].sandboxPolicy.workspaceRoot === '/home/deepamp-test/downloads',
+      { switch_ok: sw257.ok, ok: g2.ok, out: g2.output_path, policy: g2Spec[0] && g2Spec[0].sandboxPolicy });
 
     // (g) static contract.
     const hs = SRC257.indexOf('function handleRemuxVideo(body) {');
@@ -15673,7 +15707,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-465: a row that does not exist is refused by id', a4.ok === false && /no row ap-9999/.test(String(a4.error)), String(a4.error).slice(0, 100));
     const a5 = await A.verb('resample_audio', { audio_path: '/home/deepamp-test/other/dir/take.wav', sample_rate: 44100, reason: 'outside the store' });
     ok('T-465: a path outside the plugin output tree is refused, naming the tree it has to live in',
-      a5.ok === false && /outside the plugin output tree/.test(String(a5.error)), String(a5.error).slice(0, 140));
+      a5.ok === false && /cannot be read here[\s\S]{0,240}import_outside_store/.test(String(a5.error)), String(a5.error).slice(0, 200));
     ok('T-465: not one refusal reached ffmpeg — a rejected input never writes a file and never loads a probe',
       A.rsCmd() === '' && A.ffmpegCalls().length === 0, A.bag.shellCalls.map(function (c) { return String(c).slice(0, 24); }).join(' | ').slice(0, 220));
     const a6 = await call(A.api, '/api/deepamp/resample_audio', 'GET');
@@ -20255,7 +20289,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const offGet458 = await A458b.get();
     ok('T-458b: a fresh install answers the switch OFF, names the store root it is measured against, and says what the switch does NOT touch',
       offGet458.ok === true && offGet458.enabled === false && offGet458.store_root === `${SUITE_STORE}`
-      && /typed-path import door/.test(offGet458.applies_to)
+      && /every door that takes a file path/.test(offGet458.applies_to)
       && /extension, header against name, size, measured duration/.test(offGet458.what_it_does_not_touch), offGet458);
 
     const denied458 = await A458b.imp({ path: OUT458b });
