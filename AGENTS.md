@@ -452,6 +452,11 @@ new one, for a dated transition, and the boot audit names which key actually ans
     (`<home>/.dsh/deepamp-audio`). This section **is** the rule — there is no wider guide that states it, and the
     facts the rule moved out of the tracked tree are in `LOCALHOSTS.md`; the pass over the records written before the rule is
     `TODOS.md` part one item 38.
+11. **A commit is shown in chat in the exact words it was written in** (the operator's rule of 2026-11-27, verbatim:
+    "add as a local workspace rule that you show me the wording you have used for each commit that you do in chat").
+    The subject line and the body, quoted as committed — not summarised, not paraphrased, not reduced to the hash.
+    The message itself follows the rule above: it names what changed across the codebase, never a card count. The
+    operator reads the wording in the session, not only out of `git log` afterwards.
 
 ## 9. Tests
 
