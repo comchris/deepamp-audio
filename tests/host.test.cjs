@@ -11604,10 +11604,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // engine's own /health answered the last time endpoint_models read it, kept apart from the recorded `build` so
     // the two can never overwrite each other. The operator's word behind it was "4,5,6,7 fix". The pin's demand is
     // unchanged and still holds: primary view and registry entry answer the SAME keys.
-    const KEYS243 = ['backend', 'batch_allowed', 'checked_at', 'enabled', 'engine_build', 'engine_build_at', 'fn', 'health_error', 'held_at', 'held_by', 'hold_reason', 'host', 'id', 'last_used_at', 'loaded_at', 'loaded_models', 'model_failures', 'models', 'models_at', 'models_raw', 'models_source', 'online', 'route', 'url']  // T-928 contract change (2026-11-26, TODOS part one item 71, the operator-s word when asked which of the two build
+    const KEYS243 = ['backend', 'batch_allowed', 'checked_at', 'enabled', 'engine_build', 'engine_build_at', 'fn', 'health_error', 'held_at', 'held_by', 'hold_reason', 'host', 'id', 'label', 'last_used_at', 'loaded_at', 'loaded_models', 'model_failures', 'models', 'models_at', 'models_raw', 'models_source', 'online', 'route', 'url']  // T-928 contract change (2026-11-26, TODOS part one item 71, the operator-s word when asked which of the two build
     // fields to keep: "Retire it"): `build` / `build_at` leave BOTH views, so the only build claim either view
     // states is the engine-s own answer. The identity this pin demands still holds.
     // T-889 contract change (2026-11-19, TODOS item 51 half (a), the operator's word "do now"): `models_raw` joins BOTH views, so the identity this pin demands still holds — and `models_bounded` is deliberately NOT here because it is written only on an answer that was actually cut;
+    // T-948 contract change (2026-11-28, operator: "we still call it \u201ce-1\u201d instead of the TTSx or SSTx lanes"): `label` joins BOTH
+    // views — the lane word and the slot's place in it, for reading. `id` stays the key every verb takes, and a registry id is
+    // still a global sequence that carries no meaning beyond the entry it names (AGENTS 4). The identity this pin demands holds.
     const ent243 = (aReg0.endpoints || aReg0.entries || [])[0] || null;
     ok('T-243: endpoint_registry\'s primary view carries models / models_source / models_at, and its key set is now IDENTICAL to a registry entry\'s',
       aReg0.primary.id === 'primary' && JSON.stringify(Object.keys(aReg0.primary).sort()) === JSON.stringify(KEYS243)

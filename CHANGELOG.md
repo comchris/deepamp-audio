@@ -66,6 +66,15 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A slot is named by the lane it serves, and the node choice comes first (T-948)
+
+1. **The ask, verbatim.** "one problem i have is that we still call it \u201ce-1\u201d instead of the TTSx or SSTx lanes, also, the dropdown should be above the selectors for the modeltype and model as it\u2019s the one that should be selected first and have text \u201clist all models on all nodes\u201d as the default option"
+2. **What changed.** Host: every slot row the panel and an agent read \u2014 the registry answer, the fleet block that travels with a model list, and the lane union \u2014 carries a **label**: the lane word and that slot\u2019s place in it. The registry id stays what every verb takes, because a registry id is a global sequence and carries no meaning beyond the entry it names (\u00a74). The union\u2019s model rows carry `served_by_label` beside `served_by`. Client: the option line that already said which slot a model was read from now prints that label; the scope select speaks the operator\u2019s words \u2014 **\u201clist all models on all nodes\u201d** as the default, \u201clist only the models of <label>\u201d for the rest \u2014 and it **moved above** the kind and model selects, because it is the choice that decides what those two can offer.
+3. **Also relabelled where the id was being read out loud:** the two \u201cread another slot\u201d selects and the endpoint row\u2019s own face text. **Not changed, stated so it is not assumed:** the single-slot read (`get_models?fn=&id=`) still answers `served_by` as an id; where no label is present the panel prints the id rather than inventing one.
+4. **How the label is counted, and where it can move.** The place number is the slot\u2019s rank by registry id **within its own lane**, so a label never changes when another lane changes; removing a lower-ranked entry of the same lane does renumber the rest. A label is for reading and quoting to a person; the id stays the key that survives.
+5. **Suites.** `host` **2801 / 0** \u2014 one pin re-pointed, not removed: the identity assertion that keeps the primary view and a registered entry on the same key set had its expected set joined by `label`, with the operator\u2019s sentence as the reason. `ui_state` **1167 / 0**, `tooltips` **13 / 0** (the hover ratchet did not move), `transparency` **22 / 0**, `selection_memory` **66 / 0**, `verb_contract` **27 / 0**.
+5. **State: BUILT \u2014 the host half needs a harness restart, the browser half a page refresh.**
+
 ## The model section reads the whole lane by default (T-947)
 
 1. **The ask, same card as T-946, verbatim.** "\u2026 would the logical step be to show a dropdown in the model section to select between the 4 endpoints - and have default \u201call nodes\u201d \u2026"
