@@ -30,9 +30,15 @@ const mixCalls = [];
 const remuxCalls = [];
 let mixRefusal = null;
 let remuxRefusal = null;
+// T-939 (TODOS part one 134): which of the panel-s calls carried its own wall signal. The panel now arms a
+// timer and an AbortSignal on every call it makes except the one the host documents as blocking until the
+// row reaches a terminal state — that window is the host-s, not the page-s.
+const wallSigs939 = {};
 function host(url, opts) {
   const method = ((opts && opts.method) || 'GET').toUpperCase();
   const u = String(url);
+  const verb939 = (/\/api\/deepamp\/([a-z_]+)/.exec(u) || [])[1] || u;
+  wallSigs939[verb939] = !!(opts && opts.signal);
   calls.push(method + ' ' + u.replace('/api/deepamp/', '~'));
   bodies.push((opts && opts.body) || '');
   let body;
@@ -265,6 +271,14 @@ const timer = {
   bag.SttBox.dispatchStt();
   await flush();
   check('Transcribe -> POST dispatch_stt', calls.indexOf('POST ~dispatch_stt') >= 0, calls.join(' | '));
+  // T-939: the one call the panel deliberately leaves un-walled. `dispatch_stt` blocks until the row is
+  // terminal and the engine window for that runs to the host-s job_timeout (7 200 s at the top of its own
+  // range); a panel timer on that call would turn a running transcription into a panel error. Every other
+  // call this panel makes carries its signal — the reads and the take dispatch above this line all do.
+  check('T-939: dispatch_stt is the one call with no panel signal, while the calls this same scenario just made carry theirs',
+    wallSigs939['dispatch_stt'] === false
+    && Object.keys(wallSigs939).some(function (k939) { return wallSigs939[k939] === true && k939 !== 'dispatch_stt'; }),
+    JSON.stringify(wallSigs939));
   bag = commit(); await flush();
   check('transcript rendered from the response', /hello transcript/.test(JSON.stringify(bag.SttBox || {})), JSON.stringify(bag.SttBox || {}).slice(0, 140));
 

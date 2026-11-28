@@ -26585,6 +26585,58 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     RS937.bag.release();
   }
 
+  // ===== 2026-11-28: one state write at a time (TODOS part one 133) =====
+  // The same review pass found this one. The file is explicit about ordering everywhere else — the pump walks
+  // rows oldest-first, the batch keeps its order, the restore gate re-checks a path — and this was the single
+  // place where two writes could race to one path: the debounce protected the BURST, not the WRITE, and every
+  // call took a fresh snapshot and returned a promise nothing held. What is measured here is the shape the fix
+  // promises: while a write is on the wire no second one starts, the request that arrived during it gets its
+  // own write after, and the bytes that land last carry both changes rather than the older snapshot.
+  {
+    const SW939 = makeCtx({ fastTimers: true });
+    const starts939 = [];
+    const ev939 = [];
+    let release939 = null;
+    const baseW939 = SW939.ctx.fs.writeText;
+    SW939.ctx.fs.writeText = function (t, content, expected, signal, policy) {
+      if (!t || t.targetKey !== STATE) return baseW939.call(SW939.ctx.fs, t, content, expected, signal, policy);
+      starts939.push({ content: content });
+      ev939.push('start');
+      // The write stands where a slow disk would stand: held until this test says it landed.
+      return new Promise(function (resolve) {
+        release939 = function () {
+          ev939.push('settle');
+          Promise.resolve(baseW939.call(SW939.ctx.fs, t, content, expected, signal, policy))
+            .then(function () { resolve(true); }, function () { resolve(false); });
+        };
+      });
+    };
+    mod.apply(SW939.ctx);
+    const apiW939 = SW939.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await call(apiW939, '/api/deepamp/job_timeout', 'POST', { seconds: 240 });
+    await tick(20);
+    const held939 = release939;
+    await call(apiW939, '/api/deepamp/limit_one_per_host', 'POST', { enabled: true });
+    await tick(20);
+    ok('T-939: a state write that is on the wire is the only state write — a second settings change arriving during it starts no second write',
+      starts939.length === 1, { starts: starts939.length, events: ev939.join(',') });
+    if (held939) held939();
+    await tick(40);
+    ok('T-939: and the request that arrived during the first write is not dropped: exactly one trailing write follows it',
+      starts939.length === 2, { starts: starts939.length, events: ev939.join(',') });
+    // The trailing write is itself held by this fixture, so it is released too — the order claim is about
+    // both of them, and an unreleased write would be the test-s own slow disk, not the host-s.
+    if (release939) release939();
+    await tick(40);
+    ok('T-939: they never race — the one order this file accepts is start, settle, start, settle',
+      ev939.join(',') === 'start,settle,start,settle', { events: ev939.join(',') });
+    const lastW939 = {};
+    try { Object.assign(lastW939, JSON.parse(starts939[starts939.length - 1].content)); } catch (e939) {}
+    ok('T-939: no lost update — the bytes that land last carry BOTH settings, not the older snapshot',
+      lastW939.job_timeout_sec === 240 && lastW939.limit_one_per_host === true,
+      { job_timeout_sec: lastW939.job_timeout_sec, limit_one_per_host: lastW939.limit_one_per_host });
+  }
+
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });

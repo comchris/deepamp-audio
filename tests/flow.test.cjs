@@ -96,6 +96,152 @@ function renderedText(shim) {
   return out.join(' | ');
 }
 
+/**
+ * T-939 (TODOS part one 134): the panel-s own call has a wall, and a refusal arrives as an Error whose text
+ * is unchanged. The 2026-11-27 review found a bare fetch here — zero AbortController in this file where the
+ * host half carries four — so a request that was never answered left the promise pending forever, and since
+ * the poll loop- s deadline is only evaluated when a request settles, one stuck job_status kept a row
+ * "generating" for as long as the page stayed open. What is measured here, in order: the stalled read carries
+ * a signal; firing that wall settles the call and the poll loop resumes; a wall is a TRANSIENT failure and
+ * not a job failure, so the row is still shown as generating and nothing is claimed about the job; and a
+ * refusal reaches the person as exactly the sentence the host wrote — an Error now, with no "Error:" prefix
+ * leaking into the panel- s words.
+ */
+async function stalledCallWall939() {
+  console.log('\n--- a call that is never answered: the wall, not the hang ---');
+  const seen939 = { calls: [], signals: {} };
+  const makeFetch939 = function (refuseDispatch) {
+    return function (url, opts) {
+      const u939 = String(url);
+      const m939 = ((opts && opts.method) || 'GET').toUpperCase();
+      seen939.calls.push(m939 + ' ' + u939);
+      const keyM939 = /\/api\/deepamp\/([a-z_]+)/.exec(u939);
+      const key939 = keyM939 ? keyM939[1] : u939;
+      seen939.signals[key939] = { method: m939, signal: (opts && opts.signal) || null };
+      let body;
+      if (/get_endpoints/.test(u939)) body = { tts: { url: 'http://cpu1.test:8963', route: 'speech' }, stt: { url: 'http://cpu1.test:8962', route: 'transcribe' } };
+      else if (/server_status/.test(u939)) body = { tts: { ok: true, loaded_model: 'm1' }, stt: { ok: true } };
+      else if (/playlist_list/.test(u939)) body = { items: [] };
+      else if (/dispatch_tts/.test(u939)) body = refuseDispatch
+        ? { ok: false, error: 'the engine does not carry that model' }
+        : { ok: true, route_url: '/deepamp/' + JOB, job_id: JOB };
+      else if (/job_status/.test(u939)) {
+        // A host that never answers. A browser keeps such a request pending until its signal aborts and then
+        // rejects it, which is exactly what this stands in for: the wall is the only thing that can end it.
+        return new Promise(function (resolve, reject) {
+          const s939 = opts && opts.signal;
+          const abort939 = function () { const e939 = new Error('The operation was aborted'); e939.name = 'AbortError'; reject(e939); };
+          if (!s939) return;
+          if (s939.aborted) { abort939(); return; }
+          s939.addEventListener('abort', abort939);
+        });
+      }
+      else if (/get_models|refresh_voices/.test(u939)) body = { models: [{ id: 'm1', loaded: true }], voices: ['v1'] };
+      else body = { ok: true };
+      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(body); } });
+    };
+  };
+  // A clock this test owns, so the wall can be fired by its own number instead of waiting for it.
+  const q939 = [];
+  const clock939 = {
+    timeout: function (cb, ms) { const e939 = { cb: cb, ms: ms }; q939.push(e939); return function () { const i939 = q939.indexOf(e939); if (i939 >= 0) q939.splice(i939, 1); }; },
+    interval: function () { return function () {}; },
+    pending: function () { return q939.length; },
+    armed: function () { return q939.map(function (e939) { return e939.ms; }); },
+    fireMs: async function (ms) {
+      const i939 = q939.findIndex(function (e939) { return e939.ms === ms; });
+      if (i939 < 0) return false;
+      const e939 = q939[i939]; q939.splice(i939, 1);
+      e939.cb(); await flush(); return true;
+    },
+    fireFirst: async function () {
+      if (!q939.length) return false;
+      const e939 = q939.shift();
+      e939.cb(); await flush(); return true;
+    },
+  };
+  const polls939 = function () { return seen939.calls.filter(function (c939) { return /job_status/.test(c939); }).length; };
+  const audio939 = { src: '', plays: [], loads: 0, load: function () { this.loads++; }, play: function () { this.plays.push(this.src); return Promise.resolve(); } };
+  const shim939 = createRuntime({ makeHostNode: function (node) { return node.type === 'audio' ? audio939 : { tagName: node.type }; } });
+  const client939 = loadClient(shim939, { target: TARGET, fetch: makeFetch939(false), timer: clock939 });
+  const comp939 = client939.apply();
+  if (!comp939) throw new Error('panel did not register');
+  function commit939() { const b = {}; shim939.render(comp939(), b); shim939.runEffects(); return b; }
+
+  let bag939 = commit939();
+  await flush();
+  const store939 = shim939.rt.stores.get(bag939.AudioPlayerPanel.__key);
+  for (let i939 = 0; i939 < store939.length; i939++) if (store939[i939] === '') store939[i939] = 'Once upon a time';
+  bag939 = commit939();
+  await flush();
+  bag939.TtsBox.dispatchTts();
+  await flush();
+  bag939 = commit939();
+  await flush();
+
+  // Run the clock on the panel-s own numbers until it has asked about the row once. Which timers it arms and
+  // at which delays is the panel-s business; what this test cares about is the call that then goes unanswered.
+  let toFirstPoll939 = 0;
+  while (toFirstPoll939 < 6 && polls939() === 0 && clock939.pending() > 0) { await clock939.fireFirst(); toFirstPoll939++; }
+
+  console.log('METRICS 939 signals ' + JSON.stringify(Object.keys(seen939.signals).map(function (k939) {
+    return { verb: k939, method: seen939.signals[k939].method, signal: !!seen939.signals[k939].signal };
+  }).filter(function (s939) { return s939.verb === 'job_status' || s939.verb === 'dispatch_tts'; })));
+  const sigPoll939 = seen939.signals['job_status'] || {};
+  check('T-939: the read the panel polls with carries a wall — its request carries an AbortSignal',
+    !!sigPoll939.signal && sigPoll939.method === 'GET' && typeof sigPoll939.signal.aborted === 'boolean',
+    JSON.stringify({ method: sigPoll939.method, has_signal: !!sigPoll939.signal }));
+
+  const armedAfter939 = clock939.armed();
+  check('T-939: the call that is never answered is not an open promise — its own wall is armed, at its own number',
+    polls939() === 1 && armedAfter939.indexOf(30000) >= 0,
+    JSON.stringify({ polls: polls939(), armed: armedAfter939.join(',') }));
+
+  await clock939.fireMs(30000);                     // the wall fires
+  let guard939 = 0;
+  while (guard939 < 4 && polls939() < 2 && clock939.pending() > 0) { await clock939.fireFirst(); guard939++; }
+  const pollsAfter939 = polls939();
+  check('T-939: firing the wall settles the call and the poll loop resumes — the row is asked about again, instead of the page sitting on one unanswered request',
+    pollsAfter939 >= 2, { before: 1, after: pollsAfter939, armed: clock939.armed().join(',') });
+
+  bag939 = commit939();
+  await flush();
+  const txt939 = renderedText(shim939);
+  check('T-939: a wall is a transient failure, not a job failure — the row is still shown as generating and nothing is claimed about the job',
+    !!(((bag939.TtsBox || {}).busy || {}).tts) && audio939.plays.length === 0 && audio939.src === '',
+    { busy: ((bag939.TtsBox || {}).busy || {}).busy, plays: audio939.plays.length });
+  console.log('METRICS 939 wall ' + JSON.stringify({ polls: pollsAfter939, armed: clock939.armed(), rendered_has_error: /not answered within/.test(txt939) }));
+  // Which call is deliberately NOT walled (`dispatch_stt`, the one the host documents as blocking until the
+  // row is terminal) is asserted in tests/actions.test.cjs, the suite whose fixture renders the transcription
+  // form and presses it.
+  client939.restore();
+
+  // The same call, answered this time with a refusal: it arrives as an Error, and the person reads exactly
+  // the sentence the host wrote — the type changed, the words did not.
+  const seenR939 = { calls: [] };
+  const audioR939 = { src: '', plays: [], load: function () {}, play: function () { this.plays.push(this.src); return Promise.resolve(); } };
+  const shimR939 = createRuntime({ makeHostNode: function (node) { return node.type === 'audio' ? audioR939 : { tagName: node.type }; } });
+  const clientR939 = loadClient(shimR939, { target: TARGET, fetch: makeFetch939(true), timer: { timeout: function () { return function () {}; }, interval: function () { return function () {}; } } });
+  const compR939 = clientR939.apply();
+  function commitR939() { const b = {}; shimR939.render(compR939(), b); shimR939.runEffects(); return b; }
+  let bagR939 = commitR939();
+  await flush();
+  const storeR939 = shimR939.rt.stores.get(bagR939.AudioPlayerPanel.__key);
+  for (let j939 = 0; j939 < storeR939.length; j939++) if (storeR939[j939] === '') storeR939[j939] = 'Once upon a time';
+  bagR939 = commitR939();
+  await flush();
+  bagR939.TtsBox.dispatchTts();
+  await flush();
+  bagR939 = commitR939();
+  await flush();
+  const txtR939 = renderedText(shimR939);
+  console.log('METRICS 939 refusal ' + JSON.stringify({ shown: /the engine does not carry that model/.test(txtR939), prefix_leaked: /Error:/.test(txtR939) }));
+  check('T-939: a refusal is shown in the host-s own words, byte for byte — an Error carries it now, and no "Error:" prefix leaks into the panel-s sentence',
+    /the engine does not carry that model/.test(txtR939) && !/Error:/.test(txtR939),
+    { text: txtR939.slice(0, 200) });
+  clientR939.restore();
+}
+
 async function scenario(name, final, runs) {
   console.log('\n--- ' + name + ' ---');
   const audio = {
@@ -1466,6 +1612,7 @@ async function walkAcrossRefusedRow() {
   await fastForwardToggle();
   await walkOrderTiedStamps();
   await walkAcrossRefusedRow();
+  await stalledCallWall939();
   titleRules();
   marqueeRules();
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
