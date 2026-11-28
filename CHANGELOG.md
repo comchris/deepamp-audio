@@ -66,6 +66,12 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A session never pushes (a workspace rule, T-945)
+
+1. **The ruling, verbatim.** "update your git rules: YOU NEVER PUSH - no need to ask me for it,"
+2. **What changed.** `AGENTS.md` §8 item 12: a commit is the end of the agent-s half. No push, no asking, and the number of unpushed commits is not reported as owed. No code touched.
+3. **State: APPLIED.** The guide is over the session instruction budget (66 080 bytes against 65 536) and the trim pass of tracker item 152 is where that is paid back; this rule went in because it is a ruling, not because the file had room.
+
 ## The model section says which slot it is listing, and the person can read another one (T-944)
 
 1. **The ask, verbatim.** "i hit 'update all' and the endpoint shows 56 models or so but our model section in the player only shows 4 \u2026 why?", and later: "TTS2 list 56 models now - while the model section displays 6 \u2026 so i think we display only the models from the primary node? \u2026 IT SHOWS 4 overall in the model section!"

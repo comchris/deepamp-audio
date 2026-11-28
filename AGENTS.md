@@ -481,6 +481,10 @@ new one, for a dated transition, and the boot audit names which key actually ans
     The message itself follows the rule above: it names what changed across the codebase, never a card count. The
     operator reads the wording in the session, not only out of `git log` afterwards.
 
+12. **An agent never pushes.** A commit is the end of the agent-s half of the work: no `git push`, and no asking whether to push —
+    the operator pushes, when they choose to (ruled 2026-11-28, verbatim: "update your git rules: YOU NEVER PUSH - no need to ask
+    me for it,"). Nothing in a plan waits on a push, and the count of unpushed commits is not a thing to report as owed.
+
 ## 9. Tests
 
 **A coding pass starts at `docs/PROMPT_CODING.md`** — the commands, what a green run does and does not say, and the
