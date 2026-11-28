@@ -66,6 +66,13 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The model section says which slot it is listing, and the person can read another one (T-944)
+
+1. **The ask, verbatim.** "i hit 'update all' and the endpoint shows 56 models or so but our model section in the player only shows 4 \u2026 why?", and later: "TTS2 list 56 models now - while the model section displays 6 \u2026 so i think we display only the models from the primary node? \u2026 IT SHOWS 4 overall in the model section!"
+2. **What was true.** The list beside a form is **one slot's list** \u2014 the slot the panel last read, which is the primary unless another is pinned. Measured 2026-11-28: the primary answered 4 TTS / 1 STT / 2 task and the panel showed exactly that, while a second slot's own read answered 28 for the same lane view against 56 declared on the engine. The escape hatch existed since T-924 but was drawn **only when that kind had nothing to serve on the slot read** \u2014 with four models present it never appeared, so a slot declaring 22 was unreachable from the form.
+3. **What changed.** The control is now offered **whenever another slot is registered on that lane**. Its head line names what is listed (\u201cmodels listed here are one slot\u2019s \u2014 read another slot\u201d) and its hover carries two clauses. Reading another slot behaves exactly as T-924 ruled: that slot's own list lands in the picker and the form is pinned to it, because a model only another slot declares can only be run there. **Client-side only \u2014 no route, no host change, no harness restart; a browser refresh.**
+4. **State: BUILT, for the operator's look.** The wider shape \u2014 one list spanning every registered slot, each row naming its slot \u2014 stays open on the tracker.
+
 ## A symptom-first troubleshooting index for this plugin (T-943)
 
 1. **The ask, verbatim.** "Also track as todo that we create a doc/TROUBLEHOOT_DEEPAMP.md for common 'symtoms' like 'playlist or lane got set to pause due too error counters…'", and on writing it now: "keep it short and precise - with timestamps but no personal info".
