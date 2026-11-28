@@ -66,6 +66,14 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## Records written against an older engine are re-dated, not deleted (T-941)
+
+1. **The ask.** "please track todo for v0.1.1 that we hunt for all \"outdated\" investigations like the one above that resulted in outdated decisions" — and, on the suspects that hunt named: "about e fix/update", "about c fix".
+2. **Re-measured at the tag both nodes run (v0.9.6 `04a37f2e`).** The spec tree this plugin reads beside a slot holds **152 files**, against the 130 four source comments recorded at an older checkout. The engine's served index page **does** carry capability data again — `capabilities` 153 times, `built_in_voices` 14 in a 2.4 MB capture — which a 2026-11-11 note said it no longer did. The reader's path is unchanged and still the right one: the per-model parameter endpoint is structured JSON, the page is minified script, and the page scan stays the fallback for a build that answers nothing else.
+3. **What changed.** Four comment blocks in `lib/index.js` now name the tag each count was measured at and carry the current count beside the old one; the capability reader's note carries tonight's measurement instead of the older assumption. **No behaviour moved** — no route, gate or code path was touched, so nothing needs a restart to be true.
+4. **One catch the suite made, not the author.** The private-data check (`T-926`) failed on a machine name that had entered the local tracker inside a quoted sentence. The quote stands; the machine word is replaced by its role word and the substitution is marked. Nothing was deleted or weakened.
+5. **State: WRITTEN, comment-and-record only.** The host suite answers **2801 pass, 0 fail**; the single failure in the run before it was the privacy check above. The hunt itself stays open on `TODOS.md` part one item 146, and what it has found so far is items 147 to 151.
+
 ## What the engine answers per model, and what only its specs carry — the rules now say so (T-940)
 
 1. **The ask.** "so, what about reading the specs on a per model basis after getting the model list ? i can't belive that audio.cpp doesn't offer it for easy import - can you check the sources fully ?" and, once the answer was in: "the 1/2/3 - the rules need updates accordingly, after we have found a solution!". Both were taken literally: the engine's whole source was read at the tag both nodes run, and then the rules were written.
