@@ -1163,3 +1163,67 @@ recommends for our case and the answer is written down in two places. Card: `CHA
    pass this gate and still be stopped by its own browser, which will not let it read a response with no
    `Access-Control-Allow-Origin`, and will preflight a JSON `POST` with an `OPTIONS` this dispatcher answers `405`.
    A same-address panel (the ordinary case) is unaffected. The CORS half is a separate card, open on item 126.
+
+## What the engine answers per model, and what only its specs carry (engine sources read at the tag both nodes run, live reads on 2026-11-28; `TODOS.md` items 139, 143, 145) — cite this instead of re-deriving it
+
+**Every route the server registers**, read out of its source rather than probed: `/v1/audio/speech`,
+`/v1/audio/speech/live`, `/v1/audio/transcriptions`, `/v1/audio/transcriptions/details`,
+`/v1/audio/transcriptions/live`, `/v1/audio/alignments`, `/v1/audio/voices`, `/v1/batches/transcriptions`,
+`/v1/models`, `/v1/models/load`, `/v1/models/unload`, `/v1/recipes`, `/v1/recipes/run`, `/v1/tasks/run`,
+`/v1/tasks/stream`, `/v1/tasks/batch`, `/v1/tasks/unload_models`, `/v1/tasks/unload_all_models`,
+`/v1/ui/browse-directories`, `/v1/ui/models-root`, `/v1/ui/models/clean-partial`, `/v1/ui/models/delete`,
+`/v1/ui/models/install`, `/v1/ui/models/install-status`, `/v1/ui/models/install/stop`,
+`/v1/ui/models/package-sizes`, `/v1/ui/path-status`, `/v1/ui/upload`, `/v1/ui/voice-preview`. **There is no
+specs route and no capabilities route.** Paths that answer 404 and get asked for: `/v1/ui/specs`,
+`/v1/model_specs`, `/v1/capabilities`, `/configs/model_params.json`, `/model_params.json`.
+
+**The model-s spec-s option table IS served per model.** `app/server/server_protocol.cpp`
+`model_request_params_json()`, in the engine-s own words: *"The `options.request` rows of the model-s spec, as
+a JSON array, for `GET /v1/models?include_params=true`. Rows are passed through as the spec declares them; an
+enum row that names a known `preset` also gains the preset-s `values`, so a client needs no copy of the preset
+table."* Two more flags exist and no others (`app/server/request_dispatch.h`: `include_params`,
+`include_session_options`). **Measured live on a GPU slot: 620 parameter rows across 56 models and 45
+families**, each row carrying `name / type / values / min / default / description / required`; **2 of the 56
+declare a required option** (`glm-tts` → `reference_text`, `minimax-music3` → `lyrics`). This is what the
+capability bar reads for options, required flags, value shapes and defaults (`AGENTS.md` §5 item 9), and this
+plugin has called that one path since T-781 (2026-11-11) — see the comment above `CAP_PAGE_PATH` in
+`lib/index.js`, which records why the engine-s index page stopped being a capability page.
+
+**The specs are inside the engine, not beside it.** `src/framework/model_spec/package.cpp`
+`builtin_model_specs()` includes a generated `model_specs.inc` built from the `model_specs/*.json` tree, and
+the same file searches `<root>/model_specs/<family>.json` at runtime. So a copy of that tree is a **copy of
+data the engine already holds**; what it is not is a copy the engine will hand over over HTTP.
+
+**What no HTTP answer carries: the family-s `capabilities` map and its `category`.** A model entry is
+`id / object / owned_by / family / task / mode / device / loaded / configured / path / session_options /
+params` and nothing else — while the engine computes capabilities internally anyway
+(`src/framework/runtime/model.cpp`, `default_api_endpoints_for_capabilities()`, `advertised_capabilities()`).
+**The upstream ask is therefore one field in `models_json()`, not a new endpoint** (`TODOS.md` item 143).
+
+**What a local copy is for at this tag, exactly two things.** (a) The multi-voice gate
+`specDeclaresCast904` — the token is **`multi_speaker`**, not "cast"; 3 of 152 families declare it at this tag
+(`minimax_h3` on tts, `moss_ttsd` on tts and clone, `vibevoice` on tts). (b) The family `category`, whose
+vocabulary is the seven words this plugin already uses (at this tag: tts 57, asr 39, audio_tools 26,
+audio_generation 14, speech_analysis 8, voice_conversion 5, community 3). The capability vocabulary across the
+152 files is 25 words, led by `speaker_reference` 68, `long_form` 38, `style_control` 20, `built_in_voices` 14.
+Built-in voice **names** do not come from the copy: they arrive in the engine-s own enumerated parameter rows.
+
+**Placing such a copy costs nothing and changes four numbers — measured the same day.** The copy is 152 files,
+797 KB, taken from the running engine-s own tree at the same tag it runs. Put where the built-in candidates
+look (`<home>/gits/audio.cpp/model_specs`, the HOME-derived pair `SPECS_DIR_CANDIDATES319` names), **no Config
+line and no restart are needed** — the read runs on demand. Read through `endpoint_library` before and after:
+`specs_files 0 → 152`, `specs_read_ok false → true`, `catalog_readable false → true`,
+`catalog_packages 0 → 479`, `installed_dirs_without_catalog_entry 88 → 0`,
+`loadable_by_package_id_count 0 → 88`, `installed_not_configured_count 0 → 70`.
+
+**Two things that look like faults and are not.** (1) A **cold probe is not a broken probe**: the read runs
+only when a door asks for it, and `endpoint_library` reports the *last* probe state — on a host that has never
+asked, it says 0 files while the directory is fine. A door that awaits the read (`pipelinesView`) answers it.
+(2) `specs_source_commit` answers `''` for a plain copy: that field is derived from git, so only a real
+checkout at that tag can fill it. A copy that is not a checkout carries its provenance in a note beside it.
+
+**`GET /v1/recipes` is a capability surface this plugin has never used.** It answers named multi-model
+pipelines with role slots — `any-tts` ("Generate speech with any offline TTS model, then clone a reference
+voice with Tone Color VC"; roles `tts`=tts/offline, `converter`=vc/offline), `cross-language-dubbing`
+(roles `translator`=asr, `tts`), and more, 994 bytes on one slot. Filed as `TODOS.md` item 145: a recipe is a
+second thing the capability bar would have to speak about before a row could run on one.

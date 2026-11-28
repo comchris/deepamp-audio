@@ -207,10 +207,21 @@ browser keys are `deepamp:*`.
    question — the cleaner, the note door, and the bar's own drop-preview — ask it once, through one
    function, and a refusal says which bound the value broke. What a record can do to that ceiling is tighten
    it, never lift it.
+   **Where a record comes from, stated because a session keeps re-deriving it (measured against an engine at
+   v0.9.6 on 2026-11-28; `docs/FACTS.md`, §"What the engine answers per model, and what only its specs
+   carry").** The parameters a model accepts — their types, bounds, defaults, enumerated values (a row that
+   names a preset arrives with that preset's values already resolved) and their **required** flags — are
+   answered **per model by the engine itself**, in the same answer as its model list. That is the source this
+   bar reads, and it needs nothing installed on this side. What that answer does **not** carry is the family's
+   `capabilities` map — the multi-voice capability among them — and the family's category. Those two come
+   from a local copy of the engine's `model_specs` at the same version as the engine it is read beside. So a
+   missing such copy narrows the bar to exactly those two things; it does not blind it. And where such a copy
+   is kept, its version must equal the engine's, because the plugin names the directory it actually read.
 10. **Voice modes have one vocabulary**, declared once in the host: `no_voice | preset_speaker |
     clone_sample | voice_design | dialogue_positional`. A family that lists built-in voices needs a name;
     a family that lists none renders on its own voice. `GET voice_modes` answers what a model can serve
-    and never refuses an unknown model.
+    and never refuses an unknown model. **A built-in name list comes from the engine's own rows** — an
+    enumerated parameter row arrives with its values resolved — never from a list kept in this package.
 11. **`mix_audio` is local ffmpeg**, not an engine job: one pass, no endpoint, no queue slot, no new row.
     The result is a new stem on the bed row. A multi-stem bed is chosen by stem name or by an explicit
     `stem_id`; an ambiguous one is refused with its stem list, never guessed. At most 12 layers, and a layer
