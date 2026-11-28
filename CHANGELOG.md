@@ -66,6 +66,13 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A symptom-first troubleshooting index for this plugin (T-943)
+
+1. **The ask, verbatim.** "Also track as todo that we create a doc/TROUBLEHOOT_DEEPAMP.md for common 'symtoms' like 'playlist or lane got set to pause due too error counters…'", and on writing it now: "keep it short and precise - with timestamps but no personal info".
+2. **What was added.** `docs/TROUBLESHOOT_DEEPAMP.md`: three reads to start from (`queue_status`, `endpoint_registry`, `job_status`), then one entry per symptom actually met in this session or already recorded — a lane paused by the failure ceiling with its own `auto_paused` sentence and the one resume verb; a slot disabled by the brake (`held_by: plugin`) and how it clears; a parked row's one key and one `park_reason` word; the engine-slot capacity park; a model list shorter than the engine-s page; an engine sentence carried verbatim in a row error and how to read the timings around it; a bar refusal before any row; the two voice registries; a `bounded` answer; a control that is not a route; and what each kind of restart costs. It points into `AGENTS.md` §5 rather than restating it.
+3. **Measured lines it carries, all dated 2026-11-28.** A lane auto-paused after three connection failures was returned to `paused:false` by `resume_fn {fn}` alone, with the held slot back to `enabled:true` and `held_by` empty; a models read naming no slot answered the primary-s four models against an engine listing 56 for another slot; a GPU context loss left the engine answering `/health` with its model reported loaded until its service was restarted, after which a small model rendered in about a second.
+4. **State: WRITTEN.** No code changed. `AGENTS.md` §10 carries the row. This is the plugin-side companion of the backend entries; the set is DEEPAMP — the plugin — beside Vulkan, with CUDA and CPU intended.
+
 ## A Vulkan troubleshooting reference for an audio.cpp endpoint, written from one measured failure (T-942)
 
 1. **The ask.** "track the vulkan insights in a new / doc file - not containing private local/data but being a help explaining the different VULKAN specific and GGT memory specific nobs - we can later expand it to have one doc for CUDA, Vulkan and CPU only nodes for audio.cpp troubleshooting references", and with it: "i want to know where KV resides with this option set VRAM or GTT ?"
