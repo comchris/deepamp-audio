@@ -8,6 +8,10 @@ machine, no model and no path; those are read in the session (`endpoint_registry
 Every measurement cited is dated. The engine lines are in `docs/TROUBLESHOOT_VULKAN.md` and the engine-side
 facts in `docs/FACTS.md`.
 
+**Who this is for.** A later user or agent who met this in the panel. It carries no open work and no
+tracker reference: the behaviour is described as it is, and anything not ours to fix is named as
+upstream or as a decision. Dates are given so a reader can re-measure.
+
 ## Three reads before anything else
 
 | You want to know | Ask |
@@ -75,7 +79,7 @@ full set for that slot.
 
 - **The read for another slot.** `POST endpoint_models {fn, id}` — POST-only, and it also pins that lane. The
   panel reaches it through that slot's own models control.
-- **No refresh and no restart changes it.** Open: item 151 of the tracker.
+- **No refresh and no restart changes it.** That is the shape of the read, not a filter that can be turned off.
 
 ## "The row failed with a strange one-line error"
 
@@ -96,21 +100,19 @@ small with a long `elapsed_gen` is a generation fault, a refusal inside a second
 
 That is the capability bar, and no id was spent, nothing counted against a ceiling. A refusal names the
 parameter, the record the requirement came from, and whether the request carried nothing or carried a value
-this lane cannot send. Rule: §5 item 9. The open boundary — where a family's built-in voice list and the
-engine's own required reference disagree — is tracker item 153.
+this lane cannot send. Rule: §5 item 9.
 
 ## "It says the voice is unknown, but the engine has it"
 
 Two registries. The dispatch gate reads **this plugin's** voice store; the engine has its own list on its
 own endpoint. A name in one is not in the other. Register the sample (`audio_voices {what:"register"}`, or
-save the voice from the panel) and the reference text is rebuilt through the transcription lane. Open half:
-tracker items 147 and 150.
+save the voice from the panel) and the reference text is rebuilt through the transcription lane. A sample registered here and a name the engine holds are two different things; register the sample.
 
 ## "An answer looks short / a model is missing from a list"
 
 Answers are bounded — 12 entries per list, 40 per answer, 400 characters, depth 6 — and a cut answer says
 so with a `bounded` note naming what it left out. Ask narrowly: one id, one slot, one path. A bounded list
-read as a complete one is a repeated trap here (tracker item 51).
+read as a complete one is a repeated trap here .
 
 ## "I pressed something and got `unknown route`"
 

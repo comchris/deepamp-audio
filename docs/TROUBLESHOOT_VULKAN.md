@@ -10,6 +10,10 @@ Every number here was measured against an engine at **v0.9.6 (`04a37f2e`)** on o
 **This file is the Vulkan entry of a set that does not exist yet.** A CUDA entry and a CPU entry are the
 intended companions; the layout below is written so they can sit beside it.
 
+**Who this is for.** A later user or agent at a Vulkan endpoint. It carries no open work and no
+tracker reference: what is settled is described, what is not ours to fix is named as upstream, and
+what is dated is dated so a reader can re-measure it.
+
 ## 1. Start with what upstream says the backend is
 
 The engine prints it at start, and it is the frame for everything else:
@@ -164,6 +168,5 @@ The order this suggests for a Vulkan node, in one line each:
 
 The engine's own words are in its source (`app/server/parallel_runtime.cpp`, the backend notice) and in its
 docs; the plugin's rules about a wedged endpoint, the endpoint brake and the resource knobs are
-`AGENTS.md` §5 items 7, 12 and 21; the measured history of one node's attempts is in this package's
-tracker. Nothing here is authority for which model to run — that is read from the slot
+`AGENTS.md` §5 items 7, 12 and 21; the measured history of one node's attempts is in `CHANGELOG.md`. Nothing here is authority for which model to run — that is read from the slot
 (`endpoint_models`), never carried.
