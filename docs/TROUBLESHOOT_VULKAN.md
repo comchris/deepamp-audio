@@ -139,6 +139,7 @@ the smallest possible two-speaker request (5.4 s of audio, 67 frames):
 | engine defaults | 9.50 GB (q4_k) | device lost after 34–124 s of generation, peak device 10.81 GiB |
 | `GGML_VK_DISABLE_F16=1` | 9.50 GB | device lost after 34 s |
 | `GGML_VK_PREFER_HOST_MEMORY=1` + `GGML_VK_ALLOW_SYSMEM_FALLBACK=1` | 9.50 GB | device lost after 54 s; kernel side: `ring comp_1.3.0 timeout`, ring reset, device recovered |
+| `GGML_VK_PREFER_HOST_MEMORY=1` | 12.15 GB | **device lost after 151 s — and the logger said `Total device: 0 B`, `total host: 13.43 GiB` the whole time.** Nothing was in VRAM, and the run still died the same way. This is the measurement that rules memory placement out.
 
 Beside it, on the same card and the same backend: a 100 M single-voice model renders in **~1 s of
 generation**, and a 1.7 B model **loads** (≈30 s cold) and reaches a capability-level answer from the engine
