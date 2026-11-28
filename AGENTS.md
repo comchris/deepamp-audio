@@ -451,6 +451,18 @@ new one, for a dated transition, and the boot audit names which key actually ans
 7. Batch host chunks, then one restart; batch UI chunks into one client pass at the end.
 8. Card identifiers and quoted operator text belong in `CHANGELOG.md` and in the tracker, not in the
    sources. Reasoning lives in the comment above the code it explains.
+   **A source comment is short, and it carries no quotation.** One or two sentences naming what the code guards and
+   which dated card it came from (`T-NNN`) is the whole shape. No operator sentence, no machine name, no account,
+   no port, no absolute path — item 10 is that rule, and a general form such as `<home>/.dsh/deepamp-audio` is the
+   only path shape a source may name. Ruled 2026-11-28, at the operator-s word: "While you are updating and fixing
+   comments during coding, please keep em more brief and short in general with local/private info exclusion rules
+   and no quotes of the operator -> apply globally while working on the code".
+   **What it reaches is the comment a session writes or touches, not the whole file.** A quotation sitting in code
+   nobody is editing stays put: rewriting hundreds of comment lines for style buries the change that mattered. When
+   a comment is touched it is shortened to the rule, and the sentence it carried stays where it already lives — in
+   `CHANGELOG.md` or the tracker, which is where item 8 already sends it. A count, a route list or a capability
+   set stated in a comment names the tag it was measured at; a bare number written as though it were current is the
+   drift `TODOS.md` part one item 146 hunts.
 9. A changelog card is short: the ruling, the measured before and after, the state word. Development
    history and superseded intermediate notes do not travel.
 10. **Private data is not tracked inside this repository (the operator's rule of 2026-11-15).** An account
