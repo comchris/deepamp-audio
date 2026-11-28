@@ -66,6 +66,14 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## One model list across the slots of a lane, each row naming its slots (T-946)
+
+1. **The ask, verbatim.** "\u2026 why didn\u2019t the \u201cread\u201d refresh buttons in endpoints or above the model list trigger a refresh ? would the logical step be to show a dropdown in the model section to select between the 4 endpoints - and have default \u201call nodes\u201d - this way the agent can be made aware of different models on different endpoints ? \u2026 a long term solution that is flexible and does not rely on our \u201chardcodes of filters, etc\u201d"
+2. **What was true, measured 2026-11-28.** Both buttons work; they write **different state**. The list above a form is the primary\u2019s; an endpoint row\u2019s read writes that registry entry\u2019s own `models / models_source / models_at`, which the row renders and nothing else reads. T-922 already stamps `served_by` on rows and reads one named slot on request \u2014 so what was missing was a **merge**, not a fetch.
+3. **What changed (host and agent half).** A slot now holds the **rows** it was last read with (`model_rows`, bounded to the engine\u2019s own list bound), not only names. `get_models?fn=&scope=all` answers one list across the slots of that lane, each row carrying `served_by` and `loaded_on`; `&refresh=all` reads every slot of the lane one at a time and reports each slot\u2019s outcome, a slot that answers nothing keeping what it held. `audio_status {what:"lane_models"}` hands the same attributed list to an agent. `audio_voices {what:"modes", endpoint_id}` now passes the slot through: the host has answered that parameter since T-917 and **no caller sent it**, which is the measured origin of a `known:false / unknown family on this endpoint` answer for a model a second slot declares. And the lane filter **keeps and marks** a task token it has never seen (`task_unmapped`) instead of dropping the row; the union names such tokens. A token known to belong to another lane stays out \u2014 that is what the lane map is for.
+4. **Measured.** `host` suite **2801 pass, 0 fail** before and after. The GPU node was restarted first at the operator\u2019s word: both units active, health ok, 56 and 57 models answered.
+5. **State: host and agent half BUILT \u2014 needs a harness restart.** The picker half (the scope control and attributed rows in the model section) is the next card, per the batching rule.
+
 ## A session never pushes (a workspace rule, T-945)
 
 1. **The ruling, verbatim.** "update your git rules: YOU NEVER PUSH - no need to ask me for it,"

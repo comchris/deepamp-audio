@@ -279,11 +279,11 @@ function statusTool715(audioPlay) {
     parameters: {
       what: {
         type: 'string', required: true,
-        enum: ['lane', 'slots', 'slot_health', 'slot_models', 'job', 'models', 'storage', 'recent'],
+        enum: ['lane', 'slots', 'slot_health', 'slot_models', 'lane_models', 'job', 'models', 'storage', 'recent'],
         description:
           'lane is queue state across both lanes, including which machines already hold jobs. slots is the endpoint registry for one lane. slot_health probes whether a slot answers, right now. slot_models is what one slot serves (needs id). job is one job row (needs job_id). models is the plugin\'s model audit across its slots. storage is what the store holds. recent is what the lane tools have already done.',
       },
-      fn: { type: 'string', enum: ['tts', 'stt'], description: 'Which lane. slots and slot_models need it; lane answers both lanes at once; slot_health without it reads both.' },
+      fn: { type: 'string', enum: ['tts', 'stt'], description: 'Which lane. slots, slot_models and lane_models need it; lane answers both lanes at once; slot_health without it reads both.' },
       id: { type: 'string', description: 'For slot_models: the slot to ask about, from slots — primary, or an e-<digits> id. For slot_health it is optional, and with no id that read covers the primary and every registered entry of the lane it is asked of.' },
       job_id: { type: 'string', description: 'For job: the row id, as a render answer or a recent entry named it.' },
     },
@@ -294,6 +294,9 @@ function statusTool715(audioPlay) {
       if (what === 'slots') return lane(audioPlay, 'endpoint_registry', { query: { fn: args.fn || 'tts' } }).then(laneAnswer715);
       if (what === 'slot_health') return lane(audioPlay, 'endpoint_health', { method: 'POST', body: { fn: args.fn, id: args.id } }).then(laneAnswer715);
       if (what === 'slot_models') return lane(audioPlay, 'endpoint_models', { method: 'POST', body: { fn: args.fn, id: args.id } }).then(laneAnswer715);
+      // T-946: one list across the slots of a lane, each row naming the slots that declare it. This is the
+      // read that answers "what can this fleet actually do", which no single slot's list can.
+      if (what === 'lane_models') return lane(audioPlay, 'get_models', { query: { fn: args.fn || 'tts', scope: 'all', refresh: args.refresh === true ? 'all' : '' } }).then(laneAnswer715);
       if (what === 'job') return lane(audioPlay, 'job_status', { query: { job_id: args.job_id } }).then(laneAnswer715);
       if (what === 'models') return lane(audioPlay, 'models_audit', {}).then(laneAnswer715);
       if (what === 'storage') return lane(audioPlay, 'storage_status', {}).then(laneAnswer715);
@@ -319,6 +322,7 @@ function voicesTool715(audioPlay) {
       file_path: { type: 'string', description: 'For register: an absolute path to a WAV the plugin can read.' },
       asr_model: { type: 'string', description: 'For register: the transcription model that reads the sample for its reference text. A model the slot does not serve is refused.' },
       model: { type: 'string', description: 'For modes: the model to ask about.' },
+      endpoint_id: { type: 'string', description: 'For modes: the slot to ask about it on, from audio_status (slots) — primary or an e-<digits> id. A model a second slot declares has its answer on that slot; asked of the wrong one it reads unknown.' },
       fn: { type: 'string', enum: ['tts', 'stt'], description: 'For modes: which lane the model is on. Leave it out to ask about the tts lane.' },
       all: { type: 'boolean', description: 'For measure: true measures the whole registry once instead of one voice.' },
     },
@@ -336,7 +340,7 @@ function voicesTool715(audioPlay) {
         } }).then(laneAnswer715);
       }
       if (what === 'remove') return lane(audioPlay, 'delete_voice', { method: 'POST', body: { name: args.name } }).then(laneAnswer715);
-      if (what === 'modes') return lane(audioPlay, 'voice_modes', { query: { fn: args.fn || 'tts', model: args.model } }).then(laneAnswer715);
+      if (what === 'modes') return lane(audioPlay, 'voice_modes', { query: { fn: args.fn || 'tts', model: args.model, endpoint_id: args.endpoint_id } }).then(laneAnswer715);
       if (what === 'measure') return lane(audioPlay, 'voice_speech_probe', { method: 'POST', body: { name: args.name, all: args.all } }).then(laneAnswer715);
       return Promise.resolve({ ok: false, error: 'unknown what' });
     },
