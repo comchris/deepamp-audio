@@ -9554,7 +9554,7 @@ check('T-388 source: the navigation controls open the window with the same calls
     // endpoint's feature set…"): the new slot-read control is one more control, and it wears the SAME shared
     // input style as its neighbours on the row rather than inventing one. Nothing about the harmonization rule
     // moved — the counts moved because the panel gained a control, which is what these two numbers are for.
-    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603 and T-752 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 19 controls, and the 12px inputStyle family is still what everything outside Settings uses (39 adopts measured since T-924 added its two slot-read controls; the quick music dropdown is the one control that left it, and why is recorded above)',
+    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603 and T-752 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 19 controls, and the 12px inputStyle family is still what everything outside Settings uses (40 adopts measured since T-924 added its two slot-read controls and T-947 its model-scope select; the quick music dropdown is the one control that left it, and why is recorded above)',
       // T-830 contract change (2026-11-13, operator: "we only need a single load field, and it should have same
       // size as the other fields above ... uniform across the different engine types"). Four per-form preset boxes
       // (two pickers, two clear selects, each with its own width in its own drawing) became TWO shared boxes used
@@ -9575,7 +9575,11 @@ check('T-388 source: the navigation controls open the window with the same calls
         // transcription section's) sit on the same rows as the selects beside them and wear exactly their style, so
         // they join the count of controls that use the 12px input style outside Settings. The adopted-by-the-shared-
         // box count is unchanged at 19.
-        return adopted510 === 19 && outside510 === 39
+        // T-947 RE-POINT (2026-11-28, operator: "would the logical step be to show a dropdown in the model
+        // section to select between the 4 endpoints - and have default 'all nodes'"): 39 -> 40. The model-scope
+        // select joins the row it belongs to and wears the same 12px style as the selects beside it. The
+        // adopted-by-the-shared-box count is unchanged at 19: nothing in Settings moved.
+        return adopted510 === 19 && outside510 === 40
           && src510.indexOf('var selectStyle510 = settingBox510') > 0
           && src510.indexOf('var numStyle510 = settingBox510') > 0
           // The two shared preset boxes are part of the same family, which is the point of the card: the load

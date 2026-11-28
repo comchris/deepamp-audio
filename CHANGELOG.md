@@ -66,6 +66,14 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The model section reads the whole lane by default (T-947)
+
+1. **The ask, same card as T-946, verbatim.** "\u2026 would the logical step be to show a dropdown in the model section to select between the 4 endpoints - and have default \u201call nodes\u201d \u2026"
+2. **What changed (browser half).** The read behind a form\u2019s model list answers to a **scope**, and the default scope is the whole lane. A scope select appears on the model row **whenever the lane has another slot registered** \u2014 all slots / the primary only / each registered slot \u2014 and choosing one re-reads both views of the lane that form uses. A lane-scope answer is stamped with the moment it was built, not with one slot\u2019s cache age.
+3. **Measured.** Before: the TTS lane showed 4 models, the primary\u2019s own. Live 2026-11-28 through the same route with `scope=all&refresh=all`: **32 models \u2014 4 from the primary, 28 from the other slot**, each row carrying `served_by`; no task token arrived unmapped.
+4. **Suites.** `ui_state` first read **1166 pass, 1 fail**: the single failure was the control-count ratchet (a control that wears the 12px style outside Settings, 39 \u2192 40), re-pointed with its reason, not deleted. Then: `ui_state` green, `tooltips` **13 / 0** (the hover ratchet did not move), `transparency` **22 / 0**, `selection_memory` **66 / 0**, `verb_contract` **27 / 0**.
+5. **State: BUILT \u2014 browser half, a page refresh.** The open half is named on the tracker: an option row does not yet print which slots serve that model, and a pick that only another slot declares does not yet move the form\u2019s pin with it.
+
 ## One model list across the slots of a lane, each row naming its slots (T-946)
 
 1. **The ask, verbatim.** "\u2026 why didn\u2019t the \u201cread\u201d refresh buttons in endpoints or above the model list trigger a refresh ? would the logical step be to show a dropdown in the model section to select between the 4 endpoints - and have default \u201call nodes\u201d - this way the agent can be made aware of different models on different endpoints ? \u2026 a long term solution that is flexible and does not rely on our \u201chardcodes of filters, etc\u201d"
