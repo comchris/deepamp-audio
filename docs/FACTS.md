@@ -1227,3 +1227,25 @@ pipelines with role slots — `any-tts` ("Generate speech with any offline TTS m
 voice with Tone Color VC"; roles `tts`=tts/offline, `converter`=vc/offline), `cross-language-dubbing`
 (roles `translator`=asr, `tts`), and more, 994 bytes on one slot. Filed as `TODOS.md` item 145: a recipe is a
 second thing the capability bar would have to speak about before a row could run on one.
+
+## The engine's package install is a worker command, not a server API (measured 2026-11-29)
+
+The install door the engine serves when `ui_management` is on answers a job record and leaves it at
+`state: "queued"`, `message: "Waiting for model preparation worker"`, `started_at_ms: 0` — and it stays there
+indefinitely while nothing downloads. The reason is not a broken queue and not the build flag: the model-package
+lifecycle of this engine is a **separate executable**, `audiocpp_model_manager`, whose usage is
+`list | info | install PACKAGE [--overwrite] | clean PACKAGE | remove PACKAGE`, each taking
+`--models-root` and `--repository-root`, with the model-specs catalog **compiled into that executable**. The
+server's route hands the job to that worker; where no worker process is running, the job is never picked up.
+Measured on two nodes: neither runs one, and no unit names one, so on both the server-side install is a door that
+opens onto an empty room. Run the worker directly and the download starts immediately — a sparse pre-allocated
+file appears under the models root and progress prints per chunk. Consequences a session should hold:
+
+1. **A queued install is not a running one.** The state record is the read; `started_at_ms` staying zero for more
+   than a few seconds means no worker exists to take the job, and no amount of waiting changes that.
+2. **The engine does not spawn its worker.** Nothing in the server source names the worker executable; the only
+   external thing it references is a deprecated script under the repository root. So a node that wants the
+   server-side door to work has to run the worker itself.
+3. **A re-POST of the same package id does not reliably say "already running".** The guard for that exists in the
+   source, but a job that never starts can leave the map, and the next call then inserts a fresh queued record.
+   A repeated POST is not a status read.
