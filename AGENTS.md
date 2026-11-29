@@ -505,6 +505,9 @@ new one, for a dated transition, and the boot audit names which key actually ans
     The subject line and the body, quoted as committed — not summarised, not paraphrased, not reduced to the hash.
     The message itself follows the rule above: it names what changed across the codebase, never a card count. The
     operator reads the wording in the session, not only out of `git log` afterwards.
+    **A commit message is short: brief facts, no prose (operator ruling 2026-11-29, verbatim: "make the next commits
+    shorter, it's too much text - keep it to brief facts - no prose").** A subject line and a few lines of what
+    changed — no narrative, no restating the reason at length.
 
 12. **An agent never pushes.** A commit is the end of the agent-s half of the work: no `git push`, and no asking whether to push —
     the operator pushes, when they choose to (ruled 2026-11-28, verbatim: "update your git rules: YOU NEVER PUSH - no need to ask

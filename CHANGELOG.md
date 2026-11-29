@@ -66,6 +66,27 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The install queue measured on a real machine, and one unit's install door was missing (T-956)
+
+Live runs on one CPU node, both of its units:
+- Four installs, 2.4 MB to 164 MB. The first ran, the next **two queued** naming the row they waited for
+  (`waiting_for`, `park_reason: model_op`), and drained oldest-first: engine spans 3.7 s, 4.4 s, 6.6 s, all
+  `complete`, all park keys cleared at the end.
+- **Cross-lane on one machine:** an install asked on one unit's lane queued behind an install running on the
+  **other** unit of the same host, then completed. The install line is per machine, not per lane.
+- **No interaction with audio:** a generated take and a voice take on that same host ran to `ok` beside a running
+  164 MB install; every lane slot read `null` while installs ran — an install row holds no audio slot.
+- The lane log carries one record per engine **state change** (`queued`, `started`, one `progress`, one `ok`),
+  not one per poll.
+- **The door is per unit, not per node:** one unit on the node answered `ui_management: false` and refused the
+  ask, while its sibling on the same machine answered `true`. Config copy, the key, that unit's restart (it was
+  not in use; it held no loaded model) opened it. Written into `docs/PROMPT_FIRST_SETUP.md` item 6.
+- `load_model {package_id}` on a **vad** package: `task_sent: "vad"`, `task_from: "package_family_spec"` —
+  a third family session after tts and asr. Model unloaded after the probe.
+- One host fix: an install row restored in a terminal state no longer keeps `install_polling: true`, which
+  showed a follow-up that was not happening. Needs a harness restart.
+
+Host suite 2826 / 0; verb contract 27 / 0. `TODOS.md` part two item 27, card C2.
 ## An install queues behind the install that holds its machine, and a fact about the engine's worker was corrected (T-955)
 
 The operator's shape, in their words: "trigger multiple and verify they are quened and displayed accordingly" and

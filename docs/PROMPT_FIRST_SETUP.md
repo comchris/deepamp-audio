@@ -314,6 +314,13 @@ This section is the route, and the two walls on it, both measured that evening.
    **follow the row, not interpret it**. `model_install` asks the door, the row carries the engine's `state` and
    `message` unchanged, and one machine runs one install at a time — a second ask queues behind the first rather than
    being turned away. The engine itself refuses a second install of the *same* package while one is running.
+   **The door is per unit, not per node.** Each unit's own server JSON decides whether it serves an install: one
+   unit on a CPU node answered `ui_management: false` — no door — while its sibling on the SAME machine answered
+   `true`. So an agent that wants both lanes of a machine to install sets `ui_management` **and** `models_root` in
+   **each** unit's config, taking a config copy first and restarting that unit (the unit is normally not in use; say
+   which unit, which node, and that the restart drops its loaded models). And the install line this plugin keeps is
+   **per machine**: an install asked on one lane waits behind an install running on the other lane of the same host,
+   measured with two packages on the two units of one node.
    Once the files are on disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
    file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
    executable's directory. The engine then answers that model as loaded, listed, and usable.
