@@ -282,3 +282,33 @@ This section is the route, and the two walls on it, both measured that evening.
 4. **A package already installed on one node is not installed on another.** Catalogs are read per slot
    (`endpoint_library {fn, id}`), and an installed list that names a package says nothing about the slot next to
    it. Ask the slot you mean to install on.
+
+
+5. **Name the engine's model root in the server config, and own the directories it writes.** Left unset, the key
+   `models_root` defaults to a `models` directory **beside the executable** — on a service that is not where its models
+   live, and the two halves of the engine disagree about where a package goes. This is a read, not a guess: the engine
+   prints the root it chose at boot, in its own startup log. The consequence reaches this plugin directly: on a slot
+   whose config named no model root, the plugin's per-slot library read answered that the store was unreadable, and
+   naming the key moved it to a complete answer listing the catalog and every package installed on that node. **And
+   every directory the engine writes — the model root, and its own scratch under the system temp directory — must
+   belong to the account the unit runs as.** A scratch directory owned by another account does not fail as a refusal:
+   the load fails inside the engine with a filesystem error, which reads like an engine fault and is a permissions
+   fault. One `stat` on each directory, one `chown`, before the first install.
+
+6. **Install is a worker command; making a package a model is a load request. Neither needs a config edit or a
+   restart.** The engine's package lifecycle lives in a separate executable — `audiocpp_model_manager`, with
+   `list | info | install | clean | remove`, each taking the model root and the repository root, and the package
+   catalog compiled in. The server's own install route queues a job for that worker: where no worker process runs, the
+   job sits at "waiting for the preparation worker" with no bytes moving, however long you wait. Once the files are on
+   disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
+   file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
+   executable's directory. The engine then answers that model as loaded, listed, and usable.
+
+7. **A config entry is only what makes a model appear at boot — and nothing in this plugin should write one.** The
+   engine offers no route that writes its server config; its own web UI does not have one either. So the last step of
+   the lifecycle is not a door at all, and a session should stop looking for it. What the lane needs instead is to
+   re-load the package when it needs it: the same load request works after a unit restart, and it is idempotent, so a
+   plugin that reads the node's installed packages and loads what a request asks for works on a vanilla install the
+   person made by hand — no remote shell, no config edit, no restart. Say plainly, when a model was loaded this way,
+   that it is live until that unit restarts, and that naming it in the node's model list is the person's choice to
+   make it survive a boot.
