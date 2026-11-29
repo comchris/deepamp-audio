@@ -86,6 +86,12 @@ docs as PROMPT_... and point at it from AGENTS.md").
    account handle, no local task id, no disk measurement. A role word ("the primary slot", "a CPU node") plus a pointer
    to `LOCALHOSTS.md` is the form, and a path is written in its general form (`<home>/.dsh/deepamp-audio`). A measured
    number stays; the address it was measured on does not (`AGENTS.md` 8.10, the operator's ruling of 2026-11-15).
+9. One copy at the start of a session is not enough for a file that gets rewritten wholesale or worked on for a while:
+   a fresh snapshot immediately before any write/generator/formatter call, and another at every green checkpoint
+   (`AGENTS.md` 8.1, ruled 2026-11-29).
+10. Nothing is restored without the operator's word: no `git checkout`/`restore` over a working file, no `pull` that
+   moves working-tree state, no `stash`, no copy back out of `scratch/` — asked for and named first. The reads
+   (`status`, `diff`, `log`, `stash list`) are always fine (`AGENTS.md` 8.13, ruled 2026-11-29).
 
 ## 5. Real-lane runs are not suites
 

@@ -66,6 +66,34 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## An install queues behind the install that holds its machine, and a fact about the engine's worker was corrected (T-955)
+
+The operator's shape, in their words: "trigger multiple and verify they are quened and displayed accordingly" and
+"later test that the other lane on the same host also works but both jobs wait for each other". So the second ask on a
+machine that is already installing stopped being a refusal and became a **queued row**: it carries `model_op_wait`
+naming the machine and the row ahead of it, with `park_reason: model_op` beside it, and it is started by the machine's
+own line when that row ends, oldest first. That park key and word are the **eighth** pair on both sides of the
+park-word contract (`AGENTS.md` 5.7, the panel's `PARK_WORDS818` / `PARK_KEYS818`) — the contract's count moved 7 → 8
+on both sides, it was not relaxed on one. A parked row has asked the engine for nothing, so `cancel_job` drops it;
+a row the engine has taken stays the refusal it was. Restarts keep both kinds: a running row's poll is re-armed, a
+parked row is re-parked or started depending on what the machine line looks like after the restart.
+
+**And the fact this row was built on was wrong, found by asking the engine rather than the note.** The T-953 card and
+`docs/FACTS.md` said the engine's install door only queues for a separate worker process, so a node running none can
+never install. Measured the same evening: the function that writes the transient `Waiting for model preparation worker`
+message (`app/server/model_installer.cpp:344` on the node's source) **starts a `std::thread` at :352**, and through
+this plugin's verb a 2 MB package went `queued → running → complete` in **1.6 s** (`exit_code 0`, 2 368 640 bytes,
+files in the model root). The card's own row note that interpreted a `queued` answer as a dead queue is therefore gone
+— a transient engine state carries **no** interpretation from this plugin — and `docs/FACTS.md` and
+`docs/PROMPT_FIRST_SETUP.md` item 6 now state what the door does, keeping the true half (the `audiocpp_model_manager`
+CLI is the shell route to the same lifecycle, not a prerequisite for the door). Why one earlier job stayed queued was
+never established and is written as unexplained rather than as a rule.
+`tests/host.test.cjs`: **2822 pass before, 2826 after, 0 fail**; `tests/verb_contract.test.cjs` **27 pass** with the
+park pair moved on both sides; tooltips 13, audio_tools 86 unchanged. Two assertions re-cut with dated contract notes,
+neither weakened: the second-ask refusal became the queue, and the queued-answer note became "this plugin writes no
+word over the engine's state". Host half: built, **needs a harness restart**; the panel's two lists are a browser
+refresh. `TODOS.md` part two item 27, card C2.
+
 ## A package install becomes a row of the lane, and the engine's words about its own job reach the agent unchanged (T-953)
 
 The operator's shape, in their words: "what if we implement the installation task as another 'job' that is displayed

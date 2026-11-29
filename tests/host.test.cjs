@@ -2310,18 +2310,40 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && ask953.install.started_at_ms === 0 && ask953.install.total_bytes === 2048 && ask953.install.id === 'installme_pkg'
     && ask953.install_state === undefined && ask953.status === 'running',
     { install: ask953.install, keys: Object.keys(ask953).sort() });
-  ok('T-953: a queued job that names no worker having taken it is annotated in this plugin-s own words beside the engine-s, quoting them rather than replacing them',
-    /the engine's own answer is state "queued" with message "Waiting for model preparation worker"/.test(String(ask953.note))
-    && /names no worker that has taken the job/.test(String(ask953.note))
-    && /install\/stop door cancels/.test(String(ask953.note)),
-    { note: ask953.note });
+  // (T-955 contract change, 2026-11-29. The assertion here used to demand a note explaining a QUEUED engine
+  // answer as "no worker has taken this job, this queue never drains". That claim was wrong: the engine spawns
+  // its own worker thread in the same call that writes the transient message (app/server/model_installer.cpp:352,
+  // read on the node), and a 2 MB install measured complete 1.6 s after its queued answer. The guard is kept and
+  // turned round: a transient engine state carries NO interpretation from this plugin.)
+  ok('T-955: what a queued engine answer MEANS is the engine-s to say — this plugin writes no note over it and adds no word to the engine-s object',
+    ask953.note === '' && ask953.install.state === 'queued' && ask953.install.message === 'Waiting for model preparation worker'
+    && Object.keys(ask953.install).join(',') === 'id,state,message,downloaded_bytes,total_bytes,progress_percent,started_at_ms,finished_at_ms',
+  // (The key list is the fixture-s own answer keys. The live engine answers one more, `exit_code`, measured
+  // 2026-11-29; what the assertion guards is that this plugin writes no key of its own into that object.)
+    { note: ask953.note, keys: Object.keys(ask953.install) });
 
   const ask2953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
-  ok('T-953: one install at a time per machine — the second ask is refused naming the row that holds that node, and no second request reaches the engine',
-    ask2953.ok === false && ask2953.running_job === ask953.job_id && ask2953.running_package === 'installme_pkg'
-    && /one install at a time per machine/.test(String(ask2953.error))
+  // (T-955 contract change, 2026-11-29, at the operator-s word: "trigger multiple and verify they are quened and
+  // displayed accordingly". The old assertion demanded a REFUSAL of the second ask; the ruling it carried — one
+  // install running per machine — stands, and the second ask now waits for the first instead of being turned away.)
+  ok('T-955: a second ask on a machine that is already installing becomes a queued row naming the row it waits for — the machine line still holds one at a time, and no second request reaches the engine',
+    ask2953.ok === true && ask2953.status === 'queued' && ask2953.waiting_for === ask953.job_id
+    && ask2953.waiting_for_package === 'installme_pkg' && ask2953.install && Object.keys(ask2953.install).length === 0
     && installAsks953(C953A).length === 1,
-    { answer: ask2953 });
+    { answer: ask2953, asks: installAsks953(C953A).length });
+
+  const parkedRow955 = JSON.parse((await call(api953A, '/api/deepamp/job_status?job_id=' + ask2953.job_id)).body);
+  ok('T-955: the parked row is displayed as parked — its own park key names the machine and the row ahead of it, with park_reason model_op beside it',
+    parkedRow955.status === 'queued' && parkedRow955.park_reason === 'model_op'
+    && parkedRow955.model_op_wait && parkedRow955.model_op_wait.job_id === ask953.job_id
+    && parkedRow955.model_op_wait.package_id === 'installme_pkg' && !!parkedRow955.model_op_wait.machine,
+    { row: { status: parkedRow955.status, park_reason: parkedRow955.park_reason, wait: parkedRow955.model_op_wait } });
+
+  const cancelParked955 = JSON.parse((await call(api953A, '/api/deepamp/cancel_job', 'POST', { job_id: ask2953.job_id })).body);
+  ok('T-955: a row still parked has asked the engine for nothing, so this lane can drop it — and the row the engine has taken stays the refusal it was',
+    cancelParked955.ok === true && cancelParked955.status === 'cancelled'
+    && installAsks953(C953A).length === 1,
+    { answer: cancelParked955 });
 
   const row953 = JSON.parse((await call(api953A, '/api/deepamp/job_status?job_id=' + ask953.job_id)).body);
   ok('T-953: the row a caller follows carries the package, the endpoint it was asked on, and the engine-s answer as it answered, so a panel needs no second read',
@@ -2372,6 +2394,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && recsB953[1].engine_state === 'running' && recsB953[2].action === 'ok' && recsB953[2].engine_state === 'complete',
     { records: recsB953.map(function (r) { return { action: r.action, state: r.engine_state }; }) });
 
+  // T-955 (2026-11-29): the machine's install line drains on its own. Its own context because the drain
+  // needs the timer to run to a terminal state, which the mid-flight context above deliberately does not.
+  const C955 = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true });
+  mod.apply(C955.ctx);
+  await tick(30);
+  const api955 = apiOf953(C955);
+  const first955 = JSON.parse((await call(api955, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+  const second955 = JSON.parse((await call(api955, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+  await tick(60);
+  const row2nd955 = JSON.parse((await call(api955, '/api/deepamp/job_status?job_id=' + second955.job_id)).body);
+  ok('T-955: when the row ahead of it ends, the parked row is started on its own and followed to the engine-s own terminal state — the queue needs no second press',
+    first955.status === 'running' && second955.status === 'queued'
+    && row2nd955.status === 'ok' && row2nd955.install.state === 'complete' && row2nd955.install_polling === false
+    && !row2nd955.model_op_wait && !row2nd955.park_reason
+    && installAsks953(C955).length === 2,
+    { first: first955.status, second: second955.status, row: { status: row2nd955.status, state: row2nd955.install && row2nd955.install.state }, asks: installAsks953(C955).length });
+  const startRec955 = installRecs953(C955).filter(function (r) { return r.action === 'started'; });
+  ok('T-955: the lane log says once, in one record, that the machine line was free and the parked row was started',
+    startRec955.length === 1 && startRec955[0].job_id === second955.job_id,
+    { records: installRecs953(C955).map(function (r) { return r.action; }) });
+
   const C953C = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true, healthNoUi953: true });
   mod.apply(C953C.ctx);
   await tick(30);
@@ -2381,7 +2424,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && /does not carry ui_management true/.test(String(noDoor953.error))
     && installAsks953(C953C).length === 0,
     { answer: noDoor953 });
-  [C953A, C953B, C953C].forEach(function (c) { c.bag.release(); });
+  [C953A, C953B, C953C, C955].forEach(function (c) { c.bag.release(); });
 
 
   // ─────────────────────────────────────────────────────────────────────────────────────────────

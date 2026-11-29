@@ -289,14 +289,18 @@ check('T-762 the confirm survives the panel-s own call switch: a verb with its o
   // including the branch a deferred row reaches; the panel gated its word on six, so a row with no lane at all could
   // carry a reason the panel was built never to print. The operator-s word for this finding was "if items 31 is easy,
   // do it now" — the count moves 6 -> 7 on BOTH sides of this comparison, it is not relaxed on one side.
-  const hostKeys818 = Array.from(new Set((host.match(/\bout\.(endpoint_wait|machine_wait|endpoint_slot_wait|endpoint_boot_wait|endpoint_pending|batch_order_wait|lane_wait) = /g) || [])
+  // (T-955 contract change, 2026-11-29, at the operator-s word: "trigger multiple and verify they are quened and
+  // displayed accordingly". A package-install row parked behind the install that holds its machine is an eighth park
+  // key the host writes on the row answer, `model_op_wait`, with the word `model_op` beside it. The count moves
+  // 7 -> 8 on BOTH sides of this comparison, exactly as the T-843 note above demands; nothing is relaxed on one side.)
+  const hostKeys818 = Array.from(new Set((host.match(/\bout\.(endpoint_wait|machine_wait|endpoint_slot_wait|endpoint_boot_wait|endpoint_pending|batch_order_wait|lane_wait|model_op_wait) = /g) || [])
     .map(function (m818k) { return m818k.replace(/^out\./, '').replace(/ = $/, ''); }))).sort();
   const ck818 = /var PARK_KEYS818 = \[([^\]]*)\]/.exec(client);
   const clientKeys818 = ck818 ? ck818[1].split(',').map(function (k818q) {
     return String(k818q).trim().replace(/^"|"$/g, '');
   }).filter(function (k818f) { return k818f.length > 0; }).sort() : [];
   check('T-818: the panel gates the word on exactly the keys the host parks a row BY, and on nothing else',
-    clientKeys818.length === 7 && hostKeys818.length === 7 && clientKeys818.join('|') === hostKeys818.join('|'),
+    clientKeys818.length === 8 && hostKeys818.length === 8 && clientKeys818.join('|') === hostKeys818.join('|'),
     [hostKeys818.join(','), clientKeys818.join(',')]);
   // T-843: the deferred case is the one this comparison existed to catch, so it is named rather than left to the set
   // arithmetic. A row the pump parks with no lane must be able to get its word; a row that IS placed must not keep one.

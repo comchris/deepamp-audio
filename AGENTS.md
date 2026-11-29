@@ -171,13 +171,15 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    endpoint or poll `job_status?job_id=`, and read the transcript from the row.
 7. **A placement wait is never a failure, and a refusal is never a failure against the auto-pause
    ceiling.** A queued row carries exactly one current park key: `endpoint_wait | endpoint_slot_wait |
-   machine_wait | endpoint_boot_wait | endpoint_pending | batch_order_wait | lane_wait`. `lane_wait`
+   machine_wait | endpoint_boot_wait | endpoint_pending | batch_order_wait | lane_wait | model_op_wait`. `lane_wait`
    names who paused the lane (`operator` or `auto_pause`). Beside whichever key it carries, a parked row also
    carries `park_reason`: one word from the closed set `endpoint_disabled | machine | slot | lane | batch_order |
-   boot`, written by the gate that parks the row and cleared with the key by the stamp that places it, so a row
+   boot | model_op`, written by the gate that parks the row and cleared with the key by the stamp that places it, so a row
    never names a reason it is not in. The word says which kind of wait it is; the key names who or what it waits
    for. `loadState` deliberately never pumps at boot:
    restored rows in a forced-paused lane get their reason at the first pump event. Do not "fix" that.
+   `model_op_wait` / `model_op` is the one park outside the pump: a package-install row parked behind the install that
+   holds its machine, written and cleared by that row's own starter — never an audio row, which never sees it.
    An engine's `cannot load model …: every loaded model is busy; retry later` answer is a CAPACITY answer about a
    healthy endpoint: the row parks (bounded, on the engine's own guard window) and it spends no brake, no pause and no
    ceiling credit; that park carries `endpoint_slot_wait` with `engine_hold` — the engine's own sentence — because
@@ -453,6 +455,11 @@ new one, for a dated transition, and the boot audit names which key actually ans
 1. **Take a copy before you change a file**, into `scratch/` of this package, and name it after the file
    and the change. If a copy was not taken before a change, say that — do not rebuild one from a backup
    and call it the pre-change copy.
+   **Two shapes where one copy at the start is not enough (ruled 2026-11-29).** A call that rewrites a file
+   *wholesale* — a write, a generator, a formatter, a `sed` over a glob — gets a fresh snapshot immediately
+   before that call, because the copy from the start of the session is older than everything good that happened
+   since. And a file worked on for a while is re-snapshotted at every **green checkpoint** (a passing suite, a
+   successful build), so the newest copy is always the newest working state and not the oldest one.
 2. **Test logs and dumps go to `deepamp-audio/scratch/`** (operator ruling 2026-11-06: no test output
    into the old working tree). Nothing in `tests/` writes outside the package unless an environment
    variable names a path.
@@ -502,6 +509,16 @@ new one, for a dated transition, and the boot audit names which key actually ans
 12. **An agent never pushes.** A commit is the end of the agent-s half of the work: no `git push`, and no asking whether to push —
     the operator pushes, when they choose to (ruled 2026-11-28, verbatim: "update your git rules: YOU NEVER PUSH - no need to ask
     me for it,"). Nothing in a plan waits on a push, and the count of unpushed commits is not a thing to report as owed.
+
+13. **Nothing is restored without the operator's word (ruled 2026-11-29, verbatim: "never restore from backups or
+    git without explicit user auth .... never \"pull\" with overrides and do not \"stash\" without user auth
+    either").** A `git checkout` / `git restore` over a working file, a `git pull` that would move working-tree
+    state, a `git stash`, and any copy back out of `scratch/` are asked for first and named exactly — which
+    command, on which files, losing what. What is always allowed is the read: `git status`, `git diff`, `git log`,
+    `git stash list`, and reading a `scratch/` copy to compare. A file that comes back damaged is reported as
+    damaged, with the reads that show its state, and the choice of what to restore and from where stays the
+    operator's. Item 1's rule is the same shape from the other side: a session never reconstructs a file from
+    memory or from an old copy and presents it as the pre-change state.
 
 ## 9. Tests
 

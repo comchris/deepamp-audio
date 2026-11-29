@@ -1228,27 +1228,35 @@ voice with Tone Color VC"; roles `tts`=tts/offline, `converter`=vc/offline), `cr
 (roles `translator`=asr, `tts`), and more, 994 bytes on one slot. Filed as `TODOS.md` item 145: a recipe is a
 second thing the capability bar would have to speak about before a row could run on one.
 
-## The engine's package install is a worker command, not a server API (measured 2026-11-29)
+## The engine's package install is a server API that runs its own worker thread (measured 2026-11-29, **corrected the same day**)
 
-The install door the engine serves when `ui_management` is on answers a job record and leaves it at
-`state: "queued"`, `message: "Waiting for model preparation worker"`, `started_at_ms: 0` — and it stays there
-indefinitely while nothing downloads. The reason is not a broken queue and not the build flag: the model-package
-lifecycle of this engine is a **separate executable**, `audiocpp_model_manager`, whose usage is
-`list | info | install PACKAGE [--overwrite] | clean PACKAGE | remove PACKAGE`, each taking
-`--models-root` and `--repository-root`, with the model-specs catalog **compiled into that executable**. The
-server's route hands the job to that worker; where no worker process is running, the job is never picked up.
-Measured on two nodes: neither runs one, and no unit names one, so on both the server-side install is a door that
-opens onto an empty room. Run the worker directly and the download starts immediately — a sparse pre-allocated
-file appears under the models root and progress prints per chunk. Consequences a session should hold:
+The install door the engine serves when `ui_management` is on answers a job record whose first state is
+`state: "queued"`, `message: "Waiting for model preparation worker"`, `started_at_ms: 0`. A section written earlier
+the same day read that state as permanent and concluded the server hands the job to a separate worker process, so a
+node running no such process can never install through its own door. **That conclusion is wrong, and both the source
+and a run say so.** The function that inserts the queued record starts the worker **in the same call**:
+`app/server/model_installer.cpp` writes the transient message at :344 and starts a `std::thread` at :352, and that
+thread is what downloads and prepares the files. Measured on a CPU node the same evening, through this plugin's own
+verb: a 2 MB package answered `state: "queued"`, and the status read shortly after carried `state: "complete"`,
+`exit_code: 0`, `downloaded_bytes == total_bytes == 2 368 640`, `finished_at_ms - started_at_ms = 1 626 ms`, files in
+the model root. What a session should hold instead:
 
-1. **A queued install is not a running one.** The state record is the read; `started_at_ms` staying zero for more
-   than a few seconds means no worker exists to take the job, and no amount of waiting changes that.
-2. **The engine does not spawn its worker.** Nothing in the server source names the worker executable; the only
-   external thing it references is a deprecated script under the repository root. So a node that wants the
-   server-side door to work has to run the worker itself.
-3. **A re-POST of the same package id does not reliably say "already running".** The guard for that exists in the
-   source, but a job that never starts can leave the map, and the next call then inserts a fresh queued record.
-   A repeated POST is not a status read.
+1. **`queued` with `started_at_ms: 0` is a transient state on a healthy endpoint.** The read to make is the status
+   read again, not an interpretation of the first answer. Why one earlier job on that node stayed queued was never
+   established — it was asked before `models_root` and the ownership of the scratch directories were fixed — and an
+   unexplained observation is not a rule.
+2. **`audiocpp_model_manager` is real and is the shell route to the same lifecycle**, not a prerequisite for the
+   server's door: `list | info | install PACKAGE [--overwrite] | clean PACKAGE | remove PACKAGE`, each taking
+   `--models-root` and `--repository-root`, with the model-specs catalog compiled into that executable. It is what an
+   operator runs to clean or remove a package by hand.
+3. **The engine guards its own duplicate**: a second install of the same package while one is `queued`, `running` or
+   `cancelling` is refused with `installation is already running for <package>`, in the same function. The earlier
+   note that a re-POST does not reliably say so was seen on a job that never started.
+4. **The install-job vocabulary, read in the source:** `queued / running / cancelling / cancelled / complete /
+   failed`, terminal being `complete`, `failed`, `cancelled`. `GET /v1/ui/models/install-status?id=` answers it
+   beside `downloaded_bytes / total_bytes / progress_percent / started_at_ms / finished_at_ms`; the cancel door is
+   `/v1/ui/models/install/stop`. This plugin's row carries that answer **unchanged, under the engine's own key
+   names** — the operator's rule of the same evening: no re-wording of a remote engine's states across the boundary.
 
 ## A package installed by the engine is not a model until something loads it (measured 2026-11-29, the last step corrected the same evening)
 

@@ -299,18 +299,22 @@ This section is the route, and the two walls on it, both measured that evening.
    the load fails inside the engine with a filesystem error, which reads like an engine fault and is a permissions
    fault. One `stat` on each directory, one `chown`, before the first install.
 
-6. **Install is a worker command; making a package is a load request. Neither needs a config edit or a
-   restart.** The engine's package lifecycle lives in a separate executable — `audiocpp_model_manager`, with
+6. **Install is a request the server runs itself; making a package is a load request. Neither needs a config
+   edit or a restart.** The engine's package lifecycle lives in a separate executable — `audiocpp_model_manager`, with
    `list | info | install | clean | remove`, each taking the model root and the repository root, and the package
-   catalog compiled in. **A node that runs no worker cannot install anything, and that is a step of installing the
-   engine, not a detail:** the server's own install route only queues a job for that worker. Measured 2026-11-29 on
-   both nodes: the queued job sat at `state:"queued"` with `started_at_ms:0` and the engine's own message naming the
-   preparation worker, for as long as anything waited, while running the worker's install command on the same node
-   started the same download within seconds. So an agent installing the engine on a node sets up the worker beside
-   the server — its own unit, or the command run when an install is asked — and says which it did. `model_install`
-   asks the door either way, and the row says what the engine said: its `state` and its `message`, unchanged.
-   Once the files are on
-   disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
+   catalog compiled in — that CLI is how a model root is worked **from a shell**, and it is what an operator runs to
+   clean or remove a package by hand. **The server's install door needs no worker process beside it: the engine spawns
+   its own worker thread in the same call that answers the ask** (measured 2026-11-29 in the source the node runs,
+   `app/server/model_installer.cpp` — the transient message `Waiting for model preparation worker` written at :344,
+   the `std::thread` started at :352), and a 2 MB package went `queued → running → complete` in **1.6 s** on a CPU
+   node, `exit_code 0`, files in the model root. A reading written earlier the same day — that a queued job waits for
+   a worker process that never arrives — was **wrong**; it came from a job whose queued state was never followed to
+   an end, and why that one stayed queued was never established, so it is not a rule to carry. So: `state:"queued"`
+   with `started_at_ms:0` is a state that lasts milliseconds on a healthy endpoint, and what an agent does with it is
+   **follow the row, not interpret it**. `model_install` asks the door, the row carries the engine's `state` and
+   `message` unchanged, and one machine runs one install at a time — a second ask queues behind the first rather than
+   being turned away. The engine itself refuses a second install of the *same* package while one is running.
+   Once the files are on disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
    file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
    executable's directory. The engine then answers that model as loaded, listed, and usable.
    **And the engine never supplies the session.** Its package resolver fills the file, the family and the option maps
