@@ -1249,3 +1249,27 @@ file appears under the models root and progress prints per chunk. Consequences a
 3. **A re-POST of the same package id does not reliably say "already running".** The guard for that exists in the
    source, but a job that never starts can leave the map, and the next call then inserts a fresh queued record.
    A repeated POST is not a status read.
+
+## A package installed by the engine is not a model until the config names it (measured 2026-11-29)
+
+The chain that put a second ASR package on a CPU slot, end to end: rebuild with the model-manager flag → set the
+management key → **set `models_root`** (without it the WebUI root defaults to `models` under the build directory,
+which is not where the configured models live — the engine prints the root it chose at boot, so this is a read, not a
+guess) → run the worker's `install` → the bytes arrive (2 473 017 600 for a q8 of the larger variant of a family).
+Then the gap, measured rather than inferred: **no route on the engine turns an installed package into a model.** The
+load verb demands a model `id` and a `path`; the candidate configuration routes (`/v1/ui/models/list`, `/configure`,
+`/add`, `/enable`, `/v1/ui/config/models`) are all `unknown endpoint`. The model list stays the server config's static
+`models` array, so the last step of the lifecycle is still a config edit and a unit restart. Two more facts from the
+same run: the engine's temp scratch under `/tmp/audiocpp-gguf` must be owned by the engine's own user, or a load fails
+with a filesystem permission error inside the engine rather than a refusal — and a transcription door's own wall
+(120 s here) can fire while the engine finishes the job happily: the row's transcript still lands in the store's
+transcription directory, so the wall is a caller's patience, not the work's outcome.
+
+## Bigger is not better by itself: two ASR packages of one family on one 65.9 s sample (measured 2026-11-29)
+
+Same audio, same slot, same 16 kHz mono feed, two packages of the same family — the smaller and the larger variant.
+Word counts: an older record on another node **248**, the smaller package **249**, the larger package **248**. Character
+counts 1368 against 1360. The text is the same scene, start to finish, in all three. Where they differ is a name:
+the smaller package wrote `Mister Worf`, the larger wrote `Mr. Warf`. So a larger package is a quality bet on hard
+audio, not a guarantee on easy audio, and a tier recommendation has to be measured per model rather than read off a
+parameter count — the matrix pass (`TODOS.md` part one item 161) is what settles it.
