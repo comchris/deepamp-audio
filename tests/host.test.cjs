@@ -2410,6 +2410,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && !row2nd955.model_op_wait && !row2nd955.park_reason
     && installAsks953(C955).length === 2,
     { first: first955.status, second: second955.status, row: { status: row2nd955.status, state: row2nd955.install && row2nd955.install.state }, asks: installAsks953(C955).length });
+  // (T-959, 2026-11-29, at the operator-s word, verbatim: "well, we talked about renaming those jobs, yet they
+  // now have an ap-xxxx listing ... explain". A package-install row is now issued its own prefix, `mo-NNNN`; every
+  // audio row keeps `ap-NNNN`. One counter feeds both, so an id is never reissued for the life of the store, and the
+  // prefix is what the panel and the serve route can tell a row with audio from a row without one.)
+  const src959 = require('fs').readFileSync(LIB, 'utf8');
+  ok('T-959: a package-install row is issued mo-NNNN from the one shared sequence',
+    /^mo-\d{4}$/.test(first955.job_id) && /^mo-\d{4}$/.test(second955.job_id)
+    && first955.job_id !== second955.job_id
+    && Number(second955.job_id.slice(3)) > Number(first955.job_id.slice(3)),
+    { first: first955.job_id, second: second955.job_id });
+  ok('T-959: the restore gate and the id-sequence scan take either prefix, so an mo- row survives a restart and its number is never handed out again',
+    /JOB_ID_RE959/.test(src959) && /var maxN = counter;[\s\S]{0,200}\/\^\(\?:ap\|mo\)-\(\\d\+\)\$\//.test(src959),
+    { gate: /JOB_ID_RE959/.test(src959), scan: /maxN = counter;[\s\S]{0,200}ap\|mo/.test(src959) });
+
   const startRec955 = installRecs953(C955).filter(function (r) { return r.action === 'started'; });
   ok('T-955: the lane log says once, in one record, that the machine line was free and the parked row was started',
     startRec955.length === 1 && startRec955[0].job_id === second955.job_id,

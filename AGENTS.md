@@ -527,6 +527,13 @@ new one, for a dated transition, and the boot audit names which key actually ans
     damaged, with the reads that show its state, and the choice of what to restore and from where stays the
     operator's. Item 1's rule is the same shape from the other side: a session never reconstructs a file from
     memory or from an old copy and presents it as the pre-change state.
+14. **A new face is confirmed by the operator before it is committed (ruled 2026-11-29, verbatim: "on new
+    implementations like this, ask me for a visual confirmation prior to placing the commit so we can commit verified
+    versions").** A change the operator SEES in the panel — a row, a column, a control — is built, then the operator is
+    asked to look at it (a browser refresh, or a rendered picture when no browser is in reach), and the commit follows
+    the answer. A suite that renders the shape is not the confirmation; it is what keeps the confirmed shape from
+    drifting afterwards. When the answer changes the shape, the assertion written for the first shape is re-cut with a
+    dated note (item 5), never dropped.
 
 ## 9. Tests
 

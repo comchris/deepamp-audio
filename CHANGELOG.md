@@ -66,6 +66,38 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The install row's face corrected: endpoint tag, no download control, the install span in the length column (T-958)
+
+The operator's words, verbatim: "the INST rows still seem to have a \"dl\" button now - and the \"duration\" that
+would show audio length could now show the time it took to download and install the file", and "the playlist shows the
+lane as \"INSTALL\" Title: Install  -> redundant -> why doesn't it show the lane/endpoint that is actually doing the
+install like the other jobs ...".
+
+- Tag: `INST` -> the **lane/slot that runs the install** (`STT1` / `TTS1`), the same vocabulary as every other row; the
+  hover says what an install row is. The word was redundant with the row name.
+- `dl`: the gate was `status ok && route_url`, and an install row is both, so a download control was offered for a file
+  that row never produced. Install rows are excluded.
+- Length column: an install row showed `--:--`. It now shows the span the **engine itself** reports
+  (`install.started_at_ms` -> `install.finished_at_ms`), counting up while a row runs. Measured on tonight's 164 MB
+  install: **`0:07`** (6.6 s). A parked row still shows `--:--` — no time has been spent yet.
+- `tests/render.test.cjs` **236 pass, 0 throw**: the `INST` expectation was re-cut (dated note, operator quoted) to the
+  endpoint-label expectation, plus new assertions for the span and for the absence of a download control.
+
+## A package-install row is issued its own id prefix `mo-NNNN` (T-959)
+
+The operator's words, verbatim: "well, we talked about renaming those jobs, yet they now have an ap-xxxx listing ...
+explain". The prefix was raised and I had left it open on the tracker instead of building it; it is built now.
+
+- One sequence, two prefixes: a package-install row is issued `mo-NNNN`, every row that produced a file keeps
+  `ap-NNNN`. The counter is shared, so an id is never reissued for the life of the store either way, and the persisted
+  counter stays the floor it was.
+- `ap-` is not just a label: it is what the serve route and the take-file name shape key on, and an install row has no
+  file. The prefix is what lets the panel and the routes tell the two kinds apart without a kind check at every door.
+- Existing rows are **not** renamed: a state file's rows keep the id they were issued. The host suite's two new
+  assertions pin the prefix and the shared sequence; the two panel source pins that read the id shape were re-cut with
+  dated notes (both sides moved together).
+- host suite **2826 -> 2828, 0 fail**; `docs/VERBS.md` names the prefix on the `model_install` row.
+
 ## A package-install row is drawn in the panel as an install row (T-957)
 
 The operator's words: "i do not see any jobs of the installation in the playlist - i thought we wanted to display the

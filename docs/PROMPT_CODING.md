@@ -92,6 +92,8 @@ docs as PROMPT_... and point at it from AGENTS.md").
 10. Nothing is restored without the operator's word: no `git checkout`/`restore` over a working file, no `pull` that
    moves working-tree state, no `stash`, no copy back out of `scratch/` — asked for and named first. The reads
    (`status`, `diff`, `log`, `stash list`) are always fine (`AGENTS.md` 8.13, ruled 2026-11-29).
+11. A change the operator SEES in the panel is shown to them and confirmed BEFORE it is committed — a suite that
+    renders the shape is not the confirmation (`AGENTS.md` 8.14, ruled 2026-11-29).
 
 ## 5. Real-lane runs are not suites
 

@@ -6287,8 +6287,11 @@ let shim_rt = null;
     const j = t345Src.indexOf('\n    }\n', i);
     return j < 0 ? null : t345Src.slice(i, j + 6);
   })();
+  // (T-959 contract change, 2026-11-29, at the operator-s word, verbatim: "well, we talked about renaming those
+  // jobs, yet they now have an ap-xxxx listing". A package-install row is issued `mo-NNNN`, so the id shape this
+  // guard reads now carries both prefixes. Same guard, same shape-count, widened on BOTH sides.)
   check('T-345: the row id for the highlight is read out of the play item itself (its route and its label), and a play item that names no row yields the empty string',
-    !!t345fn && /\[np\.url, np\.label\]/.test(t345fn) && /ap-\\d\{1,6\}/.test(t345fn)
+    !!t345fn && /\[np\.url, np\.label\]/.test(t345fn) && /\(\?:ap\|mo\)-\\d\{1,6\}/.test(t345fn)
     && /return "";/.test(t345fn) && !/playlist|fetch|call\(/.test(t345fn),
     t345fn ? t345fn.slice(0, 90) : 'playingRowId345 not found in the panel source');
   check('T-345: the panel hands the derived id to the list exactly once, and a row lights only from that prop',
@@ -6308,9 +6311,10 @@ let shim_rt = null;
     const j = t330Src.indexOf('\n    }\n', i);
     return j < 0 ? null : t330Src.slice(i, j + 6);
   })();
+  // (T-959 contract change, same ruling: the route guard takes either prefix of the plugin-s own ids.)
   check('T-330: the media a play is (output / source / named stem) is read off the route itself, and a route that is not a playlist row yields null',
     !!t330fn && /deepamp/.test(t330fn) && /src=1/.test(t330fn) && /stem=/.test(t330fn)
-    && /ap-\\d\{1,6\}/.test(t330fn) && /return null/.test(t330fn) && !/fetch|call\(/.test(t330fn),
+    && /\(\?:ap\|mo\)-\\d\{1,6\}/.test(t330fn) && /return null/.test(t330fn) && !/fetch|call\(/.test(t330fn),
     t330fn ? t330fn.slice(0, 90) : 'mediaOfRoute346 not found in the panel source');
   check('T-330 (sight updated for T-354): the heard mark is still WRITTEN in exactly one place — the playback funnel. The only other reader of the route map is the T-354 error drop, which takes a mark BACK for a take that never played and writes nothing.',
     (t330Src.match(/mediaOfRoute346\(/g) || []).length === 3
