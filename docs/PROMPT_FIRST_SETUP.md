@@ -320,7 +320,9 @@ This section is the route, and the two walls on it, both measured that evening.
    **each** unit's config, taking a config copy first and restarting that unit (the unit is normally not in use; say
    which unit, which node, and that the restart drops its loaded models). And the install line this plugin keeps is
    **per machine**: an install asked on one lane waits behind an install running on the other lane of the same host,
-   measured with two packages on the two units of one node.
+   measured with two packages on the two units of one node. **A node's units share a binary and a model root but not a config**, so an engine update or a key wanted on
+   both lanes means each unit of that node gets its own edit and its own restart, and every slot on that node is
+   re-read afterwards (`AGENTS.md` 5.15).
    Once the files are on disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
    file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
    executable's directory. The engine then answers that model as loaded, listed, and usable.

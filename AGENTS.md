@@ -291,6 +291,11 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     them to the shared model store is not a way of keeping them either: **a move inside one filesystem frees nothing**,
     which is exactly what the first pass of this measured: the same free space before and after. The order is: build in the
     existing tree, restart the unit, verify health and catalog, re-read the slot, **then** clear the superseded build.
+    **A node commonly runs more than one unit — a speech unit and a transcription unit on one binary — so an
+    update is not done until EVERY unit of that node has been restarted and every slot on it re-read: leaving one
+    unit up means it keeps running the old binary beside the new one, and a config key is per unit too, so a key
+    wanted for both lanes needs the edit and the restart on each (ruled 2026-11-29 at the operator's word: "make
+    sure both services are restarted per node on updates if we have multiple endpoints per node").**
     What is worth keeping is the code and not the binaries — a small code-only archive of this package plus the
     index files of the tree it was made in, written to that tree's own backup location (this machine's path for it
     is named in `LOCALHOSTS.md`; the first archive was made the same day: 6.9 MB, 149 entries, all 26 suites inside). **And nothing a node holds is ever archived here (operator's word 2026-11-12:

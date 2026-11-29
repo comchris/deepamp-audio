@@ -2319,6 +2319,42 @@ function voidViolations(runtime) {
       throw new Error('the panel invented markers for a host that sent none');
   });
 
+  await attempt('T-957 (2026-11-29, at the operator-s word, verbatim: "i do not see any jobs of the installation in the playlist - i thought we wanted to display the installation jobs accordingly ?"): a package-install row is on the list as what it is, with the engine-s own progress and no audio controls', function () {
+    const born957 = 1795965235680;
+    const rows957 = [
+      { id: 'ap-0097', fn: 'stt', kind: 'model_install', status: 'running', package_id: 'bs_roformer_q8_0', family: 'bs_roformer',
+        created: born957 + 2000, queued_at: born957 + 2000, started: born957 + 2000, ended: 0,
+        text: '', model: '', voice: '', output_path: '', file_path: '', endpoint_id: 'primary',
+        install: { id: 'bs_roformer_q8_0', state: 'running', message: 'Downloading', downloaded_bytes: 96468992,
+          total_bytes: 171966464, progress_percent: 56, exit_code: -1, started_at_ms: born957, finished_at_ms: 0 },
+        install_polling: true },
+      { id: 'ap-0098', fn: 'tts', kind: 'model_install', status: 'queued', package_id: 'mossformer2_ss_16k_f16', family: 'mossformer2',
+        created: born957 + 3000, queued_at: born957 + 3000, started: 0, ended: 0,
+        text: '', model: '', voice: '', output_path: '', file_path: '',
+        install: {}, install_polling: false,
+        model_op_wait: { machine: 'cpu2.test', job_id: 'ap-0097', package_id: 'bs_roformer_q8_0' } },
+    ];
+    const mark957 = shim.rt.created.length;
+    shim.renderComponent(seen.get('PlaylistPane').fn, plProps(rows957, T210_REG), { fresh: true, effects: false });
+    const tree957 = shim.rt.created.slice(mark957);
+    const ids957 = withCls(tree957, 'audio-play-row-id').map(ownTxt);
+    if (ids957.indexOf('ap-0097') < 0 || ids957.indexOf('ap-0098') < 0)
+      throw new Error('an install row is not drawn at all: ' + ids957.join(' '));
+    const tags957 = withCls(tree957, 'audio-play-row-lane').map(ownTxt);
+    if (tags957.join(' ') !== 'INST INST')
+      throw new Error('an install row is tagged like a lane row instead of an install: ' + tags957.join(' | '));
+    const all957 = tree957.map(ownTxt).join(' \u00A7 ');
+    if (!/install bs_roformer_q8_0/.test(all957))
+      throw new Error('the row does not name the package it installs: ' + all957.slice(0, 260));
+    if (!/engine: running/.test(all957) || !/56%/.test(all957) || !/92 of 164 MB/.test(all957))
+      throw new Error('the engine-s own progress answer is not on the running row: ' + all957.slice(0, 260));
+    if (!/behind ap-0097/.test(all957))
+      throw new Error('a parked install row does not name the row it waits behind: ' + all957.slice(0, 260));
+    const btns957 = tree957.filter(function (b957) { return b957 && b957.type === 'button'; }).map(ownTxt);
+    if (btns957.indexOf('\u25B6') >= 0) throw new Error('an install row offers a play button for audio it never produced');
+    if (btns957.indexOf('retry') >= 0) throw new Error('an install row offers a retry');
+  });
+
   await attempt('T-342 guard (operator, live panel 2026-10-24, verbatim: "ap-0188 sounds good, the noise marker makes no sense to be displayed \u2026 why would we want to tag a new current file like ap-0188 with noise ?"): a marker is drawn only on a row that already existed when the marker was made', function () {
     // THE LIVE SHAPE, ROW FOR ROW. Today ap-0186 is a diar answer and ap-0188 a music take, both created
     // 2026-10-23, and both wore a marker stamped 2026-10-13 about takes of an EARLIER store generation that

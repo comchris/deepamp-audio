@@ -66,6 +66,25 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A package-install row is drawn in the panel as an install row (T-957)
+
+The operator's words: "i do not see any jobs of the installation in the playlist - i thought we wanted to display the
+installation jobs accordingly ?" The host had been handing the rows out all along; the list drew them with a lane tag
+and an empty name, so they read as blank rows. Now:
+
+- Tag `INST`, grey, not a lane tag — an install row takes no lane slot. Hover: not a lane row, no slot, no take.
+- Name `install <package_id>`.
+- Meta is the engine's own progress answer, unchanged: `engine: running` / `complete`, `56%`, `92 of 164 MB`, and for
+  a parked row `behind ap-0097` (read from the park **key**, so the T-818 one-door rule for the park **word** holds).
+- No play button, no retry button on an install row. The cancel hover says which of the two cases it is: a parked row
+  can be dropped, a row the engine took cannot be stopped by this lane.
+- `tests/render.test.cjs`: **235 pass before, 236 after, 0 throw**, with the install row rendered from a live-shaped
+  fixture. `verb_contract` 27, `transport` 115, `tooltips` 13, `ui_state` 1167 unchanged.
+- Client half only: live on a browser refresh, no harness restart.
+- `AGENTS.md` 5.15 widened at the same word: an update is not done until **every unit of that node** has been
+  restarted and every slot on it re-read; a config key is per unit too.
+
+`TODOS.md` part two item 27, card C4 (first slice).
 ## The install queue measured on a real machine, and one unit's install door was missing (T-956)
 
 Live runs on one CPU node, both of its units:
