@@ -83,6 +83,19 @@ install like the other jobs ...".
 - `tests/render.test.cjs` **236 pass, 0 throw**: the `INST` expectation was re-cut (dated note, operator quoted) to the
   endpoint-label expectation, plus new assertions for the span and for the absence of a download control.
 
+## A model operation asks the other unit of that machine for its census (T-962)
+
+Found by the live run of T-961 the same evening. A unit's package census is its own and it only re-scans when it is
+asked: a package removed through one unit went on reading `installed:true` on the sibling unit's census (measured both
+ways — the sibling said `True` while the files were gone, and an earlier install through one unit read `False` on the
+other for half a minute). The consequence is real: a removal pre-flighted on the stale unit was refused by the engine —
+`package is not installed: <id>` — carried into the row unchanged.
+
+- After a model operation (an install reaching a terminal state, or a removal that went through), the plugin asks the
+  census of every OTHER unit on that machine once. The read is what starts that unit's scan. One bounded read per
+  sibling, no loop, no poller.
+- `tests/host.test.cjs`: **2834 -> 2835, 0 fail**.
+
 ## The engine's three package states become a read, and its removal door gets a guard (T-961)
 
 The operator's ask, verbatim: "plan a testrun on the models we already have on the cpu node, test the different aspects

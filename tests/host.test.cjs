@@ -2496,6 +2496,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && forcedRow961.install.message === 'Removed holdme_pkg -> /suite/models/Holdme-GGUF'
     && /^forced: removed while loaded/.test(forcedRow961.note || ''),
     { row: { id: forcedRow961.id, op: forcedRow961.op, status: forcedRow961.status, install: forcedRow961.install, note: forcedRow961.note } });
+  // (T-962, same evening) A unit's census only re-scans when it is asked, so a removal through one unit must
+  // leave this side having asked the sibling unit of that machine once.
+  const sib961 = C961.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)) && /cpu1\.test:8962/.test(String(c)); }).length;
+  ok('T-962: a model operation asks the sibling unit of that machine for its census, so a removal does not leave the other lane reading an older shelf',
+    sib961 >= 1,
+    { sibling_census_reads: sib961 });
+
   const plain961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'free_pkg' })).body);
   ok('T-961: a package nothing holds is removed with no force and no fuss',
     plain961.ok === true && !plain961.forced,
