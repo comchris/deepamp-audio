@@ -66,6 +66,17 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The package read stopped describing an installed model as somebody else's business (T-951)
+
+The comment and the two notes on the per-slot package read still said that running an installed package "takes an
+engine-config edit on the node, a `load_model` with an absolute path", and that both are "a person's hands, not this
+plugin's" — a sentence the load of the previous evening had already disproved, and one that would have sent the next
+session to a config file. The read now says one thing: a named package id loads it, the engine resolves the package's
+own files, and a config entry only decides what the engine lists at boot; until it is loaded it is not a dispatch
+candidate. The call shape in the load handle lost its now-optional `model` field. Two assertions that pinned the old
+sentences were re-cut with a dated contract note rather than dropped, and each now refuses the old wording's return:
+**2802 pass and 0 fail** before and after. Host half: built, **needs a harness restart** with T-950.
+
 ## A package id is a name to load under, so an installed package needs no config entry to become a model (T-950)
 
 Measured the day before on a CPU slot: the engine builds a model from the load body and only *inherits* from its config

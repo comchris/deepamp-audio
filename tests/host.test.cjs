@@ -1629,8 +1629,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && ttsEnd.installed_default_quant_not_configured_count === 0, ttsEnd.installed_default_quant_not_configured);
   ok('T-644: installed-but-unconfigured stays a read-only fact about the shelf, with the count and the sentence that says it is not a placement candidate',
     ttsEnd.installed_not_configured_count === ttsEnd.installed_not_configured.length && ttsEnd.installed_not_configured_count === 1
-    && /not dispatch candidates/.test(String(ttsEnd.installed_not_configured_note))
-    && /load_model with an absolute path/.test(String(ttsEnd.installed_not_configured_note)),
+    // (T-951 contract change) the sentence no longer offers a config edit or a typed path: a package id alone
+    // loads, which is what the operator ruled — "the model should be listed as "installed" after download and
+    // then be able to be used on that endpoint".
+    && /not a dispatch candidate/.test(String(ttsEnd.installed_not_configured_note))
+    && /POST load_model with the package id/.test(String(ttsEnd.installed_not_configured_note))
+    && !/load_model with an absolute path/.test(String(ttsEnd.installed_not_configured_note)),
     { count: ttsEnd.installed_not_configured_count, note: ttsEnd.installed_not_configured_note });
   const CDQ644 = makeCtx({ fastTimers: true, audit: true, auditDefaultQuantSubstituted644: true });
   mod.apply(CDQ644.ctx);
@@ -1974,8 +1978,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { update: instRow870('update_pkg').model_path, rogue: instRow870('rogue_shelf_pkg').model_path,
       rogue_has_key: 'model_path' in instRow870('rogue_shelf_pkg') });
   ok('T-870: the note that used to say a gap needs a person\'s hands now names the third way and keeps both sentences it had — and naming a loadable package is not a load: this read issued no load request at all',
-    /not dispatch candidates/.test(String(lib870.installed_not_configured_note))
-    && /load_model with an absolute path/.test(String(lib870.installed_not_configured_note))
+    // (T-951 contract change) the gap lost its two person's-hands routes; what stays is the load handle and the
+    // narrower claim that a config entry only decides what the engine lists at boot.
+    /not a dispatch candidate/.test(String(lib870.installed_not_configured_note))
+    && /config entry only decides what the engine lists at boot/.test(String(lib870.installed_not_configured_note))
+    && !/engine-config edit on the node/.test(String(lib870.installed_not_configured_note))
     && /package_id/.test(String(lib870.installed_not_configured_note))
     && /loadable_by_package_id/.test(String(lib870.installed_not_configured_note))
     && /endpoint_models is the read that shows it/.test(String(lib870.loadable_by_package_id_note))
