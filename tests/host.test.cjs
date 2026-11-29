@@ -1268,6 +1268,31 @@ function makeCtx(opts) {
                 progress_percent: 25, started_at_ms: 111, finished_at_ms: 0 };
           return { exitCode: 0, stdout: { text: JSON.stringify(st953) }, stderr: { text: '' }, aborted: false };
         }
+        // T-961 (2026-11-29): one unit's census with package roots, and the engine's own removal door. The
+        // removal answers in the engine's own shape — {id, removed, message} — and it carries no guard for a
+        // loaded model, which is what the measurement on the node showed.
+        if (opts.modelOpSeed961 && /\/v1\/ui\/models\/package-sizes/.test(spec.command)) {
+          var tmp961 = / -o '([^']*)'/.exec(spec.command);
+          var body961 = JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: [
+            { id: 'holdme_pkg', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok',
+              package: { family: 'installme_asr', root: '/suite/models/Holdme-GGUF', files: ['Holdme-GGUF/holdme-q8_0.gguf'] },
+              load_target: { model_path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' } },
+            { id: 'free_pkg', installed: true, size_bytes: 2048, version_state: 'up_to_date', state: 'ok',
+              package: { family: 'installme_asr', root: '/suite/models/Free-GGUF', files: ['Free-GGUF/free-q8_0.gguf'] },
+              load_target: { model_path: '/suite/models/Free-GGUF/free-q8_0.gguf' } },
+            { id: 'gone_pkg', installed: false, size_bytes: 512, version_state: 'unknown', state: 'ok',
+              package: { family: 'installme_asr', root: '/suite/models/Gone-GGUF', files: [] }, load_target: { model_path: '' } },
+          ] });
+          if (tmp961) bag.fsMap[tmp961[1]] = body961;
+          var n961 = Buffer.byteLength(body961, 'utf8');
+          return { exitCode: 0, aborted: false, stderr: { text: '' }, stdout: { text: '200 ' + n961 + ' ' + n961 } };
+        }
+        if (opts.modelOpSeed961 && /-X POST '[^']*\/v1\/ui\/models\/delete'/.test(spec.command)) {
+          opts.removeAsks961 = (opts.removeAsks961 || 0) + 1;
+          return { exitCode: 0, aborted: false, stderr: { text: '' }, stdout: { text: JSON.stringify({
+            id: 'holdme_pkg', removed: true, message: 'Removed holdme_pkg -> /suite/models/Holdme-GGUF',
+          }) } };
+        }
         if (opts.audit && /^cat /.test(spec.command)) return { exitCode: 1, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
         // T-641 (2026-10-25): the shelf half of the audit is no longer a local `find` on /mnt/llama — that mount
         // is not on this host, and the scan only ever answered "not listable from here". The audit now asks the
@@ -2428,6 +2453,56 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('T-955: the lane log says once, in one record, that the machine line was free and the parked row was started',
     startRec955.length === 1 && startRec955[0].job_id === second955.job_id,
     { records: installRecs953(C955).map(function (r) { return r.action; }) });
+
+  // T-961 (2026-11-29, the operator's ask: "include the removal"). Measured on a live node the same evening:
+  // the engine removes a package under a LOADED model in ~12 ms and the unit goes on answering loaded:true.
+  // So the guard under test here is this plugin's, and the engine's answer is carried unchanged.
+  const C961 = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true,
+    modelsPayload: { object: 'list', data: [
+      { id: 'holdme_model', family: 'installme_asr', loaded: true, configured: true, path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' },
+      { id: 'free_model', family: 'installme_asr', loaded: false, configured: true, path: '/suite/models/Free-GGUF/free-q8_0.gguf' },
+    ] } });
+  mod.apply(C961.ctx);
+  await tick(30);
+  const api961 = apiOf953(C961);
+  const states961 = JSON.parse((await call(api961, '/api/deepamp/model_states?fn=tts')).body);
+  ok('T-961: the three states one unit holds per installed package are answered in the engine-s own words, with this plugin-s loadable stated as what it means',
+    states961.ok === true && states961.census_state === 'complete'
+    && states961.packages.length === 2
+    && states961.packages[0].package_id === 'holdme_pkg'
+    && states961.packages[0].installed === true && states961.packages[0].configured === true
+    && states961.packages[0].loaded === true && states961.packages[0].loadable === true
+    && states961.packages[0].model_ids.join(',') === 'holdme_model'
+    && states961.packages[1].package_id === 'free_pkg' && states961.packages[1].loaded === false
+    && /load_model \{package_id\}/.test(states961.note || ''),
+    { states: states961.packages, census: states961.census_state });
+  const refuseLoaded961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg' })).body);
+  ok('T-961: a removal is refused while that unit reports the package-s model loaded — the engine has no such guard, so this side carries it',
+    refuseLoaded961.ok === false && refuseLoaded961.loaded_models.join(',') === 'holdme_model'
+    && /force:true/.test(refuseLoaded961.error || '') && (C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length === 0),
+    { error: (refuseLoaded961.error || '').slice(0, 120), asks: C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length });
+  const refuseGone961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'gone_pkg' })).body);
+  ok('T-961: a package that unit-s own census does not report installed is refused before its door is asked',
+    refuseGone961.ok === false && /does not report package/.test(refuseGone961.error || '')
+    && C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length === 0,
+    { error: (refuseGone961.error || '').slice(0, 120) });
+  const forced961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg', force: true })).body);
+  const forcedRow961 = JSON.parse((await call(api961, '/api/deepamp/job_status?job_id=' + forced961.job_id)).body);
+  ok('T-961: force:true goes through, the row is an mo- row of the install kind with op remove, and the engine-s removal answer is carried unchanged',
+    forced961.ok === true && forced961.forced === true && forced961.removed_while_loaded.join(',') === 'holdme_model'
+    && /^mo-\d{4}$/.test(String(forced961.job_id))
+    && forcedRow961.kind === 'model_install' && forcedRow961.op === 'remove' && forcedRow961.status === 'ok'
+    && forcedRow961.install.removed === true
+    && forcedRow961.install.message === 'Removed holdme_pkg -> /suite/models/Holdme-GGUF'
+    && /^forced: removed while loaded/.test(forcedRow961.note || ''),
+    { row: { id: forcedRow961.id, op: forcedRow961.op, status: forcedRow961.status, install: forcedRow961.install, note: forcedRow961.note } });
+  const plain961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'free_pkg' })).body);
+  ok('T-961: a package nothing holds is removed with no force and no fuss',
+    plain961.ok === true && !plain961.forced,
+    { out: plain961 });
+  ok('T-961: the removal is a model operation on the machine line, so a removal asked while one is running waits rather than racing',
+    C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length === 2,
+    { asks: C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length });
 
   const C953C = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true, healthNoUi953: true });
   mod.apply(C953C.ctx);

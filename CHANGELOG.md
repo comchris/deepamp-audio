@@ -83,6 +83,29 @@ install like the other jobs ...".
 - `tests/render.test.cjs` **236 pass, 0 throw**: the `INST` expectation was re-cut (dated note, operator quoted) to the
   endpoint-label expectation, plus new assertions for the span and for the absence of a download control.
 
+## The engine's three package states become a read, and its removal door gets a guard (T-961)
+
+The operator's ask, verbatim: "plan a testrun on the models we already have on the cpu node, test the different aspects
+and check our \"default usage\" of the plugin with the endpoint for later - include the removal".
+
+- `GET model_states {fn[, endpoint_id]}` — one unit's states per installed package, in the engine's own words:
+  `installed` (its census), `configured` (its model row), `loaded` (the same row), plus this plugin's `loadable`, which
+  means one thing: `load_model {package_id}` can make it a model. Two reads, no download, no load.
+- `POST model_remove {fn, package_id[, endpoint_id][, force]}` — the engine's own removal door, and the guard the engine
+  does not have. Refused while that unit reports the package's model loaded or a row running on its files; `force:true`
+  steps over, says so on the row, and the row names what was loaded. The row is an `mo-` row of the install kind with
+  `op: remove`; the engine's answer is carried under its own keys.
+- Measured on the node the same evening, and the reason for the guard: the engine removed a package **under a loaded
+  model** in ~12 ms and the unit went on answering `loaded:true` for it. Its only guard is a running install.
+- Also measured there: the package census is **per unit** (an install through one unit leaves the sibling reading an
+  older census), `configured` survives removal, an installed-but-not-configured package is listable only after a package
+  load, and no engine door reports disk free — a space pre-flight is not possible over HTTP today.
+- The models-folder door the same read found (`POST /v1/ui/models-root`) is **deferred to v0.1.2+** at the operator's
+  word: it is not persistent, a restart restores the startup folder.
+- `tests/host.test.cjs`: **2828 -> 2834, 0 fail** (six new: the three-state read, the two refusals, the forced removal
+  with the engine's answer unchanged, the unforced removal, the machine line). `verb_contract` 27, `docs/VERBS.md` carries
+  both rows.
+
 ## A package-install row is issued its own id prefix `mo-NNNN` (T-959)
 
 The operator's words, verbatim: "well, we talked about renaming those jobs, yet they now have an ap-xxxx listing ...
