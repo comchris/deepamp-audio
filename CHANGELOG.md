@@ -66,6 +66,18 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A package id is a name to load under, so an installed package needs no config entry to become a model (T-950)
+
+Measured the day before on a CPU slot: the engine builds a model from the load body and only *inherits* from its config
+when the id happens to be configured, so a package on disk becomes a live model with one load request - `configured:
+false, loaded: true` - and no route anywhere in the engine writes its server config, its own web UI included. The load
+verb here already sent a named `package_id` to the engine, but it bailed with `'no model'` first when the caller named
+no model name, so that door was shut by this side's own gate. A named package id now stands as the name to load under,
+and the unload refusal that used to tell callers to send "the model name that package resolves to" says instead that a
+load can name the package on its own. `tests/host.test.cjs` holds the shape from both ends: **2801 pass before, 2802
+pass and 0 fail after**. Host half: built, **needs a harness restart**. The lifecycle this unlocks is on `TODOS.md`
+part two item 27; the setup instructions for it are already in `docs/PROMPT_FIRST_SETUP.md`.
+
 ## The voice door can replace a voice, because its own refusal asked for a flag it could not send (T-949)
 
 Found while moving a long clone reference to its shorter variant: the agent voice door refused an existing name with

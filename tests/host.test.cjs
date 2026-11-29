@@ -2102,6 +2102,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     recs870b.length === 4 && recs870b[3].package_id === 'qwen3_tts_1_7b_base_q8_0'
     && recs870b[3].action === 'done' && String(recs870b[3].endpoint_id) === String(otherId870),
     { records: recs870b.map(function (p) { return { model: p.model, package_id: p.package_id, endpoint_id: p.endpoint_id, action: p.action }; }) });
+  // T-950: a package load that names no model takes the package id as the name — the engine resolves the
+  // package's file and family, so no model name and no entry in that node's config are needed to use one.
+  const src950 = require('fs').readFileSync(LIB, 'utf8');
+  ok('T-950: a load naming only a package id falls back to that id as the model name, and the unload refusal now says a load can name the package on its own',
+    /if \(!model && pkg870\) model = pkg870;/.test(src950)
+    && /load_model, which can name the package on its own\./.test(src950)
+    && !/Send it to load_model with the model name that package resolves to/.test(src950),
+    { fallback_present: /if \(!model && pkg870\)/.test(src950), sentence_updated: /name the package on its own/.test(src950) });
 
   CPKG870.bag.release();
 
