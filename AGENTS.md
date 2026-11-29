@@ -159,7 +159,10 @@ browser keys are `deepamp:*`.
    rule and a pointer.
 4. **Answers are bounded** — 12 entries per list, 40 per answer, 400 characters of text, depth 6. A cut
    answer carries a `bounded` note that says so and tells the reader to ask for one id, one slot, or one
-   path. Ask narrowly instead of re-asking broadly.
+   path. Ask narrowly instead of re-asking broadly. **A bounded answer is a preview, not the text.** A count, a comparison
+or a table computed from a preview measures the bound and not the work: a transcription's full text lands in its own file
+under the store's transcription directory, and that file is what a comparison reads. Measured the hard way 2026-11-29, when
+a voice-set comparison had to be re-run because a 400-character preview had been counted as a transcript.
 5. **`audio_control` does not act on the browser by itself.** It hands the action to the panel through
    `audioPlay.ask`, and the panel carries it out only while it is open. An action asked with no panel
    open is reported as held, not done.
@@ -401,13 +404,15 @@ preference** — a higher rate, or the source's own shape, is a legitimate choic
 one settings write away (`GET|POST stt_feed`, eight fixed rates). A session that has a quality reason to raise it
 says so and raises it; a session that has no stated preference leaves it alone. **Restated as a standing reminder
 2026-11-29 at the operator's word:** that 16 kHz mono feed is sized for the **small** ASR packages, and a larger
-ASR model can take more of the source's shape. The small variant also has a ceiling of its own, measured that same
-day on a CPU slot running the smallest package of its family: a 66 s sample came back with roughly a quarter of the
-words an older record of the same audio held, and a 35 s sample with about two thirds, while every sample under about
-20 s transcribed within 0–6 %. That engine's ASR session plans audio chunks of its own, so a long transcription is a
-chunk-plan question and not a timeout of this plugin's. So for anything over about half a minute, read which ASR
-package the slot actually offers before believing a transcript, and prefer the larger package of that family when the
-slot has one. The open card is `TODOS.md` part one item 159. The diar lane is not covered by
+ASR model can take more of the source's shape. **Corrected the same evening, and the correction is a measurement rule
+rather than a model fact:** the ceiling reported that day was this side's reading, not the engine's. The 66 s sample was
+re-run and its transcript read out of the file the store writes for it: **249 words against the 248 an older record of
+the same audio held** — 0.4 % — and the whole voice set re-measured that way came to a **median of 0 % and a mean of
+2.7 % over 21 voices**, with one outlier. What produced "roughly a quarter of the words" was counting a **bounded
+400-character answer preview** as if it were the transcript (section 5 item 4). So at that length neither the feed nor
+the smallest package is the limiter; **what has not been measured is a 300 s transcription**, and that stays open on
+`TODOS.md` part one item 159. A larger ASR package remains the right choice for **quality** on difficult audio — it is
+not needed to make a long transcript complete. The open card is `TODOS.md` part one item 159. The diar lane is not covered by
 this setting at all: it is 16 kHz mono always, whatever the Settings carry.
 
 **The origin door is a security setting, so the operator declares it and nothing else opens it.** By default the lane answers only the origin it is already answering: a request that carries an `Origin` other than the address it was addressed to is refused at the API prefix (`CHANGELOG.md` T-931). `allowed_origins` widens that with named authorities, or `*` for every page. The shape is the harness's own, read at `dsh-client-connection/src/api-request-trust.ts` rather than invented here, and the whole reading is recorded in `docs/FACTS.md` so the next session does not repeat it. Three consequences follow from the kind of setting it is: an entry that is not a bare authority in canonical form **refuses the whole list** and is named verbatim in the boot audit, because a half-applied allow-list is a door nobody intended; a port-less entry answers that host on any port, and an entry that names a port answers that authority only; and the policy is **read** (`GET origin_policy`) and never written — a page must not get to widen the boundary that decides whether the page may ask. Two things it is **not**, stated because both get assumed: it is not authentication (a caller that sends no `Origin` is not gated at all), and it is not a Host fence — this lane has never had one, and that gap stays open on `TODOS.md` part one item 126. Whether a browser can reach this host **at all** is not this plugin's knob either: it is the webserver's own `host` Config, where a loopback literal keeps the server on this machine and any other literal serves that network (`docs/FACTS.md`, the same section).
