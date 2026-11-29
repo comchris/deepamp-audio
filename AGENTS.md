@@ -292,7 +292,12 @@ browser keys are `deepamp:*`.
     "do NOT backup remote audio.cpp versions - those are on git").** A node's source is its own git checkout and its
     version is read from it — `git describe` on that checkout answers what it is, and a slot's own health and model
     reads answer what is running. No engine build tree, no binary and no copy of a node's checkout goes into a
-    backup or onto the shared store. What is archived is this package's own code, locally, as above.
+    backup or onto the shared store. What is archived is this package's own code, locally, as above. **And a rebuild of a node's engine keeps the model-manager build flag on** (measured 2026-11-29, `docs/PROMPT_FIRST_SETUP.md`
+"Installing model packages through the engine's own door"). A binary built without it serves no package install door, and a
+server config that then sets its model-management key makes the unit exit and crash-loop until the config is restored. So a
+build that drops the flag quietly removes a door a later session will assume is there, and the check before either change is
+the endpoint's own `/health`, which answers `ui_management` and `ui`. A config copy before the key, and a kept previous
+binary before the build, are what make either change one command to undo.
 16. **The auto-generation chain is the panel's; the host relays what the panel says about it.** The panel presses
     its own generator when a take of its own finishes, and nothing in `lib/index.js` runs a chain. The panel reports
     its chain state to the host, the host holds that report **in memory**, and answers it beside the reads a caller
