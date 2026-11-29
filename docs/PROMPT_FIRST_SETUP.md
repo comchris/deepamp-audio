@@ -254,3 +254,31 @@ recorded in `CHANGELOG.md` T-840:
 5. No name of a machine, no path of this machine, no account handle and no local id. A first setup is the same
    procedure on any machine; the names that make it run on this one are in `LOCALHOSTS.md`, which git does not track,
    and a store root is written as `<home>/.dsh/deepamp-audio` (`AGENTS.md` 8.10, the operator's ruling of 2026-11-15).
+
+## Installing model packages through the engine's own door
+
+Added 2026-11-29 at the operator's word — "we do not want to copy and register the models manually - we also
+want to test your ability to use the audio.cpp interface to let it download the current model files automatically".
+This section is the route, and the two walls on it, both measured that evening.
+
+1. **Ask the endpoint which door it has, before planning an install.** The engine's own `/health` answer carries
+   `ui_management` and `ui`. An engine with `ui_management: true` also registers the package routes: `POST
+   /v1/ui/models/install {"id": "<package id>"}`, `/v1/ui/models/install/stop` and `/v1/ui/models/delete`. The
+   install answer is a progress record — `state`, `downloaded_bytes`, `total_bytes`, `progress_percent`,
+   `started_at_ms`, `finished_at_ms` — so a download is polled, not waited on. This plugin carries no download
+   verb of its own: the engine does the fetching, and `load_model {package_id}` is what makes an installed
+   package a live model (`AGENTS.md` 5.12, `docs/FACTS.md` items 17 and 18).
+2. **A slot that answers `ui_management: false` was installed by hand, and its model list is a static array in
+   its own server config.** That is how a package gets onto such a node today: the file placed on that node's
+   model directory and named in that array, then the unit restarted. Where a node has no shared store mounted,
+   the file has to travel to it — which is exactly the manual path this section exists to retire.
+3. **Do not turn the key on until the build supports it.** On a server binary built without the native model
+   manager, adding `"ui_management": true` to that node's config makes the unit **refuse to start** —
+   `UI model management is not available in this build; reconfigure with -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON`
+   — and the endpoint crash-loops until the config is restored. Measured 2026-11-29 on a CPU slot: the unit was
+   down for about a minute, nothing was queued, and a copy taken before the edit was what brought it back. So the
+   order is: read `/health`; if the flag is absent, the build needs the model-manager flag before the config key;
+   take a copy of the config first; and re-read `endpoint_health` and `endpoint_models` after any restart of a unit.
+4. **A package already installed on one node is not installed on another.** Catalogs are read per slot
+   (`endpoint_library {fn, id}`), and an installed list that names a package says nothing about the slot next to
+   it. Ask the slot you mean to install on.
