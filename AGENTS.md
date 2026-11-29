@@ -394,7 +394,15 @@ model's front end is the case that answers `http 200` with an **empty transcript
 worse than a slower one. **This should be adjusted upward for better quality whenever the operator states a
 preference** — a higher rate, or the source's own shape, is a legitimate choice once it is a stated one, and it is
 one settings write away (`GET|POST stt_feed`, eight fixed rates). A session that has a quality reason to raise it
-says so and raises it; a session that has no stated preference leaves it alone. The diar lane is not covered by
+says so and raises it; a session that has no stated preference leaves it alone. **Restated as a standing reminder
+2026-11-29 at the operator's word:** that 16 kHz mono feed is sized for the **small** ASR packages, and a larger
+ASR model can take more of the source's shape. The small variant also has a ceiling of its own, measured that same
+day on a CPU slot running the smallest package of its family: a 66 s sample came back with roughly a quarter of the
+words an older record of the same audio held, and a 35 s sample with about two thirds, while every sample under about
+20 s transcribed within 0–6 %. That engine's ASR session plans audio chunks of its own, so a long transcription is a
+chunk-plan question and not a timeout of this plugin's. So for anything over about half a minute, read which ASR
+package the slot actually offers before believing a transcript, and prefer the larger package of that family when the
+slot has one. The open card is `TODOS.md` part one item 159. The diar lane is not covered by
 this setting at all: it is 16 kHz mono always, whatever the Settings carry.
 
 **The origin door is a security setting, so the operator declares it and nothing else opens it.** By default the lane answers only the origin it is already answering: a request that carries an `Origin` other than the address it was addressed to is refused at the API prefix (`CHANGELOG.md` T-931). `allowed_origins` widens that with named authorities, or `*` for every page. The shape is the harness's own, read at `dsh-client-connection/src/api-request-trust.ts` rather than invented here, and the whole reading is recorded in `docs/FACTS.md` so the next session does not repeat it. Three consequences follow from the kind of setting it is: an entry that is not a bare authority in canonical form **refuses the whole list** and is named verbatim in the boot audit, because a half-applied allow-list is a door nobody intended; a port-less entry answers that host on any port, and an entry that names a port answers that authority only; and the policy is **read** (`GET origin_policy`) and never written — a page must not get to widen the boundary that decides whether the page may ask. Two things it is **not**, stated because both get assumed: it is not authentication (a caller that sends no `Origin` is not gated at all), and it is not a Host fence — this lane has never had one, and that gap stays open on `TODOS.md` part one item 126. Whether a browser can reach this host **at all** is not this plugin's knob either: it is the webserver's own `host` Config, where a loopback literal keeps the server on this machine and any other literal serves that network (`docs/FACTS.md`, the same section).
