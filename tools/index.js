@@ -321,6 +321,7 @@ function voicesTool715(audioPlay) {
       name: { type: 'string', description: 'For register: the new name — letters, digits, underscore and hyphen, starting with a letter or digit, at most 64 characters. The same shape gates the speaker a batch line names. For remove and measure: the voice to act on.' },
       file_path: { type: 'string', description: 'For register: an absolute path to a WAV the plugin can read.' },
       asr_model: { type: 'string', description: 'For register: the transcription model that reads the sample for its reference text. A model the slot does not serve is refused.' },
+      overwrite: { type: 'boolean', description: 'For register: true replaces a voice that already holds that name — the sample and its reference text are re-read from the file named. Without it an existing name is refused.' },
       model: { type: 'string', description: 'For modes: the model to ask about.' },
       endpoint_id: { type: 'string', description: 'For modes: the slot to ask about it on, from audio_status (slots) — primary or an e-<digits> id. A model a second slot declares has its answer on that slot; asked of the wrong one it reads unknown.' },
       fn: { type: 'string', enum: ['tts', 'stt'], description: 'For modes: which lane the model is on. Leave it out to ask about the tts lane.' },
@@ -335,9 +336,10 @@ function voicesTool715(audioPlay) {
         if (!String(args.asr_model || '')) {
           return Promise.resolve({ ok: false, error: 'register needs an asr_model named — this tool carries no default for it. Read what the transcription slot serves with audio_status {what:"slot_models", fn:"stt"} and name one of those.' });
         }
-        return lane(audioPlay, 'save_voice', { method: 'POST', body: {
-          name: args.name, file_path: args.file_path, asr_model: args.asr_model,
-        } }).then(laneAnswer715);
+        var body949 = { name: args.name, file_path: args.file_path, asr_model: args.asr_model };
+        // T-949: the host door names its replacement flag; without the flag an existing name is refused.
+        if (args.overwrite === true) body949.overwrite = true;
+        return lane(audioPlay, 'save_voice', { method: 'POST', body: body949 }).then(laneAnswer715);
       }
       if (what === 'remove') return lane(audioPlay, 'delete_voice', { method: 'POST', body: { name: args.name } }).then(laneAnswer715);
       if (what === 'modes') return lane(audioPlay, 'voice_modes', { query: { fn: args.fn || 'tts', model: args.model, endpoint_id: args.endpoint_id } }).then(laneAnswer715);

@@ -66,6 +66,16 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The voice door can replace a voice, because its own refusal asked for a flag it could not send (T-949)
+
+Found while moving a long clone reference to its shorter variant: the agent voice door refused an existing name with
+`voice "<name>" already exists (overwrite:true to replace)` and carried no way to send that flag, so the only way to
+honour the advice was the raw `save_voice` verb. The tool half gained one optional boolean, put on the request only
+when it is named, so a plain register asks the host for exactly what it always asked for. Three assertions went into
+`tests/audio_tools.test.cjs` - the declaration and what leaving it out means, the flag reaching the door while a plain
+register carries no key at all, and the host's own wording that the sentence points at: **81 pass before, 84 pass and
+0 fail after**. Tool half, so it needs a harness restart: built, not yet live.
+
 ## A slot is named by the lane it serves, and the node choice comes first (T-948)
 
 1. **The ask, verbatim.** "one problem i have is that we still call it \u201ce-1\u201d instead of the TTSx or SSTx lanes, also, the dropdown should be above the selectors for the modeltype and model as it\u2019s the one that should be selected first and have text \u201clist all models on all nodes\u201d as the default option"

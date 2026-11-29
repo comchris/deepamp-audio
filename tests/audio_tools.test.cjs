@@ -488,6 +488,24 @@ function makeToolCtx(lane, agents) {
       && /has no voice\/name — every batch line must say who speaks/.test(HOST),
       rDef.parameters.dialogue.items.properties.voice.description);
 
+    // T-949 (2026-11-29): the register door refused an existing name and named a flag this tool could not send,
+    // so the only way to replace a voice was the raw verb. One optional boolean closes that.
+    ok('T-949 a: the register door declares the replacement flag, and its sentence says what leaving it out does',
+      !!vDef.parameters.overwrite && vDef.parameters.overwrite.type === 'boolean'
+      && /replaces a voice that already holds that name/.test(vDef.parameters.overwrite.description)
+      && /Without it an existing name is refused/.test(vDef.parameters.overwrite.description),
+      vDef.parameters.overwrite && vDef.parameters.overwrite.description);
+
+    await runJ9('audio_voices', { what: 'register', name: 'vv949', file_path: '/tmp/v949.wav', asr_model: 'qwen3_asr', overwrite: true });
+    await runJ9('audio_voices', { what: 'register', name: 'vv949b', file_path: '/tmp/v949b.wav', asr_model: 'qwen3_asr' });
+    const c949 = laneJ9.calls.filter(function (c) { return c.verb === 'save_voice'; });
+    ok('T-949 b: the flag reaches the host door when it is named, and a plain register carries no overwrite key at all',
+      c949.length === 2 && c949[0].opts.body.overwrite === true && !('overwrite' in c949[1].opts.body),
+      c949.map(function (c) { return c.opts.body; }));
+
+    ok('T-949 c: the flag is the host-s own wording, so the tool sentence cannot drift from the door it points at',
+      /already exists \(overwrite:true to replace\)/.test(HOST), HOST.match(/already exists \(overwrite:true to replace\)/));
+
     ok('T-852 B: the model parameter says what leaving it out actually does, and the outcomes it names are the ones the host really runs (T-875 contract change, 2026-11-16: the batch half of that sentence moved — the operator-s ruling on TODOS item 62 was "No default: the caller names a model", so a scene or a plan is now one of the outcomes that is REFUSED without a model. The description and the host are still pinned to each other; only which outcome they pin moved.)',
       // (T-930 contract change, 2026-11-26, at the operator-s word "2.2 ok" on the ruling "Cut only the
       // duplication, not the warnings - the refusal text is where the fact belongs": the same rule was
