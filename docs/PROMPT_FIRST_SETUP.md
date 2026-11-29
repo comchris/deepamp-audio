@@ -303,6 +303,14 @@ This section is the route, and the two walls on it, both measured that evening.
    disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
    file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
    executable's directory. The engine then answers that model as loaded, listed, and usable.
+   **And the engine never supplies the session.** Its package resolver fills the file, the family and the option maps
+   at load, and leaves the task at its config default, which is `tts`; a load naming an ASR package and no task is
+   built as a tts session and that family's own loader refuses it — measured 2026-11-29 as
+   `load failed: Qwen3 ASR only supports the Asr task`. So the task and mode are part of what makes a package usable,
+   and what states them for a package is that package's family spec (`tasks` / `modes`). Through this plugin the whole
+   call is `load_model {fn, package_id}`: the name, the file, the family and the session all come from the package and
+   its spec, and the answer says which record the session came from. A caller who wants a different session of a
+   multi-task family names `task`.
 
 7. **A config entry is only what makes a model appear at boot — and nothing in this plugin should write one.** The
    engine offers no route that writes its server config; its own web UI does not have one either. So the last step of

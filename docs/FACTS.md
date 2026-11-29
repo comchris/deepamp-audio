@@ -1250,7 +1250,7 @@ file appears under the models root and progress prints per chunk. Consequences a
    source, but a job that never starts can leave the map, and the next call then inserts a fresh queued record.
    A repeated POST is not a status read.
 
-## A package installed by the engine is not a model until the config names it (measured 2026-11-29)
+## A package installed by the engine is not a model until something loads it (measured 2026-11-29, the last step corrected the same evening)
 
 The chain that put a second ASR package on a CPU slot, end to end: rebuild with the model-manager flag → set the
 management key → **set `models_root`** (without it the WebUI root defaults to `models` under the build directory,
@@ -1259,7 +1259,15 @@ guess) → run the worker's `install` → the bytes arrive (2 473 017 600 for a 
 Then the gap, measured rather than inferred: **no route on the engine turns an installed package into a model.** The
 load verb demands a model `id` and a `path`; the candidate configuration routes (`/v1/ui/models/list`, `/configure`,
 `/add`, `/enable`, `/v1/ui/config/models`) are all `unknown endpoint`. The model list stays the server config's static
-`models` array, so the last step of the lifecycle is still a config edit and a unit restart. Two more facts from the
+`models` array, so the last step of the lifecycle is still a config edit and a unit restart. **Corrected the same
+evening, and the correction is the whole point of the finding:** that last step is not a config edit. The load verb
+also takes a `package_id`, and the engine's own resolver (`resolve_ui_package_model_load`, app/server/server_ui.cpp)
+supplies the path, the family and the option maps from the package — so an installed package becomes a loadable,
+listed, usable model with no config write and no restart, and what a config entry decides is only which models that
+unit lists at boot. What the resolver does **not** supply is the session: the task stays at the engine's config
+default (`app/server/config.h`, `task = "tts"`), which is why a package load that names no task is refused by any
+family that is not a tts family — `load failed: Qwen3 ASR only supports the Asr task`, measured on the lane minutes
+later. The family spec's `tasks` / `modes` are what state a package's session. Two more facts from the
 same run: the engine's temp scratch under `/tmp/audiocpp-gguf` must be owned by the engine's own user, or a load fails
 with a filesystem permission error inside the engine rather than a refusal — and a transcription door's own wall
 (120 s here) can fire while the engine finishes the job happily: the row's transcript still lands in the store's

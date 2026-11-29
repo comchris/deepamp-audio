@@ -66,6 +66,30 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A package load now says what session it asks for, because the engine never fills the task in (T-952)
+
+The first load of the package installed the evening before — `load_model {fn:"stt", package_id:…}`, package id only —
+reached the engine and was refused there: `load failed: Qwen3 ASR only supports the Asr task`. The reason is read in the
+engine on the build the nodes run: the package resolver (`resolve_ui_package_model_load`, app/server/server_ui.cpp)
+supplies the path, the family and the two option maps at load and **never the session** — the task stays at the config
+default, `task = "tts"` (app/server/config.h) — so a package of any non-tts family is built as the wrong session and
+that family's own loader refuses it. A load that names a package now takes `task` and `mode` from that package's own
+family spec (`tasks` / `modes`, the first value the engine's loader declares), and the answer says where they came from:
+`task_sent` / `mode_sent` / `task_from`, beside the family and its whole declared list. A family declaring several tasks
+is not left silent — the note names them and says `task` picks another; a caller-named `task` outranks the spec, an
+engine entry's own task outranks both, and a load that names no package is the body it always was. With no spec catalog
+readable on this side no task is sent and the answer says the session is the engine's to decide; the verb's lane record
+carries the same pair, so a refused load is diagnosable from the log. The spec catalog is part of that verb's prep only
+when a package is named. Three documents carried the old half of this and now carry the rule: `docs/FACTS.md` (whose
+section heading and "the last step is still a config edit" were corrected in place the same evening), `docs/VERBS.md`,
+`docs/PROMPT_FIRST_SETUP.md` item 6, and `AGENTS.md` 5.21. Two pins re-cut with dated contract notes, neither weakened:
+the load-body builder's signature, and the fixed 3400-byte source window the T-625 pin read — it is now cut on the
+function's own end, which is the second time a measured explanation inside that function broke a byte count.
+`tests/host.test.cjs`: **2802 pass before, 2811 pass and 0 fail after** (nine new: the session a one-task family gets,
+what the answer and the lane record carry, the multi-task note, a caller's task winning, the gate on a bad task token,
+the unload refusal of the field, a no-package load untouched, and the cold-catalog case sending nothing). Host half:
+built, **needs a harness restart**. This is the first chunk of the model-lifecycle card, `TODOS.md` part two item 27.
+
 ## The package read stopped describing an installed model as somebody else's business (T-951)
 
 The comment and the two notes on the per-slot package read still said that running an installed package "takes an

@@ -172,7 +172,7 @@ not running is fixed: start the unit, then release the slot.
 
 | Route | Method | What it is |
 |---|---|---|
-| `load_model` | POST only | Ask a slot to load a model. A `package_id` supplies the file and the family; a body that names both `path` and `package_id` is refused by the engine. |
+| `load_model` | POST only | Ask a slot to load a model. A `package_id` supplies the file and the family — and the name to load under, when no model is named; a body that names both `path` and `package_id` is refused by the engine. A package load takes the session it asks for (task and mode) from that package's family spec, because the engine's package resolver never supplies the task; `task` says which session instead. |
 | `unload_model` | POST only | Ask a slot to drop one model it holds. A model mid-inference is refused. |
 | `unload_all_models` | POST only `{fn[, endpoint_id]}` | Ask a slot to drop everything it holds, without depending on what this plugin last read as loaded. |
 | `job_timeout` | GET or POST `{"seconds":N}` | How long one engine request may run before the plugin calls the row finished. Cutting the call is not a wall on the work. |

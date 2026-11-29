@@ -1115,7 +1115,8 @@ function makeCtx(opts) {
           // name it. The list every other option already answered is unchanged, in the same order.
           const specsBase319 = 'qwen3_tts.json\nmira_tts.json\nnewkit_asr.json\nnested_tts.json\nbogus.json\n'
             + (opts.capsSpecSeed645 ? 'kitten_tts2.json\nkokoro_tts.json\n' : '')
-            + (opts.castSpecSeed904 ? 'vibecast_tts.json\nplaincast_tts.json\nothercast_tts.json\n' : '');
+            + (opts.castSpecSeed904 ? 'vibecast_tts.json\nplaincast_tts.json\nothercast_tts.json\n' : '')
+            + (opts.sessSpecSeed952 ? 'alignasr_asr.json\nmultio_tts.json\n' : '');
           return { exitCode: 0, stdout: { text: specsBase319 }, stderr: { text: '' }, aborted: false };
         }
         if (opts.audit && new RegExp("^git -C '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*'? describe").test(spec.command)) {
@@ -1211,6 +1212,28 @@ function makeCtx(opts) {
             capabilities: { tts: ['multi_speaker'] },
             packages: [{ id: 'othercast_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
               target_directory: 'Othercast-GGUF', files: ['Othercast-GGUF/othercast-q8_0.gguf'] }],
+          }) }, stderr: { text: '' }, aborted: false };
+        }
+        // T-952 (2026-11-29): the two families the session-of-a-package-load is measured against, and the
+        // shape that faulted live — an installed package no engine list names, whose family's task is NOT
+        // the engine's config default (task "tts"), so a load that named no task was built as the wrong
+        // session and the family's loader refused it. alignasr_asr declares ONE task; multio_tts declares
+        // two, which is the case a caller has to be able to name. Fixture names, so no fixture is a claim
+        // about a real model.
+        if (opts.sessSpecSeed952 && new RegExp("^cat '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs/alignasr_asr\\.json").test(spec.command)) {
+          return { exitCode: 0, stdout: { text: JSON.stringify({
+            family: 'alignasr_asr', category: 'speech_analysis', tasks: ['asr'], modes: ['offline', 'streaming'],
+            display_name: 'Alignasr ASR', status: 'supported',
+            packages: [{ id: 'alignasr_asr_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+              target_directory: 'Alignasr-GGUF', files: ['Alignasr-GGUF/alignasr-q8_0.gguf'] }],
+          }) }, stderr: { text: '' }, aborted: false };
+        }
+        if (opts.sessSpecSeed952 && new RegExp("^cat '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs/multio_tts\\.json").test(spec.command)) {
+          return { exitCode: 0, stdout: { text: JSON.stringify({
+            family: 'multio_tts', category: 'tts', tasks: ['tts', 'clone'], modes: ['offline'],
+            display_name: 'Multio TTS', status: 'supported',
+            packages: [{ id: 'multio_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+              target_directory: 'Multio-GGUF', files: ['Multio-GGUF/multio-q8_0.gguf'] }],
           }) }, stderr: { text: '' }, aborted: false };
         }
         if (opts.audit && /^cat /.test(spec.command)) return { exitCode: 1, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
@@ -2048,6 +2071,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('T-870: and it does not claim the model appeared when the engine\'s own read still does not list it — the note stays empty, the flag says no',
     unlisted870.model_listed_before_load === false && unlisted870.model_listed_after_load === false
     && unlisted870.note === '', { answer: unlisted870 });
+  // T-952: this context has no spec catalog to read, and that is the honest case to pin — with no record
+  // naming the package, no session is invented and the answer says the session is the engine's to decide.
+  ok('T-952: a package load with no spec catalog readable here sends no task and says so — no family is guessed at, and the verb that could name one is named',
+    unlisted870.task_sent === '' && unlisted870.task_from === 'not_sent'
+    && /no spec record names this package/.test(String(unlisted870.session_note))
+    && /session is the engine's own default/.test(String(unlisted870.session_note))
+    && !('spec_family' in unlisted870),
+    { answer: unlisted870 });
 
   const badShape870 = await call(apiPkg870, '/api/deepamp/load_model', 'POST',
     { fn: 'tts', model: 'qwen3-tts', package_id: 'two words; with punctuation' });
@@ -2119,6 +2150,95 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { fallback_present: /if \(!model && pkg870\)/.test(src950), sentence_updated: /name the package on its own/.test(src950) });
 
   CPKG870.bag.release();
+
+  // ─────────────────────────────────────────────────────────────────────────────────────────────
+  // T-952 (2026-11-29). What SESSION a package load asks for. Measured on the lane the same day: the
+  // installed 1.7B ASR package, loaded by package id alone, reached the engine and was refused —
+  // `load failed: Qwen3 ASR only supports the Asr task`. The reason is in the engine: its package resolver
+  // (resolve_ui_package_model_load, app/server/server_ui.cpp) supplies the file, the family and the option
+  // maps and NEVER the task, and its own config default is task "tts" (app/server/config.h). So the body
+  // this plugin sends has to say what the model runs as, and what says it is that package's family spec.
+  // Its own context and its own counts, so nothing in the T-870 sequence above moves.
+  const CTX952 = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, sessSpecSeed952: true });
+  mod.apply(CTX952.ctx);
+  await tick(30);
+  const api952 = CTX952.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const loadSpecs952 = function () {
+    return (CTX952.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); });
+  };
+  const body952 = function (i) {
+    const s952 = loadSpecs952()[i];
+    if (!s952) return null;
+    try { return JSON.parse(String(s952.stdin || '')); } catch (e) { return null; }
+  };
+  const recs952 = function () {
+    return (CTX952.bag.shellCalls || []).filter(function (c) { return /^printf %s '/.test(c); }).map(function (c) {
+      const m952 = /^printf %s '([\s\S]*)' >> /.exec(c);
+      if (!m952) return null;
+      try { return JSON.parse(m952[1].replace(/'\\''/g, "'")); } catch (e) { return null; }
+    }).filter(Boolean).filter(function (p) { return p.ev === 'queue_op' && p.verb === 'model_load'; });
+  };
+
+  const asr952 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'stt', package_id: 'alignasr_asr_q8_0' })).body);
+  const bodyAsr952 = body952(0) || {};
+  ok('T-952: a package load with no model name and no entry in that engine sends the session its own family spec declares — the task the engine would otherwise default to tts, and the mode the family declares first',
+    asr952.ok === true && loadSpecs952().length === 1
+    && bodyAsr952.id === 'alignasr_asr_q8_0' && bodyAsr952.package_id === 'alignasr_asr_q8_0'
+    && bodyAsr952.task === 'asr' && bodyAsr952.mode === 'offline'
+    && !('path' in bodyAsr952) && !('family' in bodyAsr952),
+    { body: bodyAsr952, keys: Object.keys(bodyAsr952).sort() });
+  ok('T-952: the answer says which record the session came from and names the family it read, so a reader never has to re-derive the fill',
+    asr952.load_via === 'package_id' && asr952.task_sent === 'asr' && asr952.mode_sent === 'offline'
+    && asr952.task_from === 'package_family_spec' && asr952.spec_family === 'alignasr_asr'
+    && JSON.stringify(asr952.spec_tasks) === JSON.stringify(['asr'])
+    && asr952.session_note === undefined,
+    { answer: asr952 });
+  ok('T-952: and the lane log carries the same pair the answer carries — a refused load is diagnosable from the record, not only from the caller',
+    recs952().length === 1 && recs952()[0].task === 'asr'
+    && recs952()[0].task_from === 'package_family_spec' && recs952()[0].package_id === 'alignasr_asr_q8_0',
+    { record: recs952()[0] });
+
+  const multi952 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'tts', package_id: 'multio_tts_q8_0' })).body);
+  const bodyMulti952 = body952(1) || {};
+  ok('T-952: a family that declares more than one task is not left silent about it — the load asks the first, and the answer names the whole declared list and the verb that picks another',
+    multi952.ok === true && bodyMulti952.task === 'tts'
+    && JSON.stringify(multi952.spec_tasks) === JSON.stringify(['tts', 'clone'])
+    && /the family declares tts \/ clone/.test(String(multi952.session_note))
+    && /Name task on this verb to pick another\./.test(String(multi952.session_note)),
+    { body: bodyMulti952, note: multi952.session_note });
+
+  const asked952 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'tts', package_id: 'multio_tts_q8_0', task: 'clone' })).body);
+  const bodyAsked952 = body952(2) || {};
+  ok('T-952: a task the caller names outranks the family spec — the person knows which session they are making, and this plugin does not overrule that',
+    asked952.ok === true && bodyAsked952.task === 'clone' && bodyAsked952.package_id === 'multio_tts_q8_0'
+    && asked952.task_sent === 'clone' && asked952.task_from === 'caller'
+    && asked952.session_note === undefined,
+    { body: bodyAsked952, answer: asked952 });
+
+  const shape952 = await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'tts', package_id: 'multio_tts_q8_0', task: 'two words; with punctuation' });
+  ok('T-952: a task that is not a session name this verb can put on the wire is refused at the gate, with no engine call made',
+    shape952.code === 400 && /task is not a session name/.test(shape952.body)
+    && loadSpecs952().length === 3, { code: shape952.code, body: shape952.body });
+
+  const unloadTask952 = JSON.parse((await call(api952, '/api/deepamp/unload_model', 'POST',
+    { fn: 'tts', model: 'qwen3-tts', task: 'clone' })).body);
+  ok('T-952: the unload verbs refuse the field in words like they refuse the package id — a task builds a session, an unload drops what is resident',
+    unloadTask952.ok === false && /task is a load field/.test(String(unloadTask952.error))
+    && loadSpecs952().length === 3, { answer: unloadTask952 });
+
+  const plain952 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'tts', model: 'qwen3-tts' })).body);
+  const bodyPlain952 = body952(3) || {};
+  ok('T-952: a load that names no package is the body it always was — the catalog entry still decides the session, and no spec read is asked for on that path',
+    plain952.ok === true && bodyPlain952.task === 'tts' && bodyPlain952.mode === 'offline'
+    && bodyPlain952.path === '/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf'
+    && !('package_id' in bodyPlain952) && plain952.task_from === undefined && plain952.session_note === undefined,
+    { body: bodyPlain952, answer_keys: Object.keys(plain952).sort() });
+  CTX952.bag.release();
 
   // ─────────────────────────────────────────────────────────────────────────────────────────────
   // T-875 (2026-11-16). Two host halves, each built on the operator-s answer to the question the
@@ -22016,9 +22136,13 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
   // pinned lines past the old 1400-byte prefix. The window now covers the function rather than a prefix of
   // it, so every pattern below reads more source than it did; the order this card exists for is still
   // checked by the indexOf, not assumed.)
-  const s625Load = SRC625.slice(SRC625.indexOf('function loadBodyFor'), SRC625.indexOf('function loadBodyFor') + 3400);
+  // (T-952 contract change 2026-11-29) the same thing happened again — a second measured explanation, this one
+  // about where a package load's session comes from, walked past the 3400-byte prefix. The window is now cut on
+  // the function's OWN end (the next opener) instead of a byte count, so a card that explains itself inside this
+  // function cannot break a pin that only cares about the order of two lines in it.
+  const s625Load = SRC625.slice(SRC625.indexOf('function loadBodyFor'), SRC625.indexOf('function isManagementForbidden'));
   ok('T-625 source (host half): the load body carries the task the JOB asked for, and the override lands AFTER the catalog copy so it outranks it - the engine fixes a session\'s task at load (app/server/parallel_runtime.cpp model_config_from_json -> make_model; app/server/runtime.cpp:237 parse_voice_task_kind(loaded->config.task)) and /v1/tasks/run carries no task field at all, so a job whose task is not the catalog default is otherwise loaded as the wrong session (ap-0145: chatterbox is catalogued clon, the load asked for clon, the clone branch answered "Chatterbox prepare requires text input")',
-    /function loadBodyFor\(fn, model, taskOverride(?:, packageId870)?\)/.test(SRC625)   // T-870 contract change 2026-11-15: the builder now takes a fifth optional argument, the package id a load may name. The order this pin exists for — catalog copy first, the job's task after it — is unchanged and is still checked by the indexOf below.
+    /function loadBodyFor\(fn, model, taskOverride(?:, packageId870)?(?:, outSession872)?\)/.test(SRC625)   // T-870 contract change 2026-11-15: the builder now takes a fifth optional argument, the package id a load may name. (T-952 contract change 2026-11-29) it takes a sixth, the object the load answer reads the session off. The order this pin exists for — catalog copy first, the job's task after it — is unchanged and is still checked by the indexOf below.
     && /if \(entry\.task != null\) body\.task = entry\.task;/.test(s625Load)
     && /if \(taskOverride\) body\.task = String\(taskOverride\);/.test(s625Load)
     && s625Load.indexOf('if (entry.task != null)') < s625Load.indexOf('if (taskOverride) body.task'),
