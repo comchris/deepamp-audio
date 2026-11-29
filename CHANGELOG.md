@@ -66,6 +66,62 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A package install becomes a row of the lane, and the engine's words about its own job reach the agent unchanged (T-953)
+
+The operator's shape, in their words: "what if we implement the installation task as another 'job' that is displayed
+in the playlist as a task for the lane like 'downloading model…' / 'installing model…' … this way it can be tracked,
+is endpoint bound, … we can make that only one install job can be run per 'node' at a time, while allowing other jobs
+to run in parallel". Built as `POST model_install {fn, package_id[, endpoint_id]}`. The ask goes to that engine's own
+`/v1/ui/models/install` only after three reads agree: `/health` says the door exists, the spec catalog this plugin read
+names the package, and that node's own package census says it is not already there (a package it holds is refused with
+the verb that makes it a model). A row of kind `model_install` then holds it, polled on a bounded re-arming one-shot
+read of the engine's `install-status` — the `armMachineWait` shape, no interval, one hour's wall on the polling. It
+takes **no queue slot** and spends no take, so audio runs beside it; one install per machine, the second ask refused
+naming the row that holds the node; `cancel_job` and `retry_job` refuse such a row in words, pointing at the engine's
+own install/stop door rather than claiming a stop this side cannot perform. A harness restart does not end it: the row
+keeps its state (the general "running restores as aborted" rule is not applied to it), its poll is re-armed on restore,
+and the row's kind is added to the restore whitelist, because crushed to `tts` it would come back as a render job with
+no text, no voice and no model.
+
+**One rule on the words, ruled the same evening: "we should forward the remote engine states to the agent 1:1 - no
+re-wording across plugin/audio.cpp".** The row's `install` object IS the engine's answer, under the keys and with the
+words that engine wrote, replaced whole on every read — the engine's install-job vocabulary, read in
+app/server/model_installer.cpp on the build the nodes run, is `queued / running / cancelling / cancelled / complete /
+failed`, and no plugin word is ever written into that object. This plugin's own row state (`running / ok / error`) sits
+beside it, never over it; what this side adds of its own goes in `note`. A queued job whose answer names no worker
+having taken it — the state measured on both nodes, `started_at_ms:0` with the engine's own message about its
+preparation worker — is annotated in those words, quoting the engine's message rather than replacing it. The tool half
+is one kind appended to `audio_render`: `model_install`, which names the package the caller read from that slot's own
+catalog and chooses none of its own. `docs/VERBS.md` gained the route row; `docs/PROMPT_FIRST_SETUP.md` item 1 now
+names the verb (it said this plugin carries no download verb of its own) and item 6 states that **a node running no
+preparation worker cannot install anything**, which is a step of installing the engine and not a detail.
+`tests/host.test.cjs`: **2811 pass before, 2822 pass and 0 fail after** (eleven new: the ask and the row it answers,
+the engine's answer carried 1:1, the worker annotation quoting the engine, one install per machine, the row a caller
+follows, the two lane verbs refusing an install row, the gate and the method, the catalog and already-installed
+refusals, the poll following the engine to its own terminal state, and one log record per state the engine changed to
+rather than per poll). `tests/audio_tools.test.cjs`: **84 before, 86 after**. Two pins re-cut with dated contract
+notes, neither weakened: the restore kind whitelist (the upload half of that assertion still refuses a restore that
+crushes an upload row) and the render kind list, seven to eight. One test fixture was corrected rather than the code:
+the mocked `/health` answered only the probe's shape (body plus a status line), which a plain read of the same route
+could not parse. Open on this card: the panel half (`TODOS.md` item 27 chunk C4) shows install rows; `model_remove`
+against the engine's `/v1/ui/models/delete` is untested; the size pre-flight against a node's free space is not built.
+Host half: built, **needs a harness restart**. Second chunk of the model-lifecycle card, `TODOS.md` part two item 27.
+
+## A basic dependency comes from the machine's package manager, and a missing right is asked of the person (T-954)
+
+Ruled 2026-11-29, at the operator's word, verbatim: "do not install random static builds from random binaries locally
+that are outside of apt or other update pipelines! … on Deepamp setup - if the agent is missing the rights needed to
+install the needed basic depends like ffmpeg, ask the user for help instead of downloading random binaries from the
+internet". The same evening an ffmpeg that had arrived on this machine as a static build was removed and replaced with
+the distro package by the operator. So `docs/PROMPT_FIRST_SETUP.md` item 8 now states it as a setup rule: this plugin's
+local legs need `curl` and `ffmpeg` and the capture leg needs a `yt-dlp` binary its Config names, all three answered by
+the distro's package manager; a static build pulled off the internet is unversioned, un-updated and invisible to that
+machine's update pipeline, so an agent never satisfies a dependency by downloading a binary; where the rights to
+install a package are missing the agent **stops and asks**, naming the package and the feature it gates, and the lane
+runs without that feature until the person installs it. Nothing in this package's code or documents had asked for a
+non-package binary, so this is a rule written down to stop it happening, not a correction of an instruction. Documents
+only: **no code, no restart.**
+
 ## A package load now says what session it asks for, because the engine never fills the task in (T-952)
 
 The first load of the package installed the evening before — `load_model {fn:"stt", package_id:…}`, package id only —

@@ -265,9 +265,13 @@ This section is the route, and the two walls on it, both measured that evening.
    `ui_management` and `ui`. An engine with `ui_management: true` also registers the package routes: `POST
    /v1/ui/models/install {"id": "<package id>"}`, `/v1/ui/models/install/stop` and `/v1/ui/models/delete`. The
    install answer is a progress record — `state`, `downloaded_bytes`, `total_bytes`, `progress_percent`,
-   `started_at_ms`, `finished_at_ms` — so a download is polled, not waited on. This plugin carries no download
-   verb of its own: the engine does the fetching, and `load_model {package_id}` is what makes an installed
-   package a live model (`AGENTS.md` 5.12, `docs/FACTS.md` items 17 and 18).
+   `started_at_ms`, `finished_at_ms` — so a download is polled, not waited on. The plugin's own verb for this is
+   `model_install {fn, package_id[, endpoint_id]}`: it asks that engine's install door and puts a row of its own kind
+   in the playlist, which carries the engine's progress answer under the engine's own keys and words — no state of a
+   remote engine is re-worded on this side — and polls it on a bounded re-arming timer. One install runs per machine
+   at a time; a second ask is refused naming the row that holds the machine. The row takes no audio slot and spends no
+   take, so the lane keeps rendering beside it. `load_model {package_id}` is then what makes an installed package a
+   live model (`AGENTS.md` 5.12, `docs/FACTS.md` items 17 and 18).
 2. **A slot that answers `ui_management: false` was installed by hand, and its model list is a static array in
    its own server config.** That is how a package gets onto such a node today: the file placed on that node's
    model directory and named in that array, then the unit restarted. Where a node has no shared store mounted,
@@ -295,11 +299,17 @@ This section is the route, and the two walls on it, both measured that evening.
    the load fails inside the engine with a filesystem error, which reads like an engine fault and is a permissions
    fault. One `stat` on each directory, one `chown`, before the first install.
 
-6. **Install is a worker command; making a package a model is a load request. Neither needs a config edit or a
+6. **Install is a worker command; making a package is a load request. Neither needs a config edit or a
    restart.** The engine's package lifecycle lives in a separate executable — `audiocpp_model_manager`, with
    `list | info | install | clean | remove`, each taking the model root and the repository root, and the package
-   catalog compiled in. The server's own install route queues a job for that worker: where no worker process runs, the
-   job sits at "waiting for the preparation worker" with no bytes moving, however long you wait. Once the files are on
+   catalog compiled in. **A node that runs no worker cannot install anything, and that is a step of installing the
+   engine, not a detail:** the server's own install route only queues a job for that worker. Measured 2026-11-29 on
+   both nodes: the queued job sat at `state:"queued"` with `started_at_ms:0` and the engine's own message naming the
+   preparation worker, for as long as anything waited, while running the worker's install command on the same node
+   started the same download within seconds. So an agent installing the engine on a node sets up the worker beside
+   the server — its own unit, or the command run when an install is asked — and says which it did. `model_install`
+   asks the door either way, and the row says what the engine said: its `state` and its `message`, unchanged.
+   Once the files are on
    disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
    file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
    executable's directory. The engine then answers that model as loaded, listed, and usable.
@@ -320,3 +330,17 @@ This section is the route, and the two walls on it, both measured that evening.
    person made by hand — no remote shell, no config edit, no restart. Say plainly, when a model was loaded this way,
    that it is live until that unit restarts, and that naming it in the node's model list is the person's choice to
    make it survive a boot.
+
+8. **A basic dependency comes from the machine's own package manager, and a missing right is asked of the person**
+   (the operator's ruling of 2026-11-29, verbatim: "do not install random static builds from random binaries locally
+   that are outside of apt or other update pipelines! ... on Deepamp setup - if the agent is missing the rights
+   needed to install the needed basic depends like ffmpeg, ask the user for help instead of downloading random
+   binaries from the internet"). This plugin's local legs need `curl` and `ffmpeg`; the capture leg needs a `yt-dlp`
+   binary its Config names. All three are answered by the distro's package manager, and that is what keeps them
+   versioned, updated and visible to the machine. A static build pulled off the internet is none of those: it is
+   outside every update pipeline on that machine, and a later session cannot tell where it came from. So an agent
+   never satisfies a dependency by downloading a binary. Where the rights to install a package are missing — no
+   `sudo`, a refused package command — the agent **stops and asks**, naming the package and the feature it gates, and
+   the lane runs without that feature until the person installs it. Measured the same evening: an ffmpeg that had
+   arrived as a static build was removed and replaced with the distro package by the operator, and nothing in this
+   package's code or documents asked for anything other than the ordinary one.

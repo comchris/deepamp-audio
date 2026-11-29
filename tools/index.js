@@ -147,9 +147,9 @@ function renderTool715(audioPlay) {
     parameters: {
       kind: {
         type: 'string', required: true,
-        enum: ['take', 'generate', 'scene', 'plan', 'transcribe', 'analysis', 'convert'],
+        enum: ['take', 'generate', 'scene', 'plan', 'transcribe', 'analysis', 'convert', 'model_install'],
         description:
-          'What kind of job. take is one voice speaking text. generate is one generated take from a prompt — music or a sound effect, whichever side of the generator the model you name serves; the row cannot say which side it got. scene is a multi-voice dialogue rendered as a batch. plan works a scene out and answers what it would do, dispatching nothing. transcribe turns an audio file into text. analysis reads an audio file through the speaker-tagged chain: the speakers are separated and each one\'s words are transcribed. convert turns audio that already exists on the lane into a registered voice: source_job_id names the row holding the audio, target_voice names the voice to convert into.',
+          'What kind of job. take is one voice speaking text. generate is one generated take from a prompt — music or a sound effect, whichever side of the generator the model you name serves; the row cannot say which side it got. scene is a multi-voice dialogue rendered as a batch. plan works a scene out and answers what it would do, dispatching nothing. transcribe turns an audio file into text. analysis reads an audio file through the speaker-tagged chain: the speakers are separated and each one\'s words are transcribed. convert turns audio that already exists on the lane into a registered voice: source_job_id names the row holding the audio, target_voice names the voice to convert into. model_install asks one endpoint to install one engine package through that engine\'s own door and opens a lane row that follows the engine\'s own progress answer.',
       },
       text: { type: 'string', description: 'For take: the words to render. For generate: the prompt that says what to generate.' },
       voice: {
@@ -168,6 +168,7 @@ function renderTool715(audioPlay) {
         description:
           'A model the slot this job aims at actually serves. Read it with audio_status (slot_models) first — naming a model from memory is the usual reason a dispatch is refused. On analysis this names the transcription model; the speaker-separation model is the lane\'s own and is not named here. Leaving it out is refused for every kind, a voice take included, and the refusal names the read that lists what the slot serves.',
       },
+      package_id: { type: 'string', description: 'For model_install: the engine package to install, named exactly as that slot\'s own catalog names it. This tool chooses no package.' },
       file_path: { type: 'string', description: 'For transcribe and analysis: an absolute path to an audio file the plugin may read.' },
       dialogue: {
         type: 'array',
@@ -264,6 +265,15 @@ function renderTool715(audioPlay) {
         return lane(audioPlay, 'dispatch_task', { method: 'POST', body: {
           task_kind: 'vc', model: args.model, source_job_id: args.source_job_id,
           target_voice: args.target_voice, endpoint_id: args.endpoint_id,
+        } }).then(laneAnswer715);
+      }
+      if (kind === 'model_install') {
+        // No package is chosen here: what a slot can install is that slot's own answer.
+        if (!String(args.package_id || '')) {
+          return Promise.resolve({ ok: false, error: "an install needs a package_id — the id that slot's own catalog names it by. endpoint_library {fn, id} answers what a slot can install; this tool chooses no package and no model." });
+        }
+        return lane(audioPlay, 'model_install', { method: 'POST', body: {
+          fn: args.fn || 'tts', package_id: args.package_id, endpoint_id: args.endpoint_id,
         } }).then(laneAnswer715);
       }
       return Promise.resolve({ ok: false, error: 'unknown kind' });

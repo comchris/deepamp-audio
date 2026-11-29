@@ -996,9 +996,13 @@ function makeCtx(opts) {
         // healthy fleet has to answer it the way a healthy fleet does. opts is read at CALL
         // time, so one instance can run down -> recovered by flipping healthFail off.
         if (opts.healthOk && !opts.healthFail && /\/health'/.test(spec.command)) {
+          // Two host legs ask /health in two shapes: the probe prints the status code after the body
+          // (`-w`), a plain read (getJson) does not. The mock answers the shape the command asked in —
+          // a body carrying a status line would not parse on the plain read.
+          var bodyH953 = '{"status":"ok","backend":"cpu","models":45,"ui":true' + (opts.healthNoUi953 ? '' : ',"ui_management":true') + '}';
           return {
             exitCode: 0, aborted: false, stderr: { text: '' },
-            stdout: { text: '{"status":"ok","backend":"cpu","models":45,"ui":true,"ui_management":true}\n200' },
+            stdout: { text: bodyH953 + (/-w '/.test(spec.command) ? '\n200' : '') },
           };
         }
         // Voice-ref encoding (T-75 rev): opts.b64 stubs `base64 -w0 <wav>` (registry
@@ -1116,7 +1120,8 @@ function makeCtx(opts) {
           const specsBase319 = 'qwen3_tts.json\nmira_tts.json\nnewkit_asr.json\nnested_tts.json\nbogus.json\n'
             + (opts.capsSpecSeed645 ? 'kitten_tts2.json\nkokoro_tts.json\n' : '')
             + (opts.castSpecSeed904 ? 'vibecast_tts.json\nplaincast_tts.json\nothercast_tts.json\n' : '')
-            + (opts.sessSpecSeed952 ? 'alignasr_asr.json\nmultio_tts.json\n' : '');
+            + (opts.sessSpecSeed952 ? 'alignasr_asr.json\nmultio_tts.json\n' : '')
+            + (opts.installSeed953 ? 'installme_asr.json\n' : '');
           return { exitCode: 0, stdout: { text: specsBase319 }, stderr: { text: '' }, aborted: false };
         }
         if (opts.audit && new RegExp("^git -C '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*'? describe").test(spec.command)) {
@@ -1236,6 +1241,33 @@ function makeCtx(opts) {
               target_directory: 'Multio-GGUF', files: ['Multio-GGUF/multio-q8_0.gguf'] }],
           }) }, stderr: { text: '' }, aborted: false };
         }
+        // T-953 fixtures: one spec whose package the census says is NOT installed, and the engine's own install
+        // door. Fixture names, and the engine's install-job words are the ones read in its source on the nodes
+        // (queued / running / cancelling / cancelled / complete / failed) — this side re-words nothing.
+        if (opts.installSeed953 && new RegExp("^cat '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs/installme_asr\\.json").test(spec.command)) {
+          return { exitCode: 0, stdout: { text: JSON.stringify({
+            family: 'installme_asr', category: 'speech_analysis', tasks: ['asr'], modes: ['offline'],
+            display_name: 'Installme ASR', status: 'supported',
+            packages: [{ id: 'installme_pkg', precision: 'q8_0', format: 'gguf', default: true,
+              target_directory: 'Installme-GGUF', files: ['Installme-GGUF/installme-q8_0.gguf'] }],
+          }) }, stderr: { text: '' }, aborted: false };
+        }
+        if (opts.installSeed953 && /-X POST '[^']*\/v1\/ui\/models\/install'/.test(spec.command)) {
+          opts.installAsks953 = (opts.installAsks953 || 0) + 1;
+          return { exitCode: 0, stdout: { text: JSON.stringify({
+            id: 'installme_pkg', state: 'queued', message: 'Waiting for model preparation worker',
+            downloaded_bytes: 0, total_bytes: 2048, progress_percent: 0, started_at_ms: 0, finished_at_ms: 0,
+          }) }, stderr: { text: '' }, aborted: false };
+        }
+        if (opts.installSeed953 && /\/v1\/ui\/models\/install-status/.test(spec.command)) {
+          opts.installPolls953 = (opts.installPolls953 || 0) + 1;
+          var st953 = opts.installPolls953 >= 2
+            ? { state: 'complete', message: 'Package is installed', downloaded_bytes: 2048, total_bytes: 2048,
+                progress_percent: 100, started_at_ms: 111, finished_at_ms: 222 }
+            : { state: 'running', message: 'Downloading', downloaded_bytes: 512, total_bytes: 2048,
+                progress_percent: 25, started_at_ms: 111, finished_at_ms: 0 };
+          return { exitCode: 0, stdout: { text: JSON.stringify(st953) }, stderr: { text: '' }, aborted: false };
+        }
         if (opts.audit && /^cat /.test(spec.command)) return { exitCode: 1, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
         // T-641 (2026-10-25): the shelf half of the audit is no longer a local `find` on /mnt/llama — that mount
         // is not on this host, and the scan only ever answered "not listable from here". The audit now asks the
@@ -1288,6 +1320,7 @@ function makeCtx(opts) {
             { id: 'gated_pkg', installed: false, size_bytes: null, version_state: 'not_installed', state: 'gated', message: 'Hugging Face access and a valid token are required', remote_revision: '', local_revision: '' },
             { id: 'broken_remote_pkg', installed: false, size_bytes: null, version_state: 'not_installed', state: 'error', message: 'remote file is not accessible: X/Y/z.gguf (HTTP 404)', remote_revision: '', local_revision: '' },
           ];
+          if (opts.installSeed953) rowsC641.push({ id: 'installme_pkg', installed: false, size_bytes: 2048, version_state: 'not_installed', state: 'ok', message: '', remote_revision: 'r1', local_revision: '' });
           // T-870 seam (2026-11-15): the real census rows carry a `load_target` the engine built for that package.
           // Measured on two units the same evening, `GET <engine>/v1/ui/models/package-sizes` answered e.g.
           //   {load_target:{session_options:{},load_options:{},model_path:"<root>/ACE-Step1.5-GGUF/xl-turbo-q8dit/
@@ -2239,6 +2272,117 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && !('package_id' in bodyPlain952) && plain952.task_from === undefined && plain952.session_note === undefined,
     { body: bodyPlain952, answer_keys: Object.keys(plain952).sort() });
   CTX952.bag.release();
+  CTX952.bag.release();
+
+  // ─────────────────────────────────────────────────────────────────────────────────────────────
+  // T-953 (2026-11-29). A package install becomes a row of the lane, and the engine's own words about
+  // its own job reach the agent unchanged — the operator's ruling the same evening: "we should forward
+  // the remote engine states to the agent 1:1 - no re-wording across plugin/audio.cpp". Three contexts:
+  // one whose engine keeps the job at `running` (a row someone is watching), one whose engine ends it,
+  // and one whose engine has no install door at all.
+  const apiOf953 = function (c) { return c.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler; };
+  const installAsks953 = function (c) {
+    return (c.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/ui\/models\/install'/.test(String(s.command || '')); });
+  };
+  const installRecs953 = function (c) {
+    return (c.bag.shellCalls || []).filter(function (x) { return /^printf %s '/.test(x); }).map(function (x) {
+      const m = /^printf %s '([\s\S]*)' >> /.exec(x);
+      if (!m) return null;
+      try { return JSON.parse(m[1].replace(/'\\''/g, "'")); } catch (e) { return null; }
+    }).filter(Boolean).filter(function (p) { return p.ev === 'queue_op' && p.verb === 'model_install'; });
+  };
+
+  // No fastTimers here on purpose: this context holds the row mid-flight (the poll is armed at its real 5 s,
+  // so it does not fire while the block reads the row), and a 0 ms re-arming poll would spin the whole suite.
+  const C953A = makeCtx({ modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true });
+  mod.apply(C953A.ctx);
+  await tick(30);
+  const api953A = apiOf953(C953A);
+  const ask953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+  ok('T-953: asking one endpoint to install one package asks THAT engine-s own door with that package id and answers a row of the lane, not a take',
+    ask953.ok === true && ask953.kind === 'model_install' && ask953.status === 'running'
+    && !!ask953.job_id && installAsks953(C953A).length === 1
+    && JSON.parse(String(installAsks953(C953A)[0].stdin || '')).id === 'installme_pkg',
+    { answer: ask953, asks: installAsks953(C953A).length });
+  ok('T-953: the engine-s install answer is carried 1:1 — its state, its message and every number it named, under the names it used, with no plugin word written into that object',
+    ask953.install && ask953.install.state === 'queued'
+    && ask953.install.message === 'Waiting for model preparation worker'
+    && ask953.install.started_at_ms === 0 && ask953.install.total_bytes === 2048 && ask953.install.id === 'installme_pkg'
+    && ask953.install_state === undefined && ask953.status === 'running',
+    { install: ask953.install, keys: Object.keys(ask953).sort() });
+  ok('T-953: a queued job that names no worker having taken it is annotated in this plugin-s own words beside the engine-s, quoting them rather than replacing them',
+    /the engine's own answer is state "queued" with message "Waiting for model preparation worker"/.test(String(ask953.note))
+    && /names no worker that has taken the job/.test(String(ask953.note))
+    && /install\/stop door cancels/.test(String(ask953.note)),
+    { note: ask953.note });
+
+  const ask2953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+  ok('T-953: one install at a time per machine — the second ask is refused naming the row that holds that node, and no second request reaches the engine',
+    ask2953.ok === false && ask2953.running_job === ask953.job_id && ask2953.running_package === 'installme_pkg'
+    && /one install at a time per machine/.test(String(ask2953.error))
+    && installAsks953(C953A).length === 1,
+    { answer: ask2953 });
+
+  const row953 = JSON.parse((await call(api953A, '/api/deepamp/job_status?job_id=' + ask953.job_id)).body);
+  ok('T-953: the row a caller follows carries the package, the endpoint it was asked on, and the engine-s answer as it answered, so a panel needs no second read',
+    row953.ok === true && row953.kind === 'model_install' && row953.status === 'running'
+    && row953.package_id === 'installme_pkg' && row953.install && row953.install.state === 'queued'
+    && row953.install.downloaded_bytes === 0 && row953.install_polling === true,
+    { row: { kind: row953.kind, status: row953.status, install: row953.install, polling: row953.install_polling } });
+
+  const rowAfter953 = JSON.parse((await call(api953A, '/api/deepamp/job_status?job_id=' + ask953.job_id)).body);
+  const cancel953 = JSON.parse((await call(api953A, '/api/deepamp/cancel_job', 'POST', { job_id: ask953.job_id })).body);
+  const retry953 = JSON.parse((await call(api953A, '/api/deepamp/retry_job', 'POST', { job_id: ask953.job_id })).body);
+  ok('T-953: the lane-s own stop and retry verbs refuse an install row in words — the download is the engine-s job, and this plugin does not claim to have stopped it',
+    cancel953.ok === false && /does not stop an install/.test(String(cancel953.error))
+    && retry953.ok === false && /ask model_install again/.test(String(retry953.error))
+    && rowAfter953.status === 'running' && rowAfter953.install.state === 'queued',
+    { cancel: cancel953, retry: retry953 });
+
+  const badShape953 = await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'two words; with punctuation' });
+  const get953 = await call(api953A, '/api/deepamp/model_install?fn=stt&package_id=installme_pkg');
+  ok('T-953: the gate holds the same shapes the load verbs hold — a package name that cannot go on the wire is refused before any request, and the verb is POST-only',
+    badShape953.code === 400 && /package_id is not a name this verb can put on the wire/.test(badShape953.body)
+    && get953.code === 405 && installAsks953(C953A).length === 1,
+    { shape: badShape953.code, get: get953.code });
+
+  const unknown953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'no_such_pkg' })).body);
+  const installed953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'update_pkg' })).body);
+  ok('T-953: a package the catalog this plugin read does not name is refused, and a package that node already holds is refused with the verb that makes it a model — neither asks the engine',
+    unknown953.ok === false && /not a package the engine catalog this plugin read names/.test(String(unknown953.error))
+    && installed953.ok === false && installed953.already_installed === true && installed953.size_bytes === 512
+    && /load_model \{fn, package_id\}/.test(String(installed953.error))
+    && installAsks953(C953A).length === 1,
+    { unknown: unknown953.error, installed: installed953 });
+
+  const C953B = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true });
+  mod.apply(C953B.ctx);
+  await tick(30);
+  const api953B = apiOf953(C953B);
+  const askB953 = JSON.parse((await call(api953B, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+  await tick(30);
+  const rowB953 = JSON.parse((await call(api953B, '/api/deepamp/job_status?job_id=' + askB953.job_id)).body);
+  const recsB953 = installRecs953(C953B);
+  ok('T-953: the poll follows the engine to its own terminal state — the engine-s word stays in the row and this plugin-s row state ends with it, and polling stops with it',
+    rowB953.status === 'ok' && rowB953.install.state === 'complete' && rowB953.install.progress_percent === 100
+    && rowB953.install_polling === false && rowB953.ended > 0,
+    { row: { status: rowB953.status, install: rowB953.install, polling: rowB953.install_polling } });
+  ok('T-953: the lane log carries one record per state the engine changed to, the engine-s word in each, and no record per poll',
+    recsB953.length === 3 && recsB953[0].action === 'row' && recsB953[0].engine_state === 'queued'
+    && recsB953[1].engine_state === 'running' && recsB953[2].action === 'ok' && recsB953[2].engine_state === 'complete',
+    { records: recsB953.map(function (r) { return { action: r.action, state: r.engine_state }; }) });
+
+  const C953C = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true, healthNoUi953: true });
+  mod.apply(C953C.ctx);
+  await tick(30);
+  const noDoor953 = JSON.parse((await call(apiOf953(C953C), '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+  ok('T-953: an engine whose /health does not carry the door is refused with its own answer named, and nothing is asked of it',
+    noDoor953.ok === false && noDoor953.engine_answer_has_no_ui_management_key === true
+    && /does not carry ui_management true/.test(String(noDoor953.error))
+    && installAsks953(C953C).length === 0,
+    { answer: noDoor953 });
+  [C953A, C953B, C953C].forEach(function (c) { c.bag.release(); });
+
 
   // ─────────────────────────────────────────────────────────────────────────────────────────────
   // T-875 (2026-11-16). Two host halves, each built on the operator-s answer to the question the
@@ -19481,9 +19625,12 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const src385 = require('fs').readFileSync(LIB, 'utf8');
     const cnt385 = function (re) { return (src385.match(re) || []).length; };
     const upBody385 = (src385.match(/\n  function handleUploadAudio\(body\) \{[\s\S]*?\n  \}\n/) || [''])[0];
+    // The whitelist line is re-cut (T-953 contract change 2026-11-29): the same line gains the 'model_install'
+    // kind, so an install row does not come back from a restart as a render job either. The upload half of the
+    // assertion is untouched — it still refuses a restore that crushes an upload row.
     ok('T-385 source: the restore whitelist carries the upload kind, so a file row does not come back from a restart as a render job',
       cnt385(/j\.kind === 'upload'/g) === 1
-      && /kind: \(j\.kind === 'stt' \|\| j\.kind === 'diar' \|\| j\.kind === 'task' \|\| j\.kind === 'sasr' \|\| j\.kind === 'upload'\)/.test(src385),
+      && /kind: \(j\.kind === 'stt' \|\| j\.kind === 'diar' \|\| j\.kind === 'task' \|\| j\.kind === 'sasr' \|\| j\.kind === 'upload' \|\| j\.kind === 'model_install'\)/.test(src385),
       { uploadKind: cnt385(/j\.kind === 'upload'/g) });
     ok('T-385 source: a stored upload adds ONE row of the ordinary shape — ok, with the file as its own output_path — and saves the state it just changed',
       upBody385.length > 2000
