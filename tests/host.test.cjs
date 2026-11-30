@@ -27317,6 +27317,90 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       { job_timeout_sec: lastW939.job_timeout_sec, limit_one_per_host: lastW939.limit_one_per_host });
   }
 
+  // ===== 2026-11-30: the traversal shape, at every door that takes a path (TODOS part one 127) =====
+  // T-938 put ONE gate at six doors and closed the card, and every assertion written beside it fed a door a
+  // path lying OUTSIDE the store — the root half. The shape the card named as the escape was never fed at any
+  // door: `<store>/../../x` starts with the store, so it passed the prefixed comparison the card replaced.
+  // These six are that one shape at the six doors, plus the write-policy claim the card made about the two
+  // legs that build their sandbox policy out of the path itself.
+  {
+    const BED973 = `${SUITE_STORE}/tts/ap-9701.wav`;
+    const VID973 = `${SUITE_STORE}/downloads/t973.mp4`;
+    const TRAV973 = `${SUITE_STORE}/tts/../../../../etc/passwd`;
+    const TRAVVID973 = `${SUITE_STORE}/downloads/../../elsewhere/t973.mp4`;
+    const seed973 = {
+      version: 3,
+      endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' }, stt: { url: 'http://10.0.0.10:8962', route: 'speech' } },
+      counter: 9001,
+      // A registry entry whose sample walks out of the voice store. The restore gates a ref_wav for shape but
+      // not for roots, so this is exactly what a hand-edited state file can hand the serve door.
+      voices: { t973_trav: { ref_text: 'a sample reached through a parent segment', ref_wav: `${SUITE_STORE}/voices/../t973.wav` } },
+      playlist: [{ id: 'ap-9701', fn: 'tts', kind: 'file', status: 'ok', model: '(file)', voice: '', text: 'the bed',
+        file_path: BED973, transcript: '', error: '', created: 1, queued_at: 0, started: 0, ended: 2, activity: '',
+        elapsed_load: 0, elapsed_gen: 0, duration: 3, wav_path: BED973, output_path: BED973 }],
+    };
+    const G973 = makeCtx({ fastTimers: true, healthOk: true, fsSeed: {
+      [STATE]: JSON.stringify(seed973),
+      [BED973]: 'RIFFbed',
+      [VID973]: 'ftypnotarealvideo',
+    } });
+    mod.apply(G973.ctx);
+    const apiG973 = G973.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const audioG973 = G973.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
+    const verbG973 = async function (p, body) { return JSON.parse((await call(apiG973, '/api/deepamp/' + p, 'POST', body)).body); };
+    const getG973 = async function (p) { return JSON.parse((await call(apiG973, '/api/deepamp/' + p, 'GET')).body); };
+    await tick(40);
+    const TRAV937RE = /carries a "\." or "\.\." segment/;
+
+    const q1 = await verbG973('mix_audio', { bed_job_id: 'ap-9701', layers: [TRAV973] });
+    ok('T-973 (mix door): a layer that starts inside the store and walks out of it is refused, and the refusal names the segment it refuses — the shape the root test alone would have believed:',
+      q1.ok === false && TRAV937RE.test(String(q1.error)), String(q1.error).slice(0, 200));
+    const q2 = await verbG973('resample_audio', { audio_path: TRAV973, sample_rate: 16000, reason: 'the traversal shape at the resample door' });
+    ok('T-973 (resample door): the same shape is refused at the source door, and the refusal still names where a copy would land — because the copy is written beside the source:',
+      q2.ok === false && TRAV937RE.test(String(q2.error)) && /written next to its source/.test(String(q2.error)), String(q2.error).slice(0, 200));
+    const q3 = await verbG973('remux_video', { video_path: VID973, audio_path: TRAV973 });
+    ok('T-973 (remux audio door): the audio half refuses the shape before any video work:',
+      q3.ok === false && TRAV937RE.test(String(q3.error)), String(q3.error).slice(0, 200));
+    const q4 = await verbG973('remux_video', { video_path: TRAVVID973, audio_job_id: 'ap-9701' });
+    ok('T-973 (remux video door): the widest door of the six — it once took any absolute path on the host and wrote beside it — refuses the shape, and refuses it before the container check:',
+      q4.ok === false && TRAV937RE.test(String(q4.error)) && /video_path /.test(String(q4.error)), String(q4.error).slice(0, 200));
+    const q5 = await getG973('batch_text_load?path=' + encodeURIComponent(`${SUITE_STORE}/texts/../../../etc/passwd`));
+    ok('T-973 (text door): a text path that starts under a text root and walks out of it is refused, and the answer is the gate-s sentence, not a filesystem miss — the gate fired before anything was read:',
+      q5.ok === false && /outside the roots/.test(String(q5.error)) && !/no such file/.test(String(q5.error)), String(q5.error).slice(0, 200));
+    const q6 = await call(audioG973, '/deepamp/voice/t973_trav', 'GET');
+    ok('T-973 (voice serve): a registry entry whose recorded sample walks out of the voice store is not served — and the answer is that the entry has no sample, because the path was refused on the way in rather than at the byte:',
+      q6.code === 404 && /has no sample file recorded/.test(String(q6.body)),
+      { code: q6.code, body: String(q6.body).slice(0, 160) });
+    const reg973 = await getG973('voice_registry');
+    const ent973 = (reg973.voices || reg973.registry || {});
+    const entRow973 = Array.isArray(ent973) ? ent973.filter(function (x) { return x.name === 't973_trav'; })[0] : ent973.t973_trav;
+    ok('T-973 (voice restore): the traversal sample path is not carried back in — the entry survives with its transcript, the path is dropped, and no consumer is ever handed the shape (this is the gate the duration probe was missing):',
+      !!entRow973 && !entRow973.ref_wav, { entry: entRow973 && { ref_wav: entRow973.ref_wav, has_text: !!entRow973.ref_text } });
+    // The claim the card made and never measured: no leg these doors build names a path that walked out, and
+    // no leg carries a writable root outside the store. Scoped to the legs on purpose — the perf-log write that
+    // QUOTES a refused path is a record of the refusal, and the boot mkdir that creates the store is rooted at
+    // its parent; both are correct, and neither is a door reading or writing outside.
+    const doorLegs973 = G973.bag.specs.filter(function (s) { return /ffmpeg |ffprobe /.test(String((s && s.command) || '')); });
+    const badSpec973 = doorLegs973.filter(function (s) {
+      const c = String((s && s.command) || '');
+      const pol = s && s.sandboxPolicy && s.sandboxPolicy.workspaceRoot;
+      return c.indexOf(TRAV973) >= 0 || c.indexOf(TRAVVID973) >= 0 || c.indexOf('/etc/passwd') >= 0 ||
+        (pol && pol !== SUITE_STORE && String(pol).indexOf(SUITE_STORE + '/') !== 0);
+    });
+    ok('T-973: five refusals and no leg at all — not one door that takes a path reached a shell on a path that walked out, and nothing was handed a writable root outside the store:',
+      doorLegs973.length === 0 && badSpec973.length === 0,
+      { legs: doorLegs973.map(function (s) { return String(s.command).slice(0, 56); }), bad: badSpec973.map(function (s) { return String(s.command).slice(0, 56); }) });
+
+    // The write half of the card: the resample leg roots its sandbox policy at the source directory, so the
+    // claim to check is that a legitimate in-store source keeps that root inside the store.
+    const q7 = await verbG973('resample_audio', { audio_job_id: 'ap-9701', sample_rate: 16000, reason: 'the write-policy half of the root rule' });
+    const rs973 = G973.bag.specs.filter(function (s) { return /-c:a pcm_s16le /.test(String(s.command)); })[0];
+    ok('T-973 (write policy): a legitimate in-store resample does build its leg, and the sandbox policy that carries the write is rooted at the source directory — inside the store, which is what the rule bounds:',
+      q7 && !!rs973 && !!rs973.sandboxPolicy && rs973.sandboxPolicy.workspaceRoot === `${SUITE_STORE}/tts`,
+      { root: rs973 && rs973.sandboxPolicy && rs973.sandboxPolicy.workspaceRoot, err: q7 && q7.error });
+    G973.bag.release();
+  }
+
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
