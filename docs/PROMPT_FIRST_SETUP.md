@@ -355,6 +355,9 @@ This section is the route, and the two walls on it, both measured that evening.
    never satisfies a dependency by downloading a binary. Where the rights to install a package are missing — no
    `sudo`, a refused package command — the agent **stops and asks**, naming the package and the feature it gates, and
 
+   The one written exception, ruled 2026-11-30 at the operator's word (verbatim: "mark yt-dlp as an optional exception to be authorized by user prior
+   to install"): the capture binary may come from upstream rather than the distro package, **but only after the person in front of the session authorises that
+   install** — asked by name, with the release named and where the binary will go. Without that word the rule above stands and the capture leg stays unavailable.
    The capture binary is **read**, not assumed: `GET ytdlp_path` answers the configured path, whether it resolves, and the version that binary last
    reported (`checked_at` says when). That read is what tells a session whether a capture failure is a stale binary or a dead link — the row carries the
    version it ran with, and a failed capture carries the binary's own sentence unchanged. An empty path is the person's Settings field to fill; the refusal
