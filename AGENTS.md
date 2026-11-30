@@ -559,6 +559,9 @@ is started, and no test writes into a real store. Every suite resolves the file 
    rise above the numbers measured 2026-11-14. The list itself is a measure, not a failure; the ratchet is the check.
 5. Never start testing without an explicit request. Never create synthetic test audio. Never overwrite
    prior results.
+6. **A suite run is read by its exit code, never by its tail.** `npm test | tail` answers with the *tail's* exit
+   code, so a red suite hides there; read the code, or read every `=== N pass, M fail` line. Measured 2026-11-30,
+   when a suite that had been red since `CHANGELOG.md` T-947 was found this way.
 
 ## 10. The document map
 

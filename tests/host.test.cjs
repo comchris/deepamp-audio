@@ -13163,6 +13163,33 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-782: reading a model\'s own declaration adds NO page read — three voice_modes calls on one endpoint used the one capability read the first of them filled',
       V782.bag.capabilityCalls.length === 1,
       { reads: V782.bag.capabilityCalls.length });
+    // ---- T-975 (2026-11-30, TODOS part one 157): an un-narrowed voice_modes read says which slot it read. ----
+    // Measured live the same day: `voice_modes?fn=tts&model=voxcpm2` answered known:false / family null / no modes,
+    // while the same read with endpoint_id naming the slot that declares it answered the family and three modes.
+    // A slot-less negative was being read as a claim about the fleet. The fix names the scope of the read; it adds
+    // no engine read — the other slots are named from held registry state.
+    const V975 = mkCap248({ capabilityPage: TBL782 });
+    const add975 = JSON.parse((await call(V975.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://10.9.9.77:8963' })).body);
+    const id975 = String(((add975 || {}).endpoint || {}).id || '');
+    const vm975 = async function (q) { return JSON.parse((await call(V975.api, '/api/deepamp/voice_modes?' + q, 'GET')).body); };
+    const vmNoSlot975 = await vm975('fn=tts&model=zzz-nothing-here');
+    const note975 = String(vmNoSlot975.scope_note || '');
+    ok('T-975: a voice_modes read that named no slot answers unknown about ONE slot and says so on the answer — the slot it read, and a slot it could have been asked of',
+      vmNoSlot975.ok === true && vmNoSlot975.known === false && id975 !== ''
+      && /no endpoint_id was named/.test(note975) && /primary/.test(note975) && note975.indexOf(id975) >= 0,
+      { known: vmNoSlot975.known, registered: id975, scope_note: note975.slice(0, 170) });
+    const vmNamed975 = await vm975('fn=tts&model=zzz-nothing-here&endpoint_id=' + id975);
+    ok('T-975: the note is only for the read that asked the un-narrowed question — a read that named a slot answers exactly as it did before, and a pin is still evaluated alone',
+      vmNamed975.ok === true && vmNamed975.endpoint_id === id975 && vmNamed975.scope_note === undefined,
+      { endpoint_id: vmNamed975.endpoint_id, scope_note: String(vmNamed975.scope_note || '') });
+    const vmKnown975 = await vm975('fn=tts&model=qwen3-tts&family=qwen3_tts');
+    ok('T-975: a known answer carries no scope note — the sentence exists for the negative that gets read as a fleet claim, not as boilerplate on every answer',
+      vmKnown975.known === true && vmKnown975.scope_note === undefined,
+      { known: vmKnown975.known, family: vmKnown975.family });
+    const scopeSrc975 = (function () { const a = SRC248.indexOf('function scope975(o)'); return a < 0 ? '' : SRC248.slice(a, a + 900); })();
+    ok('T-975 source: the scope sentence is built from held registry state and names no engine read — so saying what a read covered costs nothing at the door',
+      scopeSrc975.length > 100 && /fleetSlots922/.test(scopeSrc975) && !/getJson|runx|shellx|getModels|fetch\(/.test(scopeSrc975),
+      { helper: scopeSrc975.slice(0, 80) });
 
 
     const D248 = mkCap248({ capabilityFail: { exitCode: 7, stderr: 'curl: (7) Failed to connect to host 10.0.0.14 port 8963: Connection refused' } });

@@ -6859,6 +6859,13 @@ let shim_rt = null;
         && optLines924.length >= 1 && /read from e-1/.test(optLines924[0])
         && !!lane924b && String(lane924b.props.value || '') === 'e-1',
       { asked: calls924.map(function (c) { return String(c); }), selected: String((model924b || {}).props.value || ''), option: optLines924, lane: String((lane924b || {}).props.value || '') });
+    // T-975 (2026-11-30, TODOS part one 157): the model-parameter read that a slot read triggers is asked of the
+    // slot the model came from. Asked un-narrowed it is answered from the primary, which does not declare this
+    // model — the wrong answer measured live the same day (`voxcpm2`: unknown with no slot, three modes with it).
+    const vm924ask = callsOf(/voice_modes\?fn=tts&model=e1_musicgen/);
+    check('T-975: and the model-parameter read that follows a slot read is asked of the slot the model came from, not of the slot the host would read when no slot is named',
+      vm924ask.length >= 1 && vm924ask.every(function (u975) { return /[?&]endpoint_id=e-1/.test(String(u975)); }),
+      vm924ask.map(function (u975b) { return String(u975b).slice(-56); }));
     // And the job that follows is placed where the model is: the pin is in the body, not only on the control.
     const t924_body = await (async function () {
       render195().filter(function (e) {
@@ -14365,6 +14372,10 @@ check('T-388 source: the navigation controls open the window with the same calls
     check('T-614 honesty: the hover says which two reads agreed, so the claim can be re-checked by whoever reads it',
       !!line614d && /model_voice_params/.test(String((line614d.props || {}).title || '')),
       line614d ? String((line614d.props || {}).title).slice(0, 110) : 'no line rendered');
+    const m2ask975 = calls.slice(callsAt614).filter(function (u975c) { return /voice_modes\?fn=tts&model=m2(&|$)/.test(String(u975c)); });
+    check('T-975: and where the model row names no slot nothing is invented — that ask goes out with no endpoint_id on it, exactly as it did before this card',
+      m2ask975.length === 1 && !/[?&]endpoint_id=/.test(String(m2ask975[0])),
+      m2ask975.map(function (u975e) { return String(u975e).slice(-56); }));
     // Leg 3: the SAME model and the SAME empty table, with the declaration taken away. The panel keeps the old
     // sentence: an emptiness nobody declared is not upgraded into a claim about the engine, and the held answer
     // means no second ask.

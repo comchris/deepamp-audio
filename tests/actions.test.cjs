@@ -242,7 +242,10 @@ const timer = {
   bag.EndpointRow.onSave('tts', 'http://cpu1.test:8963', 'speech');
   await flush();
   check('Save endpoint -> POST set_endpoint', calls.indexOf('POST ~set_endpoint') >= 0, calls.join(' | '));
-  check('Save endpoint refreshes models + status', calls.indexOf('GET ~get_models?fn=tts') >= 0 && calls.indexOf('GET ~server_status') >= 0);
+  check('Save endpoint refreshes models + status',
+    calls.some(function (c975) { return /^GET ~get_models\?fn=tts(&|$)/.test(String(c975)); }) && calls.indexOf('GET ~server_status') >= 0,
+    { model_reads: calls.filter(function (c975b) { return /get_models\?fn=tts/.test(String(c975b)); }).slice(-2),
+      note: '(T-975 contract change, 2026-11-30) the clause used to ask for the exact string `GET ~get_models?fn=tts`. T-947 moved the lane-s default model read to the whole lane (`scope=all&refresh=all`) at the operator-s ask — "would the logical step be to show a dropdown in the model section to select between the 4 endpoints - and have default \u201call nodes\u201d" — and this suite was not among the five T-947-s card re-ran, so the pin has been red since that commit (measured: a3dcdf8 fails, a3dcdf8^ passes). The requirement is unchanged: the save re-reads THIS LANE-S model list and the status. The clause now admits any scope, which is what the panel actually sends.' });
 
   // --- model + voice selects ---
   bag.TtsBox.onModelChange('tts', 'm2');
