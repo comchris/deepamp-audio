@@ -13191,6 +13191,59 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       scopeSrc975.length > 100 && /fleetSlots922/.test(scopeSrc975) && !/getJson|runx|shellx|getModels|fetch\(/.test(scopeSrc975),
       { helper: scopeSrc975.slice(0, 80) });
 
+    // ---- T-976 (`TODOS.md` part one 144): a refusal that says a slot does not list the model asks that slot once ----
+    // The seam at makeCtx answers GET /v1/models per request, so the engine's list and the list this plugin
+    // holds for a slot can disagree — the state the card names as the common cause of this refusal.
+    const pj976 = function (r976z) { return JSON.parse(r976z.body); };
+    let list976 = [{ id: 'glm_tts', object: 'model' }, { id: 'new_model', object: 'model' }];
+    const G976 = mkCap248({ capabilityPage: TBL782, modelsAnswer745: function () { return { object: 'list', data: list976 }; } });
+    // Counted off the recorded curl, not off the seam: the seam also answers the engine PARAMETER read, whose path
+    // is `/v1/models?include_params=1…`. This counts the plain model-list read, which is what the trigger asks.
+    const plainReads976 = function () {
+      return G976.bag.shellCalls.filter(function (c976y) { return /'http:[^']*\/v1\/models'/.test(String(c976y)); }).length;
+    };
+    await call(G976.api, '/api/deepamp/get_models?fn=tts', 'GET');          // the primary now holds a list that lacks the next model
+    const add976 = pj976(await call(G976.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://10.9.9.77:8963', models: ['glm_tts'] }));
+    const id976 = add976.endpoint.id;
+    let rB976 = plainReads976();
+    const r976a = pj976(await call(G976.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'new_model', text: 'the held list is older than the engine', endpoint_id: id976 }));
+    ok('T-976: a pinned refusal that says the slot does not list the model says WHERE that bar came from and asks that slot once — the answer used to be a dead end',
+      r976a.ok === false && /is pinned but/.test(r976a.error)
+      && /the bar came from a list declared at endpoint_add and never read from the engine; one fresh read was just asked/.test(r976a.error)
+      && /Ask again and the placement is decided on what the slot answers now\./.test(r976a.error)
+      && (plainReads976() - rB976) === 1, { reads: plainReads976() - rB976, error: String(r976a.error).slice(-280) });
+    await tick(80);
+    rB976 = plainReads976();
+    const r976b = pj976(await call(G976.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'model_nobody_lists', text: 'the next attempt reads what that read stored', endpoint_id: id976 }));
+    ok('T-976: the NEXT attempt is decided on what the triggered read stored — the bar now cites the engine answer, not the operator declaration',
+      r976b.ok === false && /answer from engine/.test(r976b.error) && /a list read \d+ s ago/.test(r976b.error),
+      { error: String(r976b.error).slice(-280), reads: plainReads976() - rB976 });
+    ok('T-976: the read is bounded per slot per window — a second refusal seconds later names the read already asked and asks no second one',
+      /a fresh read was already asked \d+ s ago, so none was asked again/.test(r976b.error) && (plainReads976() - rB976) === 0,
+      { reads: plainReads976() - rB976 });
+    rB976 = plainReads976();
+    const r976c = pj976(await call(G976.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'model_nobody_lists', text: 'nothing can serve it' }));
+    ok('T-976: the unpinned refusal names it for every slot the model barred on, and asks the one it has never asked',
+      r976c.ok === false && /no endpoint can render/.test(r976c.error)
+      && /primary: the bar came from a list/.test(r976c.error) && /one fresh read was just asked/.test(r976c.error)
+      && (plainReads976() - rB976) === 1, { reads: plainReads976() - rB976,
+        error: String(r976c.error).slice(-260) });
+    await call(G976.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: id976, enabled: false });
+    rB976 = plainReads976();
+    const r976d = pj976(await call(G976.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'new_model', text: 'a hold is not a stale list', endpoint_id: id976 }));
+    ok('T-976: a refusal with no model bar in it asks nothing and says nothing about a list — a hold is not a staleness',
+      r976d.ok === false && !/the bar came from a list/.test(r976d.error) && (plainReads976() - rB976) === 0,
+      { error: String(r976d.error).slice(-160), reads: plainReads976() - rB976 });
+    const rrSrc976 = (function () { const a976s = SRC248.indexOf('function rereadHeldModels976(fn, ev)'); return a976s < 0 ? '' : SRC248.slice(a976s, SRC248.indexOf('\n  }', a976s) + 4); })();
+    ok('T-976 source: the re-read rides the two readers this plugin already has and opens no new read path',
+      rrSrc976.length > 100 && /modelsForSlot922/.test(rrSrc976) && /fetchModels/.test(rrSrc976)
+      && !/getJson|runx|shellx|fetch\(/.test(rrSrc976), { helper: rrSrc976.slice(0, 60) });
+    ok('T-976 source: placement at submit stays synchronous — the read is triggered, never awaited, so no refusal path gained a wait',
+      SRC248.indexOf('async function chooseEndpointAtSubmit') < 0
+      && /var rr976p = rereadHeldModels976\(fn, ev\);/.test(SRC248)
+      && /var rr976u = rereadHeldModels976\(fn, ev\);/.test(SRC248)
+      && !/await rereadHeldModels976/.test(SRC248), {});
+
 
     const D248 = mkCap248({ capabilityFail: { exitCode: 7, stderr: 'curl: (7) Failed to connect to host 10.0.0.14 port 8963: Connection refused' } });
     const rd248 = await call(D248.api, '/api/deepamp/model_capabilities', 'POST', { fn: 'tts' });
