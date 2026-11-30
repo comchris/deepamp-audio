@@ -6733,6 +6733,49 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && Array.isArray(b811all.parts_not_attempted) && b811all.parts_not_attempted.length === 1 && b811all.parts_not_attempted[0] === 2,
       { error: String(b811all.error || '').slice(0, 90), refused: b811all.refusals.map(function (x) { return x.part; }),
         not_attempted: b811all.parts_not_attempted });
+    // ---- T-974 (2026-11-30, TODOS part one 148): the SAME documents, asked as a plan ----
+    // Measured 2026-11-28: `plan` answered `cast_voices: 2` and no warning for names no store this host
+    // holds, while the scene dispatch refused them. The free step described the scene as runnable.
+    // These pins put the plan answer beside the dispatch answer for one and the same document.
+    const p974 = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
+      fn: 'tts', model: 'moss_ttsd', title: 't974 plan mid-scene stop', dialogue: DOC811,
+      part_seconds: 20, cost_per_second: 30, dry_run: true,
+    }));
+    ok('T-974: a plan of the scene the dispatch stops at part 2 says so — would_dispatch counts the parts that would actually run, the refusal carries the dispatch-s own plugin-store sentence, and the part never attempted is named',
+      p974.ok === true && p974.dry_run === true && p974.parts_planned === 3 && p974.would_dispatch === 1
+      && (p974.refusals || []).length === 1 && p974.refusals[0].part === 2
+      && /not in the plugin voice store/.test(String(p974.refusals[0].error)) && /no_sample/.test(String(p974.refusals[0].error))
+      && Array.isArray(p974.parts_not_attempted) && p974.parts_not_attempted.join(',') === '3',
+      { would: p974.would_dispatch, planned: p974.parts_planned,
+        refused: (p974.refusals || []).map(function (x) { return x.part; }), not_attempted: p974.parts_not_attempted });
+    ok('T-974: the plan says it in its warnings too, so a caller who reads only the plan is told the scene stops at that part',
+      (p974.warnings || []).some(function (w) { return /part 2 would be refused/.test(String(w)); }),
+      (p974.warnings || []).slice(0, 3).map(function (w) { return String(w).slice(0, 90); }));
+    const p974all = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
+      fn: 'tts', model: 'moss_ttsd', title: 't974 plan first part refused', dialogue: [
+        { voice: 'no_sample', text: 't974 refused first. ' + 'd'.repeat(320) },
+        { voice: 'tomboy1', text: 't974 never reached. ' + 'e'.repeat(320) },
+      ], part_seconds: 20, cost_per_second: 30, dry_run: true,
+    }));
+    ok('T-974: a plan whose FIRST part would be refused answers as a refusal, in the same shape the dispatch answers it, with the unattempted part named',
+      p974all.ok === false && p974all.dry_run === true && p974all.would_dispatch === 0
+      && (p974all.refusals || []).length === 1 && p974all.refusals[0].part === 1
+      && Array.isArray(p974all.parts_not_attempted) && p974all.parts_not_attempted.join(',') === '2',
+      { error: String(p974all.error || '').slice(0, 100), refused: (p974all.refusals || []).map(function (x) { return x.part; }) });
+    const p974clean = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
+      fn: 'tts', model: 'moss_ttsd', title: 't974 plan stageable cast', dialogue: [
+        { voice: 'tomboy1', text: 't974 stageable one. ' + 'f'.repeat(320) },
+        { voice: 'tomboy1', text: 't974 stageable two. ' + 'g'.repeat(320) },
+      ], part_seconds: 20, cost_per_second: 30, dry_run: true,
+    }));
+    ok('T-974: a plan of a cast this store does hold carries no refusal and no such warning — would_dispatch is the part count, exactly as it was, so nothing that plans cleanly today is narrowed',
+      p974clean.ok === true && p974clean.would_dispatch > 0 && p974clean.would_dispatch === (p974clean.parts || []).length
+      && p974clean.refusals === undefined && p974clean.parts_not_attempted === undefined
+      && !(p974clean.warnings || []).some(function (w) { return /would be refused/.test(String(w)); }),
+      { would: p974clean.would_dispatch, parts: (p974clean.parts || []).length });
+    ok('T-974: and the plan still dispatches nothing — a refusal in a plan answer spends no id and leaves no row',
+      !D217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /t974 stageable one/.test(String(sp.stdin || '')); }),
+      D217.bag.shellCalls.slice(-2));
     const plain217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
       fn: 'tts', model: 'qwen3-tts', text: 'hello there plain', voice: 'tomboy1',
     }));
@@ -25956,9 +25999,11 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
   const batch811 = src810.slice(src810.indexOf('var attempted811 = {};'), src810.indexOf('var attempted811 = {};') + 900);
   ok('T-811: the parts a batch stop left untouched are derived from the parts the planner actually planned, read against both what dispatched and what was refused — not counted from a stop flag',
     /parts\.filter\(/.test(batch811) && /dispatched\.forEach/.test(batch811) && /refusals\.forEach/.test(batch811)
-    && (src810.match(/parts_not_attempted:/g) || []).length === 2,
+    && (src810.match(/parts_not_attempted:/g) || []).length === 3
+    && /if \(planRef974\.length\) \{ planSkip974\.push\(part\.index\); return; \}/.test(src810),
     { derived_from_planned: /parts\.filter\(/.test(batch811), fed_by_both: /dispatched\.forEach/.test(batch811) && /refusals\.forEach/.test(batch811),
-      emissions: (src810.match(/parts_not_attempted:/g) || []).length });
+      emissions: (src810.match(/parts_not_attempted:/g) || []).length,
+      note: '(T-974 contract change, 2026-11-30) the count moved 2 -> 3: the plan answer is the third site, closing TODOS part one 148 — "the plan asks the same gate and says it in refusals/warnings, without changing what a plan dispatches (nothing)". The requirement did not move: every site has to derive the numbers from the parts the planner planned, and the added clause asks the new plan site to do exactly that.' });
   const sv811 = src810.slice(src810.indexOf('var jobAsked811 ='), src810.indexOf('var jobAsked811 =') + 1600);
   ok('T-811: save_voice names each of the four ways a supplied job_id can fail (no row, a transcription row, a row that is not ok, a row with no output path) and appends the reason only when there is one',
     (sv811.match(/whyJob811 = '/g) || []).length === 5
