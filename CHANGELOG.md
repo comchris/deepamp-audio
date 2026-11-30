@@ -66,6 +66,81 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A cut census no longer prints its own length as the engine's count (T-967)
+
+Opened by the operator's question 2026-11-30: an engine's own webui page lists 81 installed packages while this plugin
+showed a handful. Measured on that engine's own door (`GET /v1/ui/models/package-sizes`): **470 catalog rows, 88 with
+`installed: true`** — and this plugin's `model_states` carried `census_units[].installed = 88` while its `packages`
+array was bounded to **24** with `bounded.dropped = 64`. The panel printed that array's length, so the row said 24 where
+the engine said 88: the exact shape AGENTS 5.4 warns about, a count taken from a preview.
+Fixed on both halves. The host now counts `totals` — installed / configured / loaded / loadable — over the whole census
+read, and bounds only the array; the cut note says the totals count every installed package. The row prints the engine's
+number and names the cut: `models: 88 pkg 12 cfg — 24 of 88 listed`. An older host answer with no `totals` falls back to
+the array it carried.
+What stays open and is not ours: that engine's own page answers **81** installed while its own census door answers
+**88**, and 88 installed packages live in **69** distinct model directories (19 directories hold two or more). Neither
+81 nor 69 is the census number; the page counts by a rule this side cannot read, and that build serves no
+`/v1/ui/path-status` to ask it.
+State word: **built, host suite 2848 pass / 0 fail** — host half lands on the next restart; the row label is client-side
+and awaits the operator's look at a GPU row.
+
+## The section read answers back in its own control: amber in flight, green when every read answered (T-966)
+
+Operator ruling 2026-11-30, verbatim: "the refresh endpoints button should show a visible feedback and jump to orange
+while the \"refresh is in flight\" and jump to green if all lanes responded fully". Measured before: the press fired its
+reads and the only feedback was a toast per lane, so a person could not tell an in-flight read from a finished one
+without reading the toast away. After: the control carries the state in colour **and** in words beside it — amber with
+`reading both lanes…` while its reads are outstanding, green with `both lanes answered (N reads)` when every read the
+press asked for answered, amber with `a read failed (n of N) — press again` when one did not, and the neutral sentence
+before any press. Green means the reads answered, not that every engine is online — an engine that says it is offline
+still answered, and the hover says so. `checkHealth` now returns its answer so the press can count it; no timer and no
+poller was added, still pinned.
+State word: **built, suites green** (ui_state 1174 / 0, render 236 / 0 throw, tooltips 13 / 0) — client half, live on a
+browser refresh.
+
+## The panel stops offering a manual package install; the verb and its row stay (T-965)
+
+Operator ruling 2026-11-30, verbatim: "remove the installation textfield+button ... track the manual installation of
+packages as something to address in v0.1.3+ ... for now let the agent handle it - or let user use the existing audio.cpp
+webui", clarified the same day: "keep the api and functionality to trigger and track the package installs as we have -
+just drop the user-interface with the manual trigger in the plugin for now". Measured before: the package block carried a
+text field (placeholder `package id from this engine's catalog`) and an `install` button, and the client's action switch
+routed `pkg_install` to `model_install`. After: both controls gone, that route branch and its three guards gone, and the
+field's state with them. Unchanged: `model_install` and `install-status` on the host, the install row of its own kind in
+the playlist, the one-install-per-machine park, and the package census block with its delete control. A package is added
+by the agent's `model_install` or by that engine's own webui; this block reads the result.
+State word: **built, suites green** (ui_state 1168 / 0, render 236 / 0 throw, tooltips 13 / 0) — client half, live on a
+browser refresh. The open half is `TODOS.md` part one item 166 (a picker over the engine's fetchable list, v0.1.3+).
+
+## The endpoint section gets ONE read on top, and the row keeps two named controls (T-963)
+
+Operator ruling 2026-11-29, verbatim: "Those should all be consolidated into one function to 'refresh endpoints' - and
+be placed on top to work for all endpoints", and on the row's affordances: "the link like ... should better be a
+button, same for the 'webui' link". Measured before: 4 call sites each probing one endpoint (`probeOneEndpoint` /
+`onProbe`, 3 notify sentences per press), the webui affordance a plain link (`audio-play-ep-webui`) on every row. After:
+one `refresh endpoints` control per section, 2 health calls (one per lane) plus one model read and one package read
+per endpoint, one sentence per lane; `models: N pkg C cfg` and `open webui` are buttons on every row, and the webui
+control stays on the rows this panel cannot manage, because it sends nothing to the host. The per-model unload control is built only for a model the engine reported loaded.
+Dead code removed: `probeOneEndpoint`, the whole `onProbe` chain, the chip's open/toggle arguments.
+State word: **built, suites green** — the client half is live on a browser refresh; nothing host-side moved in this card.
+
+## A bare voice name stops being a reference before the row exists (T-964)
+
+The measured fault: a take on a family that needs a stored reference carried a voice NAME this plugin holds nothing
+under, paid a model load, and the engine answered its own contract sentence ("Qwen3 base TTS requires voice clone
+reference audio") after the row existed. Three halves, all refused by the capability bar before an id is spent:
+(a) the hot-family branch of `capabilityGate` no longer returns `pass` wholesale — it runs the verdict from a
+cache-only record (`capCachedFamily`), so a model the catalog does not name still gets the family its name matches
+and no dispatch pays a page read for the check; (b) a family whose dated row or engine record names a reference as
+required, with no sample and no reference text held for that name, is refused with `clone_reference_missing`;
+(c) the speaker-tagged chain refuses an ASR family this plugin measured as not declaring `speaker_probabilities`
+(canary_asr, sensevoice) before any row exists, and names `nemotron_asr` and `dispatch_stt` as the alternatives.
+The narrowing is a measurement, not a preference: an engine answers no voice-directory door at all (a `GET /v1/voices`
+is `unknown endpoint` on both nodes), so a name this plugin does not hold can still be a voice the ENDPOINT holds —
+that leg stays, exactly as T-217 ruled, and a family that lists built-in speakers is answered by the built-in half.
+`dispatch_tts`'s `carried` map now honours `clone_channel`, so a name leg is never claimed as a staged reference.
+State word: **built, host suite 2846 pass / 0 fail** — host half, live on the next harness restart.
+
 ## The install row's face corrected: endpoint tag, no download control, the install span in the length column (T-958)
 
 The operator's words, verbatim: "the INST rows still seem to have a \"dl\" button now - and the \"duration\" that

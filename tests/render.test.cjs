@@ -1241,10 +1241,18 @@ function voidViolations(runtime) {
     if (lights.length !== 4) throw new Error('expected an online light on all 4 endpoint rows, saw ' + lights.length);
     if (lights.map(ownTxt).join('|') !== 'unknown|unknown|unknown|unknown') throw new Error('lights: ' + lights.map(ownTxt).join('|'));
     if (lights.some(function (e) { return e.props.style.color !== '#d29922'; })) throw new Error('an unprobed endpoint was painted as something other than amber unknown');
-    const ctls = withCls(tree, 'audio-play-ep-ctl');
+    // T-963 CONTRACT CHANGE (2026-11-29, the operator: "the link like ... should better be a button, same for
+    // the 'webui' link"): the webui affordance is the row's `open webui` control now, and the row's package
+    // read prints `models: ...`. What this block guards is unchanged: for a host that never exposed state
+    // controls the panel invents NONE of those - the two named affordances every row carries are excluded by
+    // name, and everything else must stay absent.
+    const ctls = withCls(tree, 'audio-play-ep-ctl').filter(function (e) {
+      const t = ownTxt(e);
+      return t !== 'open webui' && t.indexOf('models:') !== 0;
+    });
     if (ctls.length) throw new Error('the panel invented ' + ctls.length + ' primary control(s) the old host never exposed: ' + ctls.map(ownTxt).join('|'));
-    const webui = withCls(tree, 'audio-play-ep-webui');
-    if (webui.length !== 4) throw new Error('expected a webui link on all 4 rows, saw ' + webui.length);
+    const webui = (tree || []).filter(function (e) { return e.type === 'button' && ownTxt(e) === 'open webui'; });
+    if (webui.length !== 4) throw new Error('expected the one webui control on all 4 rows, saw ' + webui.length);
     if (withCls(tree, 'audio-play-ep-unset').length) throw new Error('an unset chip appeared for a host that never reports unset');
     if (statusAlarming(tree)) throw new Error('an alarm appeared with no host answer behind it: ' + statusText(tree));
     if (withCls(tree, 'audio-play-storage').length) throw new Error('a storage block was painted with no storage_status answer');
@@ -1371,8 +1379,12 @@ function voidViolations(runtime) {
       // buttons"): the batch control is off the row, so both lanes now carry the SAME core set — which is
       // what this block exists to prove, and it is now proved one level more strictly.
       // T-655 (2026-10-26): `models` and `check` merged into the row's one `read now` control.
-      { name: 'tts', core: ['enabled', 'read now'], slots: ['TTS1', 'TTS2', 'TTS3'] },
-      { name: 'stt', core: ['enabled', 'read now'], slots: ['STT1', 'STT2', 'STT3'] },
+      // T-963 CONTRACT CHANGE (2026-11-29, the operator: "Those should all be consolidated into one function
+      // to 'refresh endpoints' - and be placed on top to work for all endpoints"): the row's `read now` left
+      // for the section's one control. The row's own named controls are now `open webui` and the package read
+      // `models: ...`; one identical set per group is still what this block proves.
+      { name: 'tts', core: ['enabled', 'open webui'], prefix: 'models:', slots: ['TTS1', 'TTS2', 'TTS3'] },
+      { name: 'stt', core: ['enabled', 'open webui'], prefix: 'models:', slots: ['STT1', 'STT2', 'STT3'] },
     ];
     groups.forEach(function (g) {
       g.slots.forEach(function (slot, i) {
@@ -1380,6 +1392,7 @@ function voidViolations(runtime) {
         if (!el) throw new Error('no row rendered for ' + slot);
         const ctrls = rowBtns(el);
         g.core.forEach(function (v) { if (ctrls.indexOf(v) < 0) throw new Error(g.name + ' row ' + slot + ' lacks ' + v + ': ' + ctrls.join(',')); });
+        if (g.prefix && !ctrls.some(function (v) { return v.indexOf(g.prefix) === 0; })) throw new Error(g.name + ' row ' + slot + ' lacks the package read: ' + ctrls.join(','));
         // T-505 CONTRACT CHANGE: the destructive control has ONE name on every row - `remove` - and there is
         // no `clear` left on a Primary row. `set as primary` stays what only a registered row can offer.
         if (ctrls.indexOf('remove') < 0 || ctrls.indexOf('clear') >= 0) throw new Error(g.name + ' row ' + slot + ' lacks the one destructive control: ' + ctrls.join(','));
@@ -1486,7 +1499,12 @@ function voidViolations(runtime) {
     if (withCls(tree, 'audio-play-ep-row').length !== 2) throw new Error('registered rows: ' + withCls(tree, 'audio-play-ep-row').length);
     const sp = tree.filter(function (e) { return e.type === 'button' && e.props && e.props.className === 'audio-play-ep-setprimary'; });
     if (sp.length) throw new Error('the panel invented ' + sp.length + ' set-as-primary control(s) on a host that has no primary view to displace');
-    if (withCls(tree, 'audio-play-ep-ctl').length) throw new Error('the panel invented primary controls on a pre-T-198 host');
+    // T-963 CONTRACT CHANGE (2026-11-29, the operator: "the link like ... should better be a button"): the row's
+    // webui affordance is a control now, and it is on every row a pre-T-198 host shows. It sends nothing to that
+    // host - it opens the address the row already carries - so the invention this block guards against is
+    // unchanged: no STATE control may appear for a host that never exposed one.
+    const invented235 = withCls(tree, 'audio-play-ep-ctl').filter(function (e) { return ownTxt(e) !== 'open webui'; });
+    if (invented235.length) throw new Error('the panel invented ' + invented235.length + ' primary controls on a pre-T-198 host: ' + invented235.map(ownTxt).join('|'));
     const slots = withCls(tree, 'audio-play-ep-slot').map(ownTxt).join('|');
     // T-597 RE-POINTED 2026-10-20: this block is about a host that answers NO primary view, so the panel must
     // invent no controls. The labels moved with the panel's vocabulary; the invention it guards against is unchanged.

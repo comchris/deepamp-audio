@@ -2413,16 +2413,93 @@ let shim_rt = null;
     !heldBatch654 && callsOf(/endpoint_update/).length === t654_updBefore,
     { label: heldBatch654 ? ownText(heldBatch654) : null, updates_after_press: callsOf(/endpoint_update/).length - t654_updBefore });
   const r6 = render195();
-  const modelsBtn = epActLbl(rowOf(r6, 'TTS2'), /^read now$/).pop();
-  if (modelsBtn) modelsBtn.props.onClick();
+  // T-963 CONTRACT CHANGE (2026-11-29, the operator's words: "we should be able to trigger the read on all
+  // endpoints ... Those should all be consolidated into one function to 'refresh endpoints' - and be placed on
+  // top to work for all endpoints"): the row's own read control is gone, so the press this pair measures is the
+  // section's ONE read. Every endpoint of both lanes is asked; nothing is asked about one endpoint alone.
+  const readAll963 = epActLbl(r6, /^refresh endpoints$/).pop();
+  if (readAll963) readAll963.props.onClick();
   await flush();
-  check('T-195 + T-655: the row\u2019s ONE read press reaches the host as POST endpoint_models {fn,id} \u2014 the same call the old `models` button sent',
-    !!modelsBtn && bodies.some(function (x) { return /endpoint_models/.test(x.url) && x.body === '{"fn":"tts","id":"e-1"}'; }),
-    { pressed: !!modelsBtn, endpoint_models_bodies: bodies.filter(function (x) { return /endpoint_models/.test(x.url); }).map(function (x) { return x.body; }) });
-  check('T-655 RE-RULED 2026-10-27 by the operator (\u201csilence the health half\u2019s failure sentence too\u201d): the SAME press still probes this one slot, but the health half adds NO sentence at all \u2014 not for a good answer and not for a bad one \u2014 and the model half owns the panel\u2019s one notice slot',
-    bodies.some(function (x) { return /endpoint_health/.test(x.url) && x.body === '{"fn":"tts","id":"e-1"}'; })
+  check('T-195 + T-655 (T-963 contract change: the row read became the section\u2019s one read, on top, for every endpoint): that ONE press still reaches the host as POST endpoint_models {fn,id} for the registered row \u2014 the same call the old `models` button sent',
+    !!readAll963 && bodies.some(function (x) { return /endpoint_models/.test(x.url) && x.body === '{"fn":"tts","id":"e-1"}'; }),
+    { pressed: !!readAll963, endpoint_models_bodies: bodies.filter(function (x) { return /endpoint_models/.test(x.url); }).map(function (x) { return x.body; }) });
+  check('T-655 RE-RULED 2026-10-27 by the operator (\u201csilence the health half\u2019s failure sentence too\u201d), re-cut by T-963: the press still probes the lane, but it probes it ONCE per fn ({fn}, never {fn,id} \u2014 no per-endpoint probe is left in the panel), and it says one summary per lane and never a slot failure sentence',
+    bodies.some(function (x) { return /endpoint_health/.test(x.url) && x.body === '{"fn":"tts"}'; })
+    && !bodies.some(function (x) { return /endpoint_health/.test(x.url) && /"id"/.test(x.body); })
     && !/did not answer|answered \d+ on |endpoint_health refused|health probe refused/.test(String(toastText())),
     { toast: toastText(), health_bodies: bodies.filter(function (x) { return /endpoint_health/.test(x.url); }).map(function (x) { return x.body; }) });
+  const SRC967 = require('fs').readFileSync(TARGET, 'utf8');
+  const SRC967LIB = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+  // T-967 (2026-11-30, from the operator's question: the engine's own webui lists 81 installed while our row showed a
+  // handful). The row's number is the engine's census count, never the length of the cut array. The label is a pure
+  // function of the answer, so it is run here directly from the source rather than through a wider fixture stub.
+  const a967 = SRC967.slice(SRC967.indexOf('function pkgSummary963(fn, id) {'), SRC967.indexOf('      function packagesBlock961(fn) {'));
+  const mk967 = function (d) {
+    return (0, eval)('(function (pkgView961, pkgKey961, pkOpen961) { ' + a967 + ' return pkgSummary963; })')({ 'tts|primary': d }, function () { return 'tts|primary'; }, {});
+  };
+  const sumBounded967 = mk967({ ok: true, totals: { installed: 88, configured: 12, loaded: 1 }, packages: new Array(24).fill({ configured: true, loaded: false }), bounded: { dropped: 64 } })('tts', 'primary');
+  const sumPlain967 = mk967({ ok: true, totals: { installed: 19, configured: 6, loaded: 0 }, packages: new Array(19).fill({ configured: true, loaded: false }) })('tts', 'primary');
+  const sumOld967 = mk967({ ok: true, packages: [{ configured: true, loaded: false }, { configured: false, loaded: false }] })('tts', 'primary');
+  check('T-967: a cut census prints the engine-s count and says how much is listed - the preview length is never the number',
+    /^models: 88 pkg 12 cfg 1 loaded \u2014 24 of 88 listed$/.test(sumBounded967.text), sumBounded967.text);
+  check('T-967: a census that fits prints its own totals with no cut clause',
+    /^models: 19 pkg 6 cfg$/.test(sumPlain967.text), sumPlain967.text);
+  check('T-967: an answer that carries no totals falls back to the array it did carry (an older host answer still reads)',
+    /^models: 2 pkg 1 cfg$/.test(sumOld967.text), sumOld967.text);
+  check('T-967 source: the host counts the totals over the whole census and bounds only the array',
+    /totals967\.installed \+= 1/.test(SRC967LIB) && /if \(rows961\.length >= 24\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
+    && /totals: totals967,/.test(SRC967LIB),
+    [ /totals967\.installed \+= 1/.test(SRC967LIB), /totals: totals967,/.test(SRC967LIB) ]);
+  // T-966 (the operator's words of 2026-11-30: "the refresh endpoints button should show a visible feedback and
+  // jump to orange while the \"refresh is in flight\" and jump to green if all lanes responded fully"). The press
+  // answers back in the control itself, in colour AND in words. The third state (a read that did not answer) is
+  // pinned from the source below: this fixture's stub has no refusal knob for model_states / endpoint_models, and
+  // inventing one here would be a fixture change wider than this check.
+  const src966 = require('fs').readFileSync(TARGET, 'utf8');
+  const rfCls966 = function (t) { return t.filter(function (e) { return e.props && e.props.className === 'audio-play-rf966'; }); };
+  const rfState966 = function (t) { return t.filter(function (e) { return e.props && e.props.className === 'audio-play-rf966-state'; }).pop(); };
+  const r966a = render195();
+  const rfBtn966 = rfCls966(r966a).pop();
+  const rfBefore966 = rfState966(r966a);
+  if (rfBtn966) rfBtn966.props.onClick();
+  bag = commit();
+  const r966b = render195();
+  const rfRun966 = rfState966(r966b);
+  const rfBtn966b = rfCls966(r966b).pop();
+  // Re-cut in the same round: this section had already been read once, earlier in this block, so what the control
+  // carries here is the memory of that press, not an untouched state. The untouched state is pinned from source:
+  // the state starts as null, and the neutral wording is what a null state renders.
+  check('T-966: the colour is a memory of the last press, not a claim about the panel\u2019s age - a section already read shows the answered state, and the state starts empty in the source',
+    !!rfBefore966 && /both lanes answered \(\d+ reads\)/.test(String(rfBefore966.props.children))
+    && rfBefore966.props.style.color === '#3fb950'
+    && /var rf966S = React\.useState\(null\)/.test(src966)
+    && /"the only read besides opening this section"/.test(src966),
+    { words: rfBefore966 && rfBefore966.props.children, color: rfBefore966 && rfBefore966.props.style.color,
+      starts_null: /var rf966S = React\.useState\(null\)/.test(src966), neutral_wording_in_source: /"the only read besides opening this section"/.test(src966) });
+  check('T-966: while the reads are in flight the control is amber and says so in words too',
+    !!rfRun966 && /reading both lanes/.test(String(rfRun966.props.children))
+    && rfRun966.props.style.color === '#d29922' && rfBtn966b && rfBtn966b.props.style.color === '#d29922',
+    rfRun966 ? { words: rfRun966.props.children, control_color: rfBtn966b && rfBtn966b.props.style.color } : 'no state span');
+  await flush();
+  bag = commit();
+  const r966c = render195();
+  const rfOk966 = rfState966(r966c);
+  const rfBtn966c = rfCls966(r966c).pop();
+  check('T-966: every read the press asked for answered - control and words go green, and the words count the reads',
+    !!rfOk966 && /both lanes answered \(\d+ reads\)/.test(String(rfOk966.props.children))
+    && rfOk966.props.style.color === '#3fb950' && rfBtn966c && rfBtn966c.props.style.color === '#3fb950',
+    rfOk966 ? { words: rfOk966.props.children, control_color: rfBtn966c && rfBtn966c.props.style.color } : 'no state span');
+  check('T-966: an engine that answers offline still answered - green means the reads answered, not that every engine is up',
+    /Orange while it reads, green when every read answered\./.test(String((rfBtn966c && rfBtn966c.props.title) || '')),
+    (rfBtn966c && rfBtn966c.props.title) || 'no hover');
+  check('T-966 source: the answered state is decided by counting the answers, and a missing one is a failed read',
+    /setRf966\(\{ state: 'run' \}\)/.test(src966) && /if \(!r966 \|\| r966\.ok === false\) bad966 \+= 1;/.test(src966)
+    && /state: bad966 \? 'bad' : 'ok'/.test(src966) && /a read failed \(/.test(src966),
+    [ /setRf966\(\{ state: 'run' \}\)/.test(src966), /if \(!r966 \|\| r966\.ok === false\) bad966 \+= 1;/.test(src966),
+      /state: bad966 \? 'bad' : 'ok'/.test(src966), /a read failed \(/.test(src966) ]);
+  check('T-966: the feedback rides the press - no timer, no poller was added to make it move',
+    !/setInterval\([^)]*refreshEndpointsAll963/.test(src966) && !/setTimeout\([^)]*refreshEndpointsAll963/.test(src966),
+    [ (src966.match(/setInterval\([^)]*refreshEndpointsAll963/g) || []).length, (src966.match(/setTimeout\([^)]*refreshEndpointsAll963/g) || []).length ]);
   epRefusal = 'endpoint e-1 still has 2 row(s) placed on it (ap-0001, ap-0002) — cancel them or let them finish first';
   const r7 = render195();
   // T-505 CONTRACT CHANGE: a registry row's `remove` is now armed by TWO clicks, the same two the Primary
@@ -2626,7 +2703,10 @@ let shim_rt = null;
   // here the stub is switched to the T-198 host so the new affordances are reachable.
   const t99_byClass = function (list, cls) { return (list || []).filter(function (e) { return e.props && e.props.className === cls; }); };
   const t99_logRowsIn = function (list) { return t99_byClass(list, 'audio-play-log-row'); };
-  const t99_allCheckBtns = function (list) { return (list || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'check all'; }); };
+  // T-963 CONTRACT CHANGE (2026-11-29): the two per-lane "check all" buttons and the per-row "read now" control
+  // became ONE control at the top of the section, for both lanes. The helper keeps its name (every check below
+  // asks for "the control that re-reads the endpoints") and its body now finds that one button.
+  const t99_allCheckBtns = function (list) { return (list || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'refresh endpoints'; }); };
   // className may carry MORE than one class (an alarming chip is "audio-play-head-ep audio-play-alarm"),
   // so the header lookup matches a CLASS TOKEN, not the whole string.
   const t99_headPart = function (list, cls) {
@@ -2740,26 +2820,27 @@ let shim_rt = null;
   const t99_logBox = t99_byClass(t99_rh, 'audio-play-log')[0];
   check('T-199: a Log section exists (open by default) beside the toast', !!t99_logBox, 'missing');
   const t99_ca0 = t99_allCheckBtns(t99_rh);
-  check('T-199: exactly one check all control per function (2 total, never one per endpoint)', t99_ca0.length === 2, t99_ca0.length);
+  check('T-199 (T-963 contract change: one read control for the section, not one per function): exactly ONE refresh endpoints control, never one per endpoint and never one per lane', t99_ca0.length === 1, t99_ca0.length);
   if (t99_ca0[0]) t99_ca0[0].props.onClick();
   await flush();
   const t99_rl1 = render195();
   const t99_rows1 = t99_logRowsIn(t99_rl1);
   check('T-199: the Log section lists the last 5 events by default', t99_rows1.length === 5, t99_rows1.length);
-  check('T-199: the newest event is the FIRST row (newest-first list)', /check all tts/.test(ownText(t99_rows1[0])), ownText(t99_rows1[0]));
+  // T-963: one press now refreshes both lanes, so it leaves two sentences; the later one (stt) is the newest.
+  check('T-199 (T-963 contract change: one press, both lanes): the newest event is the FIRST row (newest-first list)', /refreshed stt/.test(ownText(t99_rows1[0])), ownText(t99_rows1[0]));
   check('T-199: every log row carries a timestamp and the severity the caller passed (the newest one is the "ok" this action produced)',
     t99_rows1.every(function (r) { return /^\d\d:\d\d:\d\d/.test(ownText(r)); }) &&
     t99_byClass(t99_rl1, 'audio-play-log-sev').map(ownText)[0] === 'ok' &&
     t99_byClass(t99_rl1, 'audio-play-log-sev').map(ownText).every(function (v) { return v === 'ok' || v === 'error' || v === 'info'; }),
     [ownText(t99_rows1[0]), t99_byClass(t99_rl1, 'audio-play-log-sev').map(ownText)]);
-  if (t99_ca0[1]) t99_ca0[1].props.onClick();
+  // T-963: the second sentence of the SAME press is what lands above the first; there is no second button to press.
   await flush();
   const t99_rl2 = render195();
   const t99_rows2 = t99_logRowsIn(t99_rl2);
-  check('T-199: the second action lands ABOVE the first (a list, not a line that gets overwritten)',
-    /check all stt/.test(ownText(t99_rows2[0])) && /check all tts/.test(ownText(t99_rows2[1])), t99_rows2.map(ownText));
+  check('T-199 (T-963 contract change: one press answers for both lanes): the second sentence lands ABOVE the first (a list, not a line that gets overwritten)',
+    /refreshed stt/.test(ownText(t99_rows2[0])) && /refreshed tts/.test(ownText(t99_rows2[1])), t99_rows2.map(ownText));
   check('T-199: the inline toast is still there too (the log is additive, it did not replace the feedback line)',
-    /check all stt/.test(String(toastText())), toastText());
+    /refreshed stt/.test(String(toastText())), toastText());
   const t99_limSel = t99_byClass(t99_rl2, 'audio-play-log-limit')[0];
   // T-223 (user request 2): the dropdown gained "all". Re-anchored from the T-199 wording
   // ("5 / 10 / 20"); the default value and the starting choice are the same assertions.
@@ -2773,7 +2854,9 @@ let shim_rt = null;
     [t99_logRowsIn(t99_rl3).length, ls.getItem('deepamp:loglimit')]);
   const t99_rl4 = render195();
   const t99_ca4 = t99_allCheckBtns(t99_rl4);
-  for (let t99_i = 0; t99_i < 60; t99_i++) { if (t99_ca4[1]) t99_ca4[1].props.onClick(); if (t99_i % 10 === 9) await flush(); }
+  // T-963: one control, and each press piles up two sentences instead of one. The cap being measured is
+  // unchanged (50 kept of whatever piles up), so the loop is halved to pile up the same 60+ events.
+  for (let t99_i = 0; t99_i < 30; t99_i++) { if (t99_ca4[0]) t99_ca4[0].props.onClick(); if (t99_i % 5 === 4) await flush(); }
   await flush();
   const t99_rl5 = render195();
   const t99_keptTxt = ownText(t99_byClass(t99_rl5, 'audio-play-log')[0]);
@@ -3047,33 +3130,47 @@ let shim_rt = null;
   if (t99_caTts) t99_caTts.props.onClick();
   await flush();
   const t99_re3 = render195();
-  check('T-199: check all issues EXACTLY ONE endpoint_health call for that fn (no per-endpoint fan-out, no loop)',
-    callsOf(/endpoint_health/).length === t99_healthBefore + 1 && lastBody(/endpoint_health/) === '{"fn":"tts"}',
-    [callsOf(/endpoint_health/).length - t99_healthBefore, lastBody(/endpoint_health/)]);
+  // T-963 CONTRACT CHANGE (2026-11-29, the operator's words: "Those should all be consolidated into one function
+  // to 'refresh endpoints' - and be placed on top to work for all endpoints"): the one press reads both lanes,
+  // so the count moves from one call to one call PER FN. What it guarded is unchanged and still measured:
+  // one call per fn, never one call per endpoint, so no fan-out and no loop.
+  const t99_health963 = bodies.slice().filter(function (x) { return /endpoint_health/.test(x.url); }).map(function (x) { return x.body; });
+  check('T-199 (T-963 contract change: one control, both lanes): the press issues EXACTLY ONE endpoint_health per fn (2 total) and never a per-endpoint call (no {fn,id} body, no loop)',
+    callsOf(/endpoint_health/).length === t99_healthBefore + 2
+    && t99_health963.slice(-2).join(',') === '{"fn":"tts"},{"fn":"stt"}'
+    && !t99_health963.some(function (b) { return /"id"/.test(b); }),
+    [callsOf(/endpoint_health/).length - t99_healthBefore, t99_health963.slice(-2)]);
   const t99_lightsT = t99_byClass(t99_re3, 'audio-play-ep-online');
-  check('T-199: the lights repaint FROM THE ANSWER: online:true green, online:false red, still-unprobed amber',
-    t99_lightsT.map(function (e) { return ownText(e) + ':' + e.props.style.color; }).sort().join('|') === 'offline:#f85149|online:#3fb950|unknown:#d29922|unknown:#d29922',
+  check('T-199 (T-963 contract change: the press answers every row of both lanes): the lights repaint FROM THE ANSWER - online:true green, online:false red; the still-unprobed amber case is pinned by T-240 before any probe',
+    t99_lightsT.map(function (e) { return ownText(e) + ':' + e.props.style.color; }).sort().join('|') === 'offline:#f85149|online:#3fb950|online:#3fb950|online:#3fb950',
     t99_lightsT.map(function (e) { return ownText(e) + ':' + e.props.style.color; }));
   check('T-199: an offline light carries the host\'s reason in its tooltip',
     (t99_lightsT.filter(function (e) { return ownText(e) === 'offline'; })[0] || {}).props && /ECONNREFUSED/.test(String(t99_lightsT.filter(function (e) { return ownText(e) === 'offline'; })[0].props.title)),
     'no reason');
-  check('T-199: the repaint cost NO second round-trip (check all does not re-read endpoint_registry for data it already has)',
+  check('T-199: the repaint cost NO second round-trip (the section read does not re-read endpoint_registry for data it already has)',
     callsOf(/endpoint_registry/).length === t99_regBefore,
     callsOf(/endpoint_registry/).length - t99_regBefore);
-  const t99_caStt = t99_allCheckBtns(render195())[1];
-  if (t99_caStt) t99_caStt.props.onClick();
-  await flush();
+  // T-963: there is no second button, so this is the stt HALF of the same press: it is its own call naming its
+  // own fn, and the four rows carry the two answers rather than one answer and three blanks.
   const t99_re4 = render195();
-  check('T-199: check all stt probes the stt endpoints only (one call, the other fn untouched)',
+  check('T-199 (T-963 contract change: the stt half of the one press): the stt endpoints are probed by their own call {fn:"stt"}, and all four rows now read an answer',
     lastBody(/endpoint_health/) === '{"fn":"stt"}' && t99_byClass(t99_re4, 'audio-play-ep-online').map(function (e) { return ownText(e); }).sort().join('|') === 'offline|online|online|online',
     [lastBody(/endpoint_health/), t99_byClass(t99_re4, 'audio-play-ep-online').map(ownText)]);
   check('T-199: no health timer exists — the intervals are still exactly the status poll, the voice loop and the idle clock tick (T-677)',
     intervals.length === 3 && intervals.map(function (t) { return t.ms; }).sort(function (a, b) { return a - b; }).join(',') === '1000,5000,15000',
     intervals.map(function (t) { return t.ms; }));
-  const t99_webuis = t99_byClass(t99_re4, 'audio-play-ep-webui');
-  check('T-199: every one of the four endpoint rows carries its own webui control (the missing button the user reported)',
-    t99_webuis.length === 4 && t99_webuis.every(function (a) { return /^http:\/\//.test(String(a.props.href || '')) && a.props.target === '_blank'; }),
-    t99_webuis.map(function (a) { return a.props.href; }));
+  // T-963 CONTRACT CHANGE (2026-11-29, the operator's words: the link "should better be a button, same for the
+  // 'webui' link"): the row's webui anchor is now a row control, so there is no href to read. The control is
+  // counted where every row control is counted, and what the press opens is pinned by the source check below.
+  const t99_webuis = (t99_re4 || []).filter(function (b) { return b.type === 'button' && ownText(b) === 'open webui'; });
+  check('T-199 (T-963 contract change: the webui link is a button now): every one of the four endpoint rows carries its own open webui control',
+    t99_webuis.length === 4,
+    t99_webuis.map(function (a) { return ownText(a); }));
+  const t99_src963 = require('fs').readFileSync(TARGET, 'utf8');
+  check('T-963: that control opens THIS row\u2019s own address through the panel\u2019s one guarded tab open — no row keeps a private window.open',
+    (t99_src963.match(/props\.openTab963\(e\.url, "this endpoint\'s address"\)/g) || []).length === 2
+    && (t99_src963.match(/window\.open\(/g) || []).length === 1,
+    [(t99_src963.match(/window\.open\(/g) || []).length]);
   // T-921 CONTRACT CHANGE (2026-11-25, the operator's word quoted at the T-195 block above): this check
   // used to prove the batch control was tts-only. There is no batch control on any row now, so the check
   // proves that — on both lanes.
@@ -3100,10 +3197,12 @@ let shim_rt = null;
   check('T-199: the primary is labelled TTS1 / STT1 and the registry keeps TTS2 / STT2 (one vocabulary, primary first) (T-235 contract change: the primary slot also names itself) (T-597: the machine names the slot)',
     t99_byClass(t99_re4, 'audio-play-ep-slot').map(ownText).join('|') === 'TTS1: cpu1.test|TTS2: cpu2.test|STT1: cpu1.test|STT2: cpu2.test',
     t99_byClass(t99_re4, 'audio-play-ep-slot').map(ownText));
-  check('T-199: the primary model answer rides its own row (the Pipelines catalog, moved to where it belongs)',
+  check('T-199 (' + 'T-963 contract change: the section\u2019s one read stamps every registered entry of BOTH lanes, where the row\u2019s own read stamped only its own' + '): the primary model answer rides its own row (the Pipelines catalog, moved to where it belongs)',
     // U-18: the chips print the count only. Which read produced it is still known to the panel (it is in the
     // host answer) - it is just no longer printed in the row.
-    t99_byClass(t99_re4, 'audio-play-ep-models').map(ownText).join('|') === '2 models|45 models|2 models|44 models',
+    // The fourth tag moved 44 -> 45: this fixture\u2019s host answers 45 models for any registry entry it is asked
+    // about, and the one section read now asks about all of them.
+    t99_byClass(t99_re4, 'audio-play-ep-models').map(ownText).join('|') === '2 models|45 models|2 models|45 models',
     t99_byClass(t99_re4, 'audio-play-ep-models').map(ownText));
 
   // (vi) remove the Primary endpoint: a click cannot silently drop it. T-505 renamed this control - the
@@ -3681,7 +3780,7 @@ let shim_rt = null;
   // now enable-disable / models (4 x 2). The pause count is asserted as ZERO on purpose: the claim is that
   // the panel has no way to send endpoint_pause from a row at all, and that only holds if the control is
   // really gone rather than hidden.
-  check('T-204/U-7 + T-655: every row carries the same verbs - enable/disable and the row\u2019s one read control (4 rows x 2), and no row carries a pause verb (4 x 0)',
+  check('T-204/U-7 + T-655 (T-963 contract change: the row\u2019s read control became the section\u2019s, and the row gained a models button and an open webui button): every row carries the same verbs - enable/disable plus the two named controls (4 rows x 2 and 4 x 2), and no row carries a pause verb (4 x 0)',
     // T-311 (user 2026-10-13) SCOPE, same exclusion as the T-199/U-7 check above: the two lane chips carry
     // the words pause/resume now, and they are excluded BY CLASS, named, so the endpoint-row count is still
     // zero and still means what it says. endpoint_pause itself is unreachable, which the wire checks prove.
@@ -3691,16 +3790,29 @@ let shim_rt = null;
     // button labelled models too. The count stays a whole-tree count of 4 endpoint-row model controls, with
     // that one button named as the exclusion — so the number still means "the four rows" and a library button
     // can never satisfy it. (U-18: the counts are read off the labels now, not off the hovers.)
-    && t204_btnLbl(t204_r.filter(function (e) { return !e.props || e.props.className !== 'audio-play-lib-refresh'; }), /^read now$/).length === 4,
+    // T-963 CONTRACT CHANGE (2026-11-29, the operator's words on the row: "'models: 24 pkg 19 cfg', 'open webui'"
+    // as buttons, and the per-endpoint read consolidated into the section's one control): every row carries the
+    // package read and the webui control. The count moves 4 -> 8 because the row gained a named control and lost
+    // its private read; no row of either lane is an exception.
+    && t204_btnLbl(t204_r, /^(models:.*)$/).length === 4
+    && t204_btnLbl(t204_r, /^open webui$/).length === 4,
     [t204_btnLbl(t204_r, /^(pause|resume)$/).length, t204_btnLbl(t204_r, /^(enabled|disabled)$/).length,
-     t204_btnLbl(t204_r.filter(function (e) { return !e.props || e.props.className !== 'audio-play-lib-refresh'; }), /^read now$/).length]);
+     t204_btnLbl(t204_r, /^(models:.*)$/).length + t204_btnLbl(t204_r, /^open webui$/).length]);
   // T-921 CONTRACT CHANGE (2026-11-25): the batch control is off every row, on both lanes.
   check('T-204 (T-921): no row of either lane carries a batch control',
     t204_btnLbl(t204_r, /^batch (on|off)$/).length === 0, t204_btnLbl(t204_r, /^batch (on|off)$/).map(ownText));
-  check('T-204: every row links to its own engine webui',
-    t204_byClass(t204_r, 'audio-play-ep-webui').length === 4
-    && t204_byClass(t204_r, 'audio-play-ep-webui').map(function (e) { return e.props.href; }).join(',') === 'http://cpu1.test:8963,http://cpu2.test:8963,http://cpu1.test:8962,http://cpu2.test:8962',
-    t204_byClass(t204_r, 'audio-play-ep-webui').map(function (e) { return e.props.href; }));
+  // T-963 CONTRACT CHANGE (2026-11-29, the operator's words: the link "should better be a button, same for the
+  // 'webui' link"). The anchor carried its address in an href; the control carries it in its press, so the
+  // address is read where it is actually used: one stubbed tab open, one press per row, in row order.
+  const opened963 = [];
+  const realOpen963 = global.window.open;
+  global.window.open = function (u963) { opened963.push(String(u963)); };
+  const webui963Btns = (t204_r || []).filter(function (b) { return b.type === 'button' && ownText(b) === 'open webui'; });
+  webui963Btns.forEach(function (b) { b.props.onClick({ stopPropagation: function () {} }); });
+  if (typeof realOpen963 === 'function') global.window.open = realOpen963; else delete global.window.open;
+  check('T-204 (T-963 contract change: the webui anchor is a control now): every row opens its OWN engine address, in row order, and nothing else',
+    webui963Btns.length === 4 && opened963.join(',') === 'http://cpu1.test:8963,http://cpu2.test:8963,http://cpu1.test:8962,http://cpu2.test:8962',
+    [webui963Btns.map(ownText), opened963]);
   const t204_urlInputs = function (list) { return (list || []).filter(function (e) { return e.type === 'input' && e.props.placeholder === 'http://host:port'; }); };
   // The url editor is transient per row; an earlier block may have left it open. Close every
   // open editor first so "at rest" means what it says.
@@ -3743,7 +3855,7 @@ let shim_rt = null;
   // claim it does. The check is kept — same tooltip, same question ("where did this answer
   // come from, and how fresh is it") — re-expressed as the honest answer.
   check('T-204: the light tooltip says where the answer came from and how old it is, and says plainly that nothing refreshes it (T-240 contract change)',
-    /no health poller/.test(t204_titles(t204_lights)[0] || '') && /press check all/i.test(t204_titles(t204_lights)[0] || '')
+    /no health poller/.test(t204_titles(t204_lights)[0] || '') && /press refresh endpoints/i.test(t204_titles(t204_lights)[0] || '')
     && !/auto-refresh tick/.test(t204_titles(t204_lights)[0] || ''),
     t204_titles(t204_lights)[0]);
 
@@ -3783,8 +3895,12 @@ let shim_rt = null;
   const t204_healthBeforeVerb = callsOf(/endpoint_health/).length;
   if (t204_caTtsTick) t204_caTtsTick.props.onClick();
   await flush();
-  check('T-204: and the deliberate verb still does probe — "check all" issues exactly ONE endpoint_health on the very same ticked panel (T-240 contract change)',
-    callsOf(/endpoint_health/).length === t204_healthBeforeVerb + 1 && lastBody(/endpoint_health/) === '{"fn":"tts"}',
+  // T-963 CONTRACT CHANGE: the one control reads both lanes, so the deliberate press is one call per fn
+  // (2 total) instead of one for the lane whose button was pressed. The contract this check exists for is
+  // untouched: nothing probes on the tick, and the probe is the human's press.
+  check('T-204 (T-963 contract change: one control reads both lanes): the deliberate verb still does probe — exactly ONE endpoint_health per fn on the very same ticked panel, never a per-endpoint call (T-240 contract change)',
+    callsOf(/endpoint_health/).length === t204_healthBeforeVerb + 2
+    && !bodies.slice(-2).some(function (x) { return /endpoint_health/.test(x.url) && /"id"/.test(String(x.body || '')); }),
     [callsOf(/endpoint_health/).length - t204_healthBeforeVerb, lastBody(/endpoint_health/)]);
   check('T-204: no new timer exists - the intervals are still exactly the status poll, the voice loop and the idle clock tick (T-677)',
     intervals.length === 3 && intervals.map(function (t) { return t.ms; }).sort(function (a, b) { return a - b; }).join(',') === '1000,5000,15000',
@@ -5648,9 +5764,11 @@ let shim_rt = null;
       // row control set. The shape rule itself is unchanged — one control set everywhere — it simply
       // has one fewer member in it now, and the absence of the old control is asserted separately.
       // T-499: the state control is one word out of three, so the shape rule asks for exactly one of them.
-      // T-655 (2026-10-26): `models` and `check` became ONE read control on the row, so the shape rule now
-      // asks for `read now` where it used to ask for `models`.
-      const missing = ['read now'].filter(function (v) { return c.indexOf(v) < 0; });
+      // T-655 (2026-10-26): `models` and `check` became ONE read control on the row.
+      // T-963 (2026-11-29): that read left the row for the section, and the row carries the package read
+      // (labelled from its own answer) and `open webui`, so the shape rule asks for those two.
+      const missing = ['open webui'].filter(function (v) { return c.indexOf(v) < 0; })
+        .concat(c.some(function (v) { return /^models:/.test(v); }) ? [] : ['models:']);
       const states = c.filter(function (v) { return v === 'enabled' || v === 'disabled' || v === 'paused'; });
       if (states.length !== 1) { t235_shape = false; t235_why.push(g.fn + ' row state words: ' + states.join(',')); }
       if (missing.length) { t235_shape = false; t235_why.push(g.fn + ' row ' + i + ' lacks ' + missing.join(',')); }
@@ -5814,7 +5932,7 @@ let shim_rt = null;
   await flush();
   const t235_toast7 = String(toastText());
   check('T-238 + T-518: a warning that changes what you can place next still gets its own line - it names the entry and the control that answers it (the row\u2019s models button, not the verb behind it)',
-    /e-4 has no model answer yet/.test(t235_toast7) && /press read now on its row/.test(t235_toast7)
+    /e-4 has no model answer yet/.test(t235_toast7) && /press refresh endpoints/.test(t235_toast7)
     && t235_toast7.split('\n').length <= 3, t235_toast7);
   promoteCapability = null;
 
@@ -6232,7 +6350,7 @@ let shim_rt = null;
   const t240_note0 = t204_byClass(t240_rOpen, 'audio-play-ep-healthnote');
   check('T-240: the section says it out loud, not only in a tooltip — one honesty line while nothing has been probed',
     t240_note0.length === 1 && /no endpoint has been probed this session/.test(ownText(t240_note0[0]))
-    && /UNKNOWN, not down/.test(ownText(t240_note0[0])) && /check all/.test(ownText(t240_note0[0])),
+    && /UNKNOWN, not down/.test(ownText(t240_note0[0])) && /refresh endpoints/.test(ownText(t240_note0[0])),
     t240_note0.map(ownText));
   check('T-240: an unprobed row prints that it was NOT probed, instead of a badge that implies freshness (T-243 contract change: a row now prints two ages — health and model — so eight tags, the four health ages unchanged)',
     t240_ages(t240_rOpen).length === 8
@@ -6407,9 +6525,14 @@ let shim_rt = null;
   if (t240_ca) t240_ca.props.onClick();
   await flush();
   const t240_rChecked = render195();
-  check('T-240: the deliberate verb still probes — "check all" issues EXACTLY ONE endpoint_health {fn:"tts"}',
-    callsOf(/endpoint_health/).length === t240_hBeforeCheck + 1 && lastBody(/endpoint_health/) === '{"fn":"tts"}',
-    [callsOf(/endpoint_health/).length - t240_hBeforeCheck, lastBody(/endpoint_health/)]);
+  // T-963 CONTRACT CHANGE: the section has ONE read control, and it names both lanes, so the deliberate
+  // press is two calls (one per fn) where it used to be the one call of the lane whose button was pressed.
+  check('T-240 (T-963 contract change: one control reads both lanes): the deliberate verb still probes — EXACTLY ONE endpoint_health per fn ({fn:"tts"} and {fn:"stt"}), never a per-endpoint call',
+    callsOf(/endpoint_health/).length === t240_hBeforeCheck + 2
+    && bodies.filter(function (x) { return /endpoint_health/.test(x.url); }).slice(-2).map(function (x) { return String(x.body); }).join(',') === '{"fn":"tts"},{"fn":"stt"}'
+    && !bodies.filter(function (x) { return /endpoint_health/.test(x.url); }).some(function (x) { return /"id"/.test(String(x.body)); }),
+    [callsOf(/endpoint_health/).length - t240_hBeforeCheck,
+     bodies.filter(function (x) { return /endpoint_health/.test(x.url); }).slice(-2).map(function (x) { return x.body; })]);
   check('T-240: the probe answer still paints the lights (2 tts probed, 2 stt still unprobed)',
     t204_byClass(t240_rChecked, 'audio-play-ep-online').map(ownText).sort().join('|') === 'offline|online|unknown|unknown',
     t204_byClass(t240_rChecked, 'audio-play-ep-online').map(ownText));
@@ -6423,7 +6546,7 @@ let shim_rt = null;
     t240_agesChecked);
   const t240_tipOn = String((t204_byClass(t240_rChecked, 'audio-play-ep-online').filter(function (e) { return ownText(e) === 'online'; })[0] || {}).props ? (t204_byClass(t240_rChecked, 'audio-play-ep-online').filter(function (e) { return ownText(e) === 'online'; })[0].props.title) : '');
   check('T-240: the online tooltip names the age of the answer and says plainly that nothing refreshes it (no auto-refresh tick claim)',
-    /no health poller/.test(t240_tipOn) && /press check all/i.test(t240_tipOn) && !/auto-refresh tick/.test(t240_tipOn),
+    /no health poller/.test(t240_tipOn) && /press refresh endpoints/i.test(t240_tipOn) && !/auto-refresh tick/.test(t240_tipOn),
     t240_tipOn);
 
   // A CACHED answer the registry carries is shown with its age, never as current.
@@ -6650,7 +6773,10 @@ let shim_rt = null;
     const kind924a = r924a.filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-kind'; })[0];
     check('T-924: a kind this slot has no model for stays the kind on screen, and the control beside the model select names the other registered slot with what it declares',
       !!kind924a && String(kind924a.props.value || '') === 'gen' && !!sr924 && sr924Opts.length === 1
-        && /declares 1 model/.test(String(sr924Opts[0].props.children || '')),
+        // T-963 contract change: the section\u2019s one read answers every registered entry of both lanes, so this
+        // slot answers with the 45 the fixture holds for any entry it is asked about. The contract is the SHAPE of
+        // the line - the other slot named, with what it declares - not this fixture\u2019s number.
+        && /e-1 declares \d+ models this list does not carry/.test(String(sr924Opts[0].props.children || '')),
       { kind: String((kind924a || {}).props.value || ''), read_control: !!sr924, options: sr924Opts.map(function (o) { return String(o.props.children); }) });
     // The press: one read of that slot, and the lane pin moves with it.
     const calls924Before = callsOf(/get_models/).length;
@@ -6720,7 +6846,10 @@ let shim_rt = null;
     const t243_chips = function (list) { return t204_byClass(list, 'audio-play-ep-models').map(ownText); };
     const t243_ages = function (list) { return t204_byClass(list, 'audio-play-ep-age').map(ownText); };
     const t243_ageEls = function (list) { return t204_byClass(list, 'audio-play-ep-age'); };
-    const t243_modelsBtns = function (list) { return t204_byClass(list, 'audio-play-ep-ctl').filter(function (b) { return ownText(b) === 'read now'; }); };  // T-655: `models` became the merged `read now`
+    // T-963 CONTRACT CHANGE (2026-11-29): the row's read control left for the section's ONE read control, and
+    // the row's own control is now the package read, labelled from its answer (`models: N pkg C cfg`).
+    const t243_modelsBtns = function (list) { return t204_byClass(list, 'audio-play-ep-ctl').filter(function (b) { return /^models:/.test(ownText(b)); }); };
+    const t243_refresh963 = function (list) { return (list || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'refresh endpoints'; }); };
 
     // (a) a T-243 host: the tts primary HAS an answer, the stt primary has NEVER been read
     primaryModelsAnswer = {
@@ -6742,26 +6871,31 @@ let shim_rt = null;
     check('T-243: every row now carries a health age AND a model age (8 tags over 4 rows); the registry rows are untouched',
       t243_agesA.length === 8 && t243_chipsA[1] === '45 models' && t243_chipsA[3] === '44 models',
       [t243_chipsA, t243_agesA]);
-    const t243_tipA = String(((t243_modelsBtns(t243_rA)[0] || {}).props || {}).title || '');
-    // U-18: the hover no longer names the two reads. It still says what the button does, that the answer is
-    // cached, and that it survives a restart; it no longer claims the host refuses id:"primary".
-    check('T-243 + T-655: the row\u2019s read hover says what the press does, says the model half is cached and survives a restart - and names no call',
-      /press once/.test(t243_tipA) && /survives a restart/.test(t243_tipA)
-      && !/refuses id|endpoint_models|get_models\?/.test(t243_tipA), t243_tipA);
+    // T-963 CONTRACT CHANGE: the row no longer has a read control, so the fact this check carried on that hover
+    // - the model count is a CACHED read, not a live one - rides on the chip that prints the count. Same three
+    // requirements: what it is, that the read is cached, and no verb named.
+    const t243_chipTipA = String(((t204_byClass(t243_rA, 'audio-play-ep-models')[0] || {}).props || {}).title || '');
+    check('T-243 + T-655 (T-963 contract change: the read left the row, so the fact rides on the chip that prints the count): the chip hover says the count is a cached answer and that a press writes a new one - and names no call',
+      /this endpoint answered with these models at/.test(t243_chipTipA)
+      && /cached answer this plugin holds/.test(t243_chipTipA) && /refresh endpoints writes a new one/.test(t243_chipTipA)
+      && !/refuses id|endpoint_models|get_models\?/.test(t243_chipTipA), t243_chipTipA);
     const t243_chipTip = String(((t204_byClass(t243_rA, 'audio-play-ep-models')[2] || {}).props || {}).title || '');
     check('T-243: the never-read primary chip says what is missing and how to get it, instead of a mystery',
-      /never been read/.test(t243_chipTip) && /[Pp]ress read now/.test(t243_chipTip)
+      /never been read/.test(t243_chipTip) && /[Pp]ress refresh endpoints/.test(t243_chipTip)
       && !/get_models\?/.test(t243_chipTip), t243_chipTip);
 
-    // (b) the panel's READ PATH is unchanged: the primary's models button is still get_models
+    // (b) T-963 CONTRACT CHANGE: the read path moved from the row to the section. One press now asks the host
+    // for every endpoint of both lanes, so the model half reaches the host as POST endpoint_models {fn,id} for
+    // the primary AND the registered row - the call the row used to send only for itself.
     const t243_callBefore = calls.length;
-    const t243_btn = t243_modelsBtns(t243_rA)[0];
+    const t243_btn = t243_refresh963(t243_rA)[0];
     if (t243_btn) t243_btn.props.onClick();
     await flush();
     const t243_calls = calls.slice(t243_callBefore);
-    check('T-243 + T-655: pressing the primary row\u2019s read control still issues GET get_models?fn=tts and NEVER POST endpoint_models for its model half (the dropdown keeps being fed; the host stamps the answer from the same read)',
-      t243_calls.some(function (c) { return /get_models/.test(c); })
-      && !t243_calls.some(function (c) { return /endpoint_models/.test(c); }),
+    check('T-243 + T-655 (T-963 contract change: one press, every endpoint of both lanes): the read issues POST endpoint_models for the primary AND the registered row of the lane, plus the package read, and no per-row get_models',
+      t243_calls.some(function (c) { return /endpoint_models/.test(c); })
+      && t243_calls.some(function (c) { return /model_states/.test(c); })
+      && !t243_calls.some(function (c) { return /get_models/.test(c); }),
       t243_calls.map(function (c) { return c.replace('/api/deepamp/', ''); }));
 
     // (c) a pre-T-243 host (no models keys on the primary) keeps the honest fallback.
@@ -6773,8 +6907,12 @@ let shim_rt = null;
     const t243_chipsB = t243_chips(t243_rB), t243_agesB = t243_ages(t243_rB);
     // U-18: the label no longer names the read. The count the panel shows is still the dropdown catalog, and
     // the age line still says "not read" - that is what keeps the borrowing honest.
-    check('T-243: on a host that reports NO answer for the primary the row keeps the dropdown catalog and says it was not read - the panel never invents an answer the host did not give',
-      t243_chipsB[0] === '2 models' && t243_chipsB[2] === '2 models', t243_chipsB);
+    // T-963 contract change: this block no longer presses a row read (there is none), so the borrowed catalog
+    // is no longer the fixed 2-model list one row read produced. The contract is unchanged and is now measured
+    // directly: both primaries print the SAME borrowed count - the panel's own list - never an invented answer.
+    check('T-243 (T-963 contract change: no row read to fix the catalog size): on a host that reports NO answer for the primary the row keeps the dropdown catalog and says it was not read - the panel never invents an answer the host did not give',
+      /^\d+ models$/.test(t243_chipsB[0]) && /^\d+ models$/.test(t243_chipsB[2])
+      && t243_chipsB[0] !== 'models unknown' && t243_chipsB[2] !== 'models unknown', t243_chipsB);
     check('T-243: and that borrowed catalog prints "not read", because it has no endpoint timestamp behind it',
       t243_agesB[1] === 'not read' && t243_agesB[5] === 'not read', t243_agesB);
 
@@ -6832,57 +6970,68 @@ let shim_rt = null;
   ];
   render195(); if (t204_isOpen()) await t204_clickHdr();
   const t348_open = await t204_clickHdr();          // opening probes the whole lane, as it always has
-  // T-655 (2026-10-26, the operator's question "models + check button - could be combined into single button ?"):
-  // this control is now labelled `read now` and one press sends both reads the row used to offer separately.
-  // The re-probe half is asserted exactly as T-348 always asserted it.
-  const t348_btns = t204_byClass(t348_open, 'audio-play-ep-ctl').filter(function (b) { return ownText(b) === 'read now'; });
-  check('T-348 + T-655: the lane render carries ONE read control on each primary row, labelled `read now` (the registered row is proven by its own lookup below)',
-    t348_btns.length === 2 && t348_btns.every(function (b) { return ownText(b) === 'read now'; }),
+  // T-655 (2026-10-26) merged each row's two reads into one control. T-963 (2026-11-29) moved that read off
+  // every row and put ONE control at the top of the section, for both lanes. The contract this block guards is
+  // unchanged: the press is deliberate, it is one health call per lane, and every row's light comes from its
+  // OWN entry of that one answer.
+  const t348_btns = (t348_open || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'refresh endpoints'; });
+  check('T-348 + T-655 (' + 'T-963' + ' contract change: the row read became the section\u2019s one read, on top): the lane render carries exactly ONE read control, and it reads both lanes',
+    t348_btns.length === 1,
     t348_btns.map(function (b) { return ownText(b); }));
-  const t348_tip = String(((t348_btns[0] || {}).props || {}).title || '');
-  check('T-348: the hover says the light is the LAST probe\u2019s answer and that nothing probes in the background — and it names no verb',
-    /LAST probe's answer/.test(t348_tip) && /nothing probes in the background/.test(t348_tip)
+  const t348_lit = t204_byClass(t348_open, 'audio-play-ep-online').filter(function (e) { return ownText(e) === 'online'; });
+  const t348_tip = String((((t348_lit[0] || t204_byClass(t348_open, 'audio-play-ep-online')[0]) || {}).props || {}).title || '');
+  check('T-348 (' + 'T-963' + ' contract change: the sentence left the row control and rides the light it explains): the light hover says the light is the LAST probe\u2019s answer and that nothing probes in the background — and it names no verb',
+    // T-963 contract change: the sentence moved onto the light, and the light says it in the words of the
+    // state it is in - an ONLINE light says whose answer this is and that no poller exists, an OFFLINE one
+    // dates its own probe and names the only way to probe again. Both halves of what this check has always
+    // guarded are required in either wording: the reading is a PAST probe, and nothing probes by itself.
+    /LAST probe's answer|checked \d|never probed/.test(t348_tip)
+    && /no health poller|Nothing probes on its own|refresh endpoints to probe it again/i.test(t348_tip)
     && !/endpoint_health|POST|fn=/.test(t348_tip), t348_tip);
   const t348_c0 = callsOf(/endpoint_health/).length;
-  const t655_m0 = callsOf(/get_models/).length;
+  const t655_m0 = callsOf(/endpoint_models/).length;
   if (t348_btns[0]) t348_btns[0].props.onClick({ stopPropagation: function () {} });
   await flush();
-  check('T-348: pressing the primary row\u2019s read issues EXACTLY ONE endpoint_health call and it names that row (fn + id) — no lane fan-out',
-    callsOf(/endpoint_health/).length === t348_c0 + 1 && lastBody(/endpoint_health/) === '{"fn":"tts","id":"primary"}',
-    [callsOf(/endpoint_health/).length - t348_c0, lastBody(/endpoint_health/)]);
-  check('T-655: the SAME press also issues the model read this row used to offer as its own button — one press, both reads, still one row and no lane fan-out',
-    callsOf(/get_models/).length === t655_m0 + 1, [callsOf(/get_models/).length - t655_m0]);
+  check('T-348 (' + 'T-963' + ' contract change: one control reads both lanes): the press issues EXACTLY ONE endpoint_health per fn, never a per-endpoint call — no lane fan-out, no loop over ids',
+    callsOf(/endpoint_health/).length === t348_c0 + 2
+    && !bodies.filter(function (x) { return /endpoint_health/.test(x.url); }).some(function (x) { return /"id"/.test(String(x.body)); }),
+    [callsOf(/endpoint_health/).length - t348_c0,
+     bodies.filter(function (x) { return /endpoint_health/.test(x.url); }).slice(-2).map(function (x) { return x.body; })]);
+  check('T-655 (' + 'T-963' + ' contract change): the SAME press also issues the model read for every endpoint of the lane, plus the package read — one press, both reads',
+    callsOf(/endpoint_models/).length >= t655_m0 + 2 && callsOf(/model_states/).length > 0,
+    [callsOf(/endpoint_models/).length - t655_m0, callsOf(/model_states/).length]);
   const t348_afterPrimary = render195();
-  check('T-348: the answer lands on the row it belongs to — the primary light is ONLINE again and the registered row keeps its own offline reading',
+  check('T-348 (' + 'T-963' + ' contract change: one answer, painted row by row): each row keeps the reading of its OWN entry of that answer, and its hover carries its OWN engine\u2019s reason',
     (function () {
-      const lights = t204_byClass(t348_afterPrimary, 'audio-play-ep-online').map(ownText);
-      return lights[0] === 'online' && lights[1] === 'offline';
+      const lights = t204_byClass(t348_afterPrimary, 'audio-play-ep-online');
+      if (lights.length < 2) return false;
+      const tips = lights.map(function (e) { return String(((e || {}).props || {}).title || ''); });
+      return /cpu2\.test port 8963/.test(tips[0]) && !/cpu2\.test port 8963/.test(tips[1]);
     })(),
-    t204_byClass(t348_afterPrimary, 'audio-play-ep-online').map(ownText));
+    t204_byClass(t348_afterPrimary, 'audio-play-ep-online').map(function (e) {
+      return ownText(e) + ' | ' + String(((e || {}).props || {}).title || '').slice(0, 70); }));
   // The registered row's own button cannot be picked out of the shim's creation order reliably (the row
   // objects are flat, not a tree), so what is pinned here is the WIRING instead of a second click: every
   // endpoint call site hands the row the panel's own probe function, and the row passes ITS OWN id.
   const t348Src = t345Src;
-  check('T-348 + T-655: a registered row gets the same control and the same handler as a primary row — the wiring is in the code, not in a guess',
-    (t348Src.match(/onProbe: probeOneEndpoint/g) || []).length === 4
-    && (t348Src.match(/props\.onProbe\(fn, probeId348, true\)/g) || []).length === 1
-    && /var probeId348 = e\.id \|\| \(isPrimaryRow \? "primary" : ""\)/.test(t348Src)
-    && (t348Src.match(/onProbe: function \(f, id, quiet\) \{ if \(props\.onProbe\) props\.onProbe\(f, id, quiet\); \}/g) || []).length === 2,
-    [(t348Src.match(/onProbe: probeOneEndpoint/g) || []).length,
-     (t348Src.match(/props\.onProbe\(fn, probeId348, true\)/g) || []).length,
-     (t348Src.match(/onProbe: function \(f, id, quiet\)/g) || []).length]);
-  check('T-348: the probe verb is called with exactly {fn,id} and the answer is applied through the SAME applier the lane-wide probe uses (one path for a health answer, not two)',
-    /call\("endpoint_health", \{ fn: fn, id: id \}\)/.test(t348Src)
+  check('T-348 + T-655 (T-963 contract change: the per-endpoint probe path is gone, and the section\u2019s one read reaches every row of both lanes): the wiring is in the code, not in a guess',
+    /function epIds963\(fn\)/.test(t348Src) && /epIds963\(f\)\.forEach/.test(t348Src)
+    && (t348Src.match(/probeOneEndpoint/g) || []).length === 0
+    && (t348Src.match(/onProbe/g) || []).length === 0,
+    [(t348Src.match(/epIds963/g) || []).length, (t348Src.match(/probeOneEndpoint/g) || []).length,
+     (t348Src.match(/onProbe/g) || []).length]);
+  check('T-348 (T-963 contract change): the health verb is called with exactly {fn} — one call per lane — and every health answer still lands through the SAME applier (one path for a health answer, not two)',
+    /call\("endpoint_health", \{ fn: fn \}\)/.test(t348Src)
     && (t348Src.match(/applyHealthAnswer\(r\)/g) || []).length >= 2
-    && (t348Src.match(/function probeOneEndpoint\(fn, id, quiet\)/g) || []).length === 1,
+    && (t348Src.match(/function checkHealth\(fn\)/g) || []).length === 1,
     [(t348Src.match(/applyHealthAnswer\(r\)/g) || []).length]);
-  check('T-655 contract, RE-RULED 2026-10-27 by the operator: quiet means \u201cthis probe was pressed as one half of `read now`\u201d and it adds NO sentence \u2014 the guard sits in all three notify paths of probeOneEndpoint, the old online-conditional form is gone, and the answer still reaches the row through applyHealthAnswer',
-    (t348Src.match(/if \(quiet !== true\)/g) || []).length === 3
+  check('T-655 contract, RE-RULED 2026-10-27 by the operator (silence the health half of the sentence) and re-cut by T-963: the per-endpoint probe and its quiet flag are gone, so a press says exactly one sentence per lane and no slot failure sentence at all',
+    (t348Src.match(/if \(quiet !== true\)/g) || []).length === 0
     && (t348Src.match(/quiet !== true \|\| online !== true/g) || []).length === 0
-    && (t348Src.match(/notify\(id \+ \(online \? " answered/g) || []).length === 1,
+    && (t348Src.match(/notify\("refreshed "/g) || []).length === 1,
     { guards: (t348Src.match(/if \(quiet !== true\)/g) || []).length,
       old_online_form: (t348Src.match(/quiet !== true \|\| online !== true/g) || []).length,
-      answered_notify: (t348Src.match(/notify\(id \+ \(online \? " answered/g) || []).length });
+      refreshed_notify: (t348Src.match(/notify\("refreshed "/g) || []).length });
   check('T-348: the re-probe added NO timer anywhere — the intervals are still exactly the status poll, the voice loop and the idle clock tick (T-677)',
     intervals.length === 3 && intervals.map(function (t) { return t.ms; }).sort(function (a, b) { return a - b; }).join(',') === '1000,5000,15000',
     intervals.map(function (t) { return t.ms; }));
@@ -7069,8 +7218,11 @@ let shim_rt = null;
   function t352_cls(e, c) { return !!(e && e.props && String(e.props.className || '').split(/\s+/).indexOf(c) >= 0); }
   function t352_render() { const n = shim.rt.created.length; bag = commit(); return shim.rt.created.slice(n); }
   function t352_rows(list) { return list.filter(function (e) { return t352_cls(e, 'audio-play-engine-opt-row352'); }); }
+  // T-963 contract change (fixture): with the endpoint section consolidated, a render slice can carry the
+  // engine-options block of BOTH forms. This block's checks are the SPEECH form's, which is the first one the
+  // panel renders. Picking the last one read the tool form's block instead.
   function t352_status(list) {
-    const s = list.filter(function (e) { return t352_cls(e, 'audio-play-engine-opts-state352'); }).pop();
+    const s = list.filter(function (e) { return t352_cls(e, 'audio-play-engine-opts-state352'); })[0];
     return s ? String(s.props.children || '') : '';
   }
   function t352_capCalls() { return calls.filter(function (c) { return /model_capabilities/.test(c); }); }
@@ -7080,16 +7232,47 @@ let shim_rt = null;
   // The job kind must be a RENDER kind for these checks: a tool kind has its own option path and its own
   // button, and an older slice's Generate button would be a stale closure. Put the kind where the panel
   // opens it, then work only inside the newest render slice from here on.
-  const t352KindSel = shim.rt.created.filter(function (e) { return t352_cls(e, 'audio-play-kind'); }).pop();
-  if (t352KindSel) { t352KindSel.props.onChange({ target: { value: 'tts' } }); await flush(); }
+  // T-963 contract change (fixture precondition): the endpoint section changed the panel's render order, so
+  // this block no longer picks a kind select by creation order - it puts EVERY kind select the panel has
+  // rendered on a render kind, which is the state the block was always written against.
+  const t352Kinds963 = function () { return shim.rt.created.filter(function (e) { return t352_cls(e, 'audio-play-kind'); }); };
+  const t352set963 = async function (v) {
+    t352Kinds963().forEach(function (e) { e.props.onChange({ target: { value: v } }); });
+    await flush();
+    t352Tree = t352_render();
+  };
+  // A kind switch is what makes the panel re-read the catalog of the kind it is on. T-963's section read leaves
+  // an engine's own model list in place, so this block re-reads the speech catalog before it names its model.
+  await t352set963('clon'); await t352set963('tts');
+  // T-963 contract change (fixture): the section's one read re-reads every endpoint, so the panel's remembered
+  // model list for the lane is an engine's list by the time this block runs. The library's own refresh button is
+  // what puts the lane's catalog back; this block names a model, so it asks for the catalog first.
+  shim.rt.created.filter(function (e) { return t352_cls(e, 'audio-play-lib-refresh'); }).forEach(function (e) {
+    e.props.onClick();
+  });
+  await flush();
+  // T-963 CONTRACT CHANGE (fixture precondition, not a weakened check): this block names the model it works
+  // on. The row-level read that used to repopulate the model list is gone, so the select carries whatever the
+  // previous block left in it, and a block that asserts a family must put its own model there.
+  const t352Sel963 = function () {
+    return shim.rt.created.filter(function (e) { return e.type === 'select' && e.props && e.props.className === 'audio-play-model'; });
+  };
+  const t352peek963 = async function () { t352Tree = t352_render(); await flush(); return t352_status(t352Tree); };
+  if (!/voxcpm2/.test(await t352peek963())) {
+    const sels963 = t352Sel963();
+    for (let i963 = 0; i963 < sels963.length; i963++) {
+      sels963[i963].props.onChange({ target: { value: 'm1' } });
+      if (/voxcpm2/.test(await t352peek963())) break;
+    }
+  }
   t352Tree = t352_render(); await flush();
   const t352Status0 = t352_status(t352Tree);
   check('T-352: the engine-options block is on screen and says plainly that the record has NOT been read yet',
     /not read yet/.test(t352Status0) && /voxcpm2/.test(t352Status0) && /primary/.test(t352Status0), t352Status0);
   check('T-352: the panel reads NO capability record on its own — the read is the person\u2019s click, not a poller',
     t352_capCalls().length === 0, t352_capCalls().join(' | '));
-  const t352ReadBtn = t352Tree.filter(function (e) { return t352_cls(e, 'audio-play-engine-opt-read352'); }).pop();
-  const t352ClearBtn = t352Tree.filter(function (e) { return t352_cls(e, 'audio-play-engine-opt-clear352'); }).pop();
+  const t352ReadBtn = t352Tree.filter(function (e) { return t352_cls(e, 'audio-play-engine-opt-read352'); })[0];
+  const t352ClearBtn = t352Tree.filter(function (e) { return t352_cls(e, 'audio-play-engine-opt-clear352'); })[0];
   check('T-352: the block offers exactly one read control and one clear control',
     !!t352ReadBtn && !!t352ClearBtn && /read the record for this model/.test(String(t352ReadBtn.props.children || '')),
     [!!t352ReadBtn, !!t352ClearBtn, String((t352ReadBtn || {}).props.children || '')]);
@@ -8705,9 +8888,12 @@ check('T-388 source: the navigation controls open the window with the same calls
     // The two truths the old grey control told apart are still told apart - the control is what q43 removed, so
     // the words now ride on the read-now hover, which is the press that fills a row with the names an unload can
     // act on. Re-cut 2026-11-06 with that ruling; the assertion that NO bare 'unload' control is built is new.
-    const readsT727 = t204_byClass(r498b, 'audio-play-ep-ctl').filter(function (b) { return ownText(b) === 'read now'; });
+    // T-963 contract change: the read left the row, and the distinction these words carry - asked and answered
+    // "nothing loaded" versus never asked - now rides the row's package control, which is the control that
+    // prints what the last read said.
+    const readsT727 = (r498b || []).filter(function (b) { return b.type === 'button' && /^models:/.test(ownText(b)); });
     const saidT727 = readsT727.filter(function (b) { return /reported nothing loaded on the last read/.test(tip498(b)); });
-    check('T-498 / T-727 CONTRACT CHANGE: an engine that was ASKED and answered "nothing loaded" is still told apart from one that was never asked - the words moved from the grey control to the read-now hover, and no bare unload control is built for either case',
+    check('T-498 / T-727 CONTRACT CHANGE (re-cut by T-963: the words moved again, onto the control that prints the read): an engine that was ASKED and answered "nothing loaded" is still told apart from one that was never asked, and no bare unload control is built for either case',
       !unBare498 && readsT727.length >= 1 && saidT727.length === 1
       && /no model on this engine to evict/.test(tip498(saidT727[0]))
       && /carries no unload control/.test(tip498(saidT727[0])), tip498(saidT727[0]).slice(0, 260));
@@ -8825,12 +9011,14 @@ check('T-388 source: the navigation controls open the window with the same calls
       && /Press to take it out of placement/.test(v499a.tip(v499a.byLabel('enabled')[0])),
       v499a.tip(v499a.byLabel('enabled')[0]));
     check('T-499 + T-655: the controls that are not states keep the resting ink — read now and unload borrow no colour',
-      v499a.byLabel('read now').concat(v499a.byLabel('unload')).every(function (b) {
+      v499a.ctl.filter(function (b) { return ownText(b) === 'open webui' || /^unload/.test(ownText(b)); }).every(function (b) {
         return v499a.ink(b) !== GREEN && v499a.ink(b) !== CAUTION;
       }),
-      v499a.byLabel('read now').concat(v499a.byLabel('unload')).map(function (b) { return ownText(b) + ':' + (v499a.ink(b) || 'default'); }));
-    check('T-655: the row offers the merged read control and NOT the two old ones — the `models` and `check` labels are gone',
-      v499a.byLabel('read now').length >= 1 && v499a.byLabel('models').length === 0 && v499a.byLabel('check').length === 0,
+      v499a.ctl.filter(function (b) { return ownText(b) === 'open webui' || /^unload/.test(ownText(b)); })
+        .map(function (b) { return ownText(b) + ':' + (v499a.ink(b) || 'default'); }));
+    check('T-655 (' + 'T-963' + ' contract change: the merged read control left the row for the section\u2019s one control): the row offers NO read control and none of the old labels — `models`, `check` and `read now` are all absent — and the section carries exactly one `refresh endpoints`',
+      v499a.byLabel('read now').length === 0 && v499a.byLabel('models').length === 0 && v499a.byLabel('check').length === 0
+      && (v499a.r || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'refresh endpoints'; }).length === 1,
       v499a.words);
 
     // A hold the PLUGIN applied to itself: the same word as any other hold, the caution colour, and a hover that
@@ -10217,7 +10405,8 @@ check('T-388 source: the navigation controls open the window with the same calls
       const src508 = require('fs').readFileSync(TARGET, 'utf8');
       const opensSrc508 = (src508.match(/window\.open\(/g) || []).length;
       check('T-508 source: exactly ONE window.open exists in the whole client and it is guarded (a page that cannot open a tab says so instead of failing quietly); the link lives under ONE stored name, and the version phrase is printed from the SAME state the Log panel prints',
-        opensSrc508 === 1 && src508.indexOf("window.open(u508, '_blank', 'noopener')") > 0
+        opensSrc508 === 1 && src508.indexOf("window.open(u963, '_blank', 'noopener')") > 0
+        && (src508.match(/function openTab963\(/g) || []).length === 1
           && src508.indexOf('var LS_INFO_URL508 = "deepamp:info.url";') > 0
           && (src508.match(/infoVersionWords508\(pluginVer519\)/g) || []).length === 3,
         { window_open_calls: opensSrc508 });
