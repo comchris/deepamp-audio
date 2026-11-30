@@ -2450,6 +2450,70 @@ let shim_rt = null;
     /totals967\.installed \+= 1/.test(SRC967LIB) && /if \(rows961\.length >= 24\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
     && /totals: totals967,/.test(SRC967LIB),
     [ /totals967\.installed \+= 1/.test(SRC967LIB), /totals: totals967,/.test(SRC967LIB) ]);
+  // T-971 (2026-11-30, the operator's ruling: "I think we should expose the settings like the others. marked as
+  // security relevant and offering the \"*\" wildcard in red as allow all"). The origin door is a Settings row now:
+  // read on opening the section, written only with the host's confirm word, and the wildcard is the red one.
+  const src971 = require('fs').readFileSync(TARGET, 'utf8');
+  const oc971 = function (t, suffix) { return t.filter(function (e) {
+    return e.props && e.props.className === 'audio-play-origin969-' + suffix;
+  }); };
+  const polBodies971 = function () { return bodies.filter(function (x) { return /origin_policy/.test(String(x.url)); }); };
+  const r971a = render195();
+  const label971 = oc971(r971a, 'label').pop();
+  const state971 = oc971(r971a, 'state').pop();
+  const wild971 = oc971(r971a, 'all').pop();
+  // Re-cut the same day on the operator's look at the live row (verbatim: "origin door — security -> rename
+  // accordingly to what it is CORS... etc"). The row is named for the thing a person knows the word for.
+  check('T-971: Settings carries the CORS row as its own row, marked in colour as the security setting it is',
+    !!label971 && /^CORS — allowed origins/.test(String(label971.props.children))
+    && label971.props.style.color === '#e6a70a',
+    label971 ? { words: label971.props.children, color: label971.props.style.color } : 'no row');
+  check('T-971: opening the section reads the door - the row states a policy rather than sitting empty',
+    !!state971 && /only the page this plugin answers|allowed origins:|EVERY PAGE/.test(String(state971.props.children)),
+    state971 && state971.props.children);
+  check('T-971: the wildcard control is the red one, and its hover says in one clause what it opens',
+    !!wild971 && wild971.props.style.color === '#f85149'
+    && /every page may drive this API/.test(String(wild971.props.title || '')),
+    wild971 ? { color: wild971.props.style.color, hover: wild971.props.title } : 'no wildcard control');
+  const before971 = polBodies971().length;
+  if (wild971) wild971.props.onClick();
+  bag = commit();
+  const r971b = render195();
+  const armed971 = oc971(r971b, 'all').pop();
+  check('T-971: the first press only arms it - the control asks the question and nothing has been written yet',
+    !!armed971 && armed971.props.children === 'allow every origin?' && polBodies971().length === before971,
+    { words: armed971 && armed971.props.children, writes: polBodies971().length - before971 });
+  if (armed971) armed971.props.onClick();
+  await flush();
+  bag = commit();
+  const writeBodies971 = polBodies971().slice(before971).map(function (x) { return String(x.body); });
+  check('T-971: the second press writes the wildcard WITH the host\u2019s confirm word - the door is never widened by a stray press',
+    writeBodies971.some(function (b) { return /\"\*\"/.test(b) && /allow_pages_from_these_origins/.test(b); }),
+    writeBodies971);
+  // The check that the live panel needed (operator, 2026-11-30: "currently, the textbox is not selectable and none
+  // of the buttons work ... it doesn't even show the current value"). The read had no entry in the call switch, so it
+  // took the default POST and the host answered its no-confirm refusal: the value never arrived. The method is now
+  // asserted, not assumed.
+  check('T-971: the read goes out as a GET - a read sent as a POST is answered a refusal, and the row would show that instead of the value',
+    polBodies971().slice(0, before971).length > 0
+    && polBodies971().slice(0, before971).every(function (b) { return b.method === 'GET'; })
+    && polBodies971().slice(before971).some(function (b) { return b.method === 'POST'; }),
+    polBodies971().map(function (b) { return b.method + ' ' + b.body; }));
+  check('T-971: a refused read is said shortly and offers the re-read - the host\u2019s long sentence stays out of the row',
+    /"the read was refused/.test(src971) && /audio-play-origin969-retry/.test(src971)
+    && !/"the host refused this read: " \+ origin969\.error/.test(src971),
+    [ /"the read was refused/.test(src971), /audio-play-origin969-retry/.test(src971) ]);
+  check('T-971 source: the read goes through the call switch with a GET branch, which is where the panel decides its method',
+    /case 'origin_policy':[\s\S]{0,220}else method = 'GET';/.test(src971), src971.slice(src971.indexOf("case 'origin_policy':"), src971.indexOf("case 'origin_policy':") + 240));
+  check('T-971 source: the row reads on opening Settings, says when the patch file owns the value, and adds this page from what the host reported',
+    /refreshYtdlp436\(\); readOrigin969\(\);/.test(src971)
+    && /the patch file declares it, so the panel cannot change it/.test(src971)
+    && /origin969.listener.origin/.test(src971)
+    && /confirm: "allow_pages_from_these_origins"/.test(src971),
+    [ /refreshYtdlp436\(\); readOrigin969\(\);/.test(src971),
+      /the patch file declares it, so the panel cannot change it/.test(src971),
+      /confirm: "allow_pages_from_these_origins"/.test(src971) ]);
+
   // T-966 (the operator's words of 2026-11-30: "the refresh endpoints button should show a visible feedback and
   // jump to orange while the \"refresh is in flight\" and jump to green if all lanes responded fully"). The press
   // answers back in the control itself, in colour AND in words. The third state (a read that did not answer) is
@@ -9771,7 +9835,12 @@ check('T-388 source: the navigation controls open the window with the same calls
         // section to select between the 4 endpoints - and have default 'all nodes'"): 39 -> 40. The model-scope
         // select joins the row it belongs to and wears the same 12px style as the selects beside it. The
         // adopted-by-the-shared-box count is unchanged at 19: nothing in Settings moved.
-        return adopted510 === 19 && outside510 === 40
+        // T-971 RE-POINT (2026-11-30, the operator's ruling: "expose the settings like the others. marked as security
+        // relevant and offering the "*" wildcard in red as allow all"): the origin-door row is a new control and its
+        // field takes the shared 12px input box rather than inventing one, so this source scan reads 41 uses. The
+        // adopted-by-the-shared-box count is unchanged at 19 — no Settings control moved into or out of the family,
+        // which is the scope this instrument guards.
+        return adopted510 === 19 && outside510 === 41
           && src510.indexOf('var selectStyle510 = settingBox510') > 0
           && src510.indexOf('var numStyle510 = settingBox510') > 0
           // The two shared preset boxes are part of the same family, which is the point of the card: the load

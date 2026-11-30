@@ -83,6 +83,30 @@ requires the operator's authorisation before any install** (the operator's word 
 optional exception to be authorized by user prior to install").
 State word: **verified on the live lane, docs updated.**
 
+## Settings gains a CORS row: the allowed origins, who owns the value, and the wildcard in red (T-971)
+
+Operator ruling 2026-11-30, verbatim: "I think we should expose the settings like the others. marked as security relevant
+and offering the \"*\" wildcard in red as allow all". Measured before: T-969 gave the host a write half and the panel
+showed nothing. First build of the row was **wrong on the live panel** (the operator's look, verbatim: "currently, the
+textbox is not selectable and none of the buttons work … it doesn't even show the current value"): the read had no entry
+in the panel's call switch, so it took the default **POST**, and the host answered its no-confirm refusal. The row
+printed that refusal instead of the policy, the field was disabled off that refusal, and every control dead-ended in a
+re-read that failed the same way. Fixed at the cause — a `case 'origin_policy':` where the panel decides its method (a
+read carries no list and goes GET; a write names the whole list with the confirm word) — and the suite now asserts the
+**method of the request**, which is the instrument that was missing.
+The row as ruled: **"CORS — allowed origins (security)"** in amber; the policy in words (*only the page this plugin
+answers · http://127.0.0.1:3080*, *allowed origins: …*, or **EVERY PAGE** in red); the source of the running value, and
+when the patch file owns it, that the panel cannot change it. Controls: a field for a bare `host[:port]` with **add
+page**, **add this page** (the address the host reported, not a typed one), a **− host** chip per entry that narrows the
+door with no confirm, and the red **allow every origin** — two presses, the first only arms it, the second writes with
+the host's confirm word; **close CORS** puts it back. A refused read says so shortly with a **read again** press; the
+host's long sentence stays in the toast, not in the row.
+Tested on the live lane the same day, and closed again after: writing one origin → `source: saved`, that origin answered
+`200`, an unnamed one `403`, the state file carried it, an empty write closed the door and the test origin was `403`
+again.
+State word: **built, tested live, suites green** (ui_state 1187 / 0 with 9 checks on this row, render 236 / 0 throw,
+tooltips 13 / 0, verb_contract 27 / 0) — client half, live on a browser refresh; awaiting the operator's second look.
+
 ## The origin door becomes a setting the panel can see and change, marked as what it is (T-969)
 
 Operator ruling 2026-11-30, verbatim: "usually, the server is 127.0.0.1 anyway, correct ? so the security aspect is
