@@ -66,6 +66,13 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The guide's sentence about the origin door caught up with the door (T-977)
+
+1. **Found while closing an open card, not while changing code.** Item 155 ("make the origin door visible and changeable from the player") turned out to be built — T-969 gave the host a write half behind a confirm word and T-971 gave the Settings section its row. Reading the guide against that, `AGENTS.md` §6 still said the policy is "read (`GET origin_policy`) and **never written** — a page must not get to widen the boundary". A rule sentence that contradicts shipped behaviour is the class item 146 hunts, and it is the kind that sends the next session to refuse a press the panel offers.
+2. **What changed.** §6 now names both halves as they are: the policy is read, and changed only through the door that asks for the confirm word, which the panel offers as a marked press — and it keeps the reason the confirm word exists, stated as the reason rather than as a prohibition the code no longer enforces.
+3. **Measured.** No behaviour touched. The suites that read the guide and the records still answer: host **2 883 pass, 0 fail**, `verb_contract` **27 / 0** (107 routes, 107 rows).
+4. **State: BUILT — a document half, live on the next session that reads it.**
+
 ## A refusal that says a slot does not list the model asks that slot once (T-976)
 
 1. **The card, re-read before anything was built.** `TODOS.md` part one 144 asked two things. The host half was open as written: a slot's model list is written by four things — the `endpoint_models` verb, a model op, `set_endpoint`/an operator declaration, boot restore — and **nothing writes it on a dispatch refusal**; `models_at` is a read stamp, never a TTL. The panel half had already moved under the card: T-963 removed the per-row read control on purpose, and the face now carries the age on the row (`read 4 min ago` / `not read`), one section press that writes a fresh answer for every slot of both lanes, a hover that says nothing re-reads it and that pressing refresh endpoints writes a new answer, and the per-slot read through the model section (T-924). That half was not rebuilt.
