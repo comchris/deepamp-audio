@@ -280,3 +280,25 @@ node. Do not run a model install on a node that is generating.
    `ExecStartPost` or models-root hook line changed, and the two stopped units were read but not started. The counts in
    item 2 are a measurement of the configs, not a claim about what any engine had loaded at that moment.
 
+## Our names beside the engines' package ids (xref run 2026-11-30, four slots)
+
+The xref script and its full table are `scratch/xref_20261130.py` and `scratch/xref_20261130.txt` (working files, not a
+deliverable). What it measured: **39 installed packages** across the fleet's four slots, and this package's records name an
+id that matches the package id for **6** of them. **27** name the family but not the quant the engine actually holds, and
+**6** installed packages are named nowhere at all (`apollo_orig`, `audio8_tts_realistic_0_6b_q8_0`, `fish_drama3_q4_backbone`,
+`heartmula_q8_0`, `higgs_audio_tts_4b_q8_0`, `pulsevad_81k_f32`).
+
+The reason is not carelessness, it is that there are **two id spaces and the records mix them**:
+
+- the engine's **package id** — `<family>_<quant>` (`htdemucs_q8_0`, `qwen3_asr_0_6b_q8_0`, `pocket_tts_english_q8_0`), which is
+  what the census door, `load_model {package_id}` and the install door speak; and
+- the **model id** a unit exposes — the `id` of one of its config `models` entries (`qwen3_tts_clone`, `pocket_tts_en`,
+  `stable_audio_medium`), or, with no config entry, the package id the last load made listable.
+
+Drift cases the records should carry, all measured on the same slots: `htdemucs_f16` named where the engine holds
+`htdemucs_q8_0` and `htdemucs_6stems_q8_0`; `pocket_tts_en_bf16` named where the engine holds `pocket_tts_english_q8_0`;
+`qwen3_asr` recorded as `f16` where the engine holds `qwen3_asr_0_6b_q8_0` and `qwen3_asr_1_7b_q8_0`; `fun_asr_nano` recorded
+as `f16` where both `fun_asr_nano_2512_f16` and `fun_asr_nano_2512_q8_0` are installed. Open half: `TODOS.md` part one item 41
+(the records re-read) gains this pass; the ids a record names are written as the engine spells them, and a record that names a
+quant the node does not hold is dated, not corrected away.
+

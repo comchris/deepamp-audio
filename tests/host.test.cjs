@@ -1273,7 +1273,7 @@ function makeCtx(opts) {
         // loaded model, which is what the measurement on the node showed.
         if (opts.modelOpSeed961 && /\/v1\/ui\/models\/package-sizes/.test(spec.command)) {
           var tmp961 = / -o '([^']*)'/.exec(spec.command);
-          var body961 = JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: [
+          var rows967 = [
             { id: 'holdme_pkg', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok',
               package: { family: 'installme_asr', root: '/suite/models/Holdme-GGUF', files: ['Holdme-GGUF/holdme-q8_0.gguf'] },
               load_target: { model_path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' } },
@@ -1282,7 +1282,14 @@ function makeCtx(opts) {
               load_target: { model_path: '/suite/models/Free-GGUF/free-q8_0.gguf' } },
             { id: 'gone_pkg', installed: false, size_bytes: 512, version_state: 'unknown', state: 'ok',
               package: { family: 'installme_asr', root: '/suite/models/Gone-GGUF', files: [] }, load_target: { model_path: '' } },
-          ] });
+          ];
+          // T-967: a census wider than the array cap, so the totals and the preview can be told apart in a test.
+          if (opts.wideCensus967) {
+            for (var w967 = 0; w967 < 30; w967++) rows967.push({ id: 'wide_pkg_' + w967, installed: true, size_bytes: 128,
+              version_state: 'up_to_date', state: 'ok', package: { family: 'installme_asr', root: '/suite/models/Wide' + w967 + '-GGUF', files: [] },
+              load_target: { model_path: '' } });
+          }
+          var body961 = JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: rows967 });
           if (tmp961) bag.fsMap[tmp961[1]] = body961;
           var n961 = Buffer.byteLength(body961, 'utf8');
           return { exitCode: 0, aborted: false, stderr: { text: '' }, stdout: { text: '200 ' + n961 + ' ' + n961 } };
@@ -2476,6 +2483,26 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && states961.packages[1].package_id === 'free_pkg' && states961.packages[1].loaded === false
     && /load_model \{package_id\}/.test(states961.note || ''),
     { states: states961.packages, census: states961.census_state });
+  // T-967 (2026-11-30, from the operator-s question about the engine webui listing 81 installed while the plugin
+  // showed a handful): the array cap is a preview, and a count taken from it measures the bound, not the engine.
+  const C967 = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true, wideCensus967: true,
+    modelsPayload: { object: 'list', data: [
+      { id: 'holdme_model', family: 'installme_asr', loaded: true, configured: true, path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' },
+      { id: 'free_model', family: 'installme_asr', loaded: false, configured: true, path: '/suite/models/Free-GGUF/free-q8_0.gguf' },
+    ] } });
+  mod.apply(C967.ctx);
+  await tick(30);
+  const api967 = apiOf953(C967);
+  const states967 = JSON.parse((await call(api967, '/api/deepamp/model_states?fn=tts')).body);
+  ok('T-967: the census totals are counted over every installed package while the array stays bounded at 24',
+    states967.ok === true && states967.totals && states967.totals.installed === 32 && states967.totals.loadable === 32
+    && states967.packages.length === 24 && states967.bounded && states967.bounded.dropped === 8
+    && states967.totals.installed !== states967.packages.length,
+    { totals: states967.totals, array: states967.packages.length, bounded: states967.bounded });
+  ok('T-967: configured and loaded are totals too, counted over the whole census, not over the rows on screen',
+    states967.totals.configured === 2 && states967.totals.loaded === 1
+    && /totals count every installed package/.test(String((states967.bounded || {}).note || '')),
+    { totals: states967.totals, note: (states967.bounded || {}).note });
   const refuseLoaded961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg' })).body);
   ok('T-961: a removal is refused while that unit reports the package-s model loaded — the engine has no such guard, so this side carries it',
     refuseLoaded961.ok === false && refuseLoaded961.loaded_models.join(',') === 'holdme_model'

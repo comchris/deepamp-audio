@@ -1334,6 +1334,13 @@ headroom exceeds available host memory (31.42 GiB)`. So the census answers "the 
 from the engine. The same load call spent 20.9 s of its 21.6 s on the catalog read (`ms_catalog`), which is what a load on a node with
 a large models root costs before the engine is even asked.
 
+**Re-measured the same day after that node was given more memory, and the verdict moved: the package loads.** The identical
+`load_model {package_id: nemotron_transcribe_q4_k}` answered `ok` in **70.1 s** (`ms_engine: 69818`), with `task_sent: asr`,
+`task_from: package_family_spec` and `model_listed_before_load: false -> true`. An 18.0 s clip then transcribed with its
+punctuation kept and the proper noun spelled right (ap-0141). So the refusal above was a statement about the machine at that
+moment, not about the package: a fit verdict is worth re-asking after any memory change, and the engine's own sentence is what
+says which of the two it is.
+
 **The speaker-tagged chain measured on that node 2026-11-30, with the diarization package loaded by `package_id`.**
 `dispatch_speaker_asr {diar_model: nemotron_3_diar_bf16, asr_model: nemotron_asr_f16}` over an 18.0 s reference clip answered in
 **12.7 s** — one speaker turn spanning 0.64–18.08 s, and the words came back exactly as spoken. The load answer carried
