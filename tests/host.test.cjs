@@ -3007,6 +3007,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { id: 'sortformer_diar', loaded: false, task: 'diar' },
       { id: 'legacy_model', loaded: false },
     ] },
+    // T-972: the reference text a clone dispatch carries comes from the voice registry, so a fixture that wants a
+    // voice with a transcript SEEDS the registry — it no longer gets one from a sentence in the source.
+    fsSeed: { [STATE]: JSON.stringify({ version: 3,
+      endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' }, stt: { url: 'http://cpu1.test:8962', route: 'speech' } },
+      voices: { bijan_0048: { ref_wav: '', ref_text: 'a fixture reference sentence for the registry voice' } } }) },
   });
   mod.apply(E.ctx);
   const apiE = E.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler;
@@ -3083,10 +3088,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(150);
   const refSpec = E.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command) && / -o /.test(s.command); }).pop();
   let refBody = null; try { refBody = JSON.parse(refSpec.stdin); } catch (e) {}
-  ok('known voice gets reference_text attached',
-    !!refBody && refBody.voice === 'bijan_0048' && /Has it actually made these changes live/.test(refBody.reference_text || '') && refBody.input === 'ref test',
+  // T-972 CONTRACT CHANGE (2026-11-30, the operator's word: "remove if not needed - where is it - what is it ?").
+  // This check used to pass off a real person's sentence shipped in a tracked source file as a fallback seed for a
+  // voice name the registry did not hold. The seed map is gone; the same intent is now pinned the way it is in
+  // service - the voice registry carries the transcript and the dispatch carries it.
+  ok('known voice gets reference_text attached - from the registry, the only source since T-972',
+    !!refBody && refBody.voice === 'bijan_0048' && /a fixture reference sentence/.test(refBody.reference_text || ''),
     refBody && Object.keys(refBody));
   let oldBody = null; try { oldBody = JSON.parse(speechSpec.stdin); } catch (e) {}
+  ok('T-972: no reference text ships in the source - the registry is the only source this file can read',
+    !/VOICE_REF_TEXT/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8')),
+    'VOICE_REF_TEXT present in lib/index.js');
   ok('unknown voice dispatches bare (no reference_text injected)',
     !!oldBody && oldBody.reference_text === undefined && oldBody.voice === 'tomboy1', oldBody);
 
@@ -3286,7 +3298,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { id: 'ownvoice-tts', family: 'ownvoice_tts', task: 'tts', mode: 'offline', loaded: false, path: '/mnt/llama/audio.cpp/OwnVoice/ownvoice-bf16.gguf' },
       { id: 'qwen3_asr', family: 'qwen3_asr', task: 'asr', mode: 'offline', loaded: false, path: '/mnt/llama/audio.cpp/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-f16.gguf' },
     ] };
-    const M = makeCtx({ modelsPayload: WIRE });
+    const M = makeCtx({ modelsPayload: WIRE, fsSeed: { [STATE]: JSON.stringify({ version: 3,
+      endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' }, stt: { url: 'http://cpu1.test:8962', route: 'speech' } }, voices: { bijan_0048: { ref_wav: '', ref_text: 'a fixture reference sentence for the registry voice' } } }) } });
     mod.apply(M.ctx);
     const apiM = M.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -6893,15 +6906,25 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       F217.bag.uploads.length === 1, ups217(F217));
 
     console.log('\n--- T-217: the name leg survives for a name the plugin store does NOT hold ---');
-    const N217 = mk217();
+    const N217 = mk217({ fsSeed: { [STATE]: JSON.stringify(Object.assign({}, SEED217B, {
+      // T-972: a name this store describes but holds no sample for, so the name leg can be shown the way it is in
+      // service — the registry carries the transcript, no WAV stands behind the entry.
+      voices: Object.assign({}, SEED217B.voices, { nosample972: { ref_text: 'a name with a transcript and no sample behind it', ref_wav: '', created: 1 } }) })) } });
     await tick(40);
     await call(N217.api, '/api/deepamp/get_models?fn=tts', 'GET');
-    const n217 = J(await call(N217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'bijan_0048', text: 'a server-listed name' }));
+    const n217 = J(await call(N217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'nosample972', text: 'a server-listed name' }));
     await tick(250);
     const nSpec217 = N217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /a server-listed name/.test(String(sp.stdin || '')); }).pop();
-    ok('T-217: a voice the plugin store does not hold keeps the NAME leg (no upload, no voice_ref) — it is not a fallback',
+    // T-972 CONTRACT CHANGE (2026-11-30, the operator's word: "remove if not needed - where is it - what is it ?").
+    // This case rode a name the plugin store did not hold AT ALL, and it only cleared the qwen3-tts reference_text
+    // guard because a real person's sentence shipped in the source for that name. With the map gone the guard is the
+    // honest one, so the surviving shape of the name leg is a name the store DESCRIBES but holds no sample for: the
+    // transcript rides, nothing is uploaded, and the mode is still "name". The name that was `bijan_0048` here is
+    // still not in the store, which is what the dialogue-cast check below this one needs.
+    ok('T-217 (re-cut by T-972): a name the store holds no sample for keeps the NAME leg - transcript rides, nothing is uploaded',
       n217.ok === true && ups217(N217).length === 0 && !!nSpec217
-      && String(nSpec217.stdin) === '{"model":"qwen3-tts","input":"a server-listed name","response_format":"wav","voice":"bijan_0048","reference_text":"Has it actually made these changes live? Yeah, it has, and that\'s significantly better. Now, keep in mind it\'s not fully done yet, and the only big issue here is that everything is kind of oriented."}',
+      && /"voice":"nosample972","reference_text":"a name with a transcript and no sample behind it"/.test(String(nSpec217.stdin))
+      && !/"voice_ref|voice_samples/.test(String(nSpec217.stdin)),
       nSpec217 && String(nSpec217.stdin).slice(0, 200));
     ok('T-217: and its row reports dispatch_mode "name"',
       n217.dispatch_mode === 'name', n217);

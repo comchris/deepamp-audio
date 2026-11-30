@@ -83,6 +83,20 @@ requires the operator's authorisation before any install** (the operator's word 
 optional exception to be authorized by user prior to install").
 State word: **verified on the live lane, docs updated.**
 
+## A real person's sentence stops shipping in the source: the voice registry is the only reference text (T-972)
+
+Operator word 2026-11-30, verbatim: "remove if not needed - where is it - what is it ?". **What it was:** `VOICE_REF_TEXT`
+in `lib/index.js` — one map, one entry, `bijan_0048`, carrying that person's spoken sentence verbatim, sitting behind
+`refTextFor` and behind the voice view's transcript (`refTextViewFor`, which stamped that borrowed text `source: plugin`).
+**Measured:** the live voice registry carries `bijan` and **no** voice named `bijan_0048`, so the fallback answered only
+for a name this store does not hold. Dead weight, and it put a real person's words into a tracked file, against §8.10.
+**After:** both readers take the registry and nothing else, and an entry with no transcript says it has none. The rule
+for a name the registry does not hold is unchanged and was always "dispatch bare" — the map was the one exception, and it
+exceptioned a name that does not exist here. Four host checks that had been passing off the shipped sentence are re-cut
+with a dated note: the fixtures now **seed the voice registry**, which is how a voice gets a transcript in service. One
+new check refuses any `VOICE_REF_TEXT` in the host half.
+State word: **built, host suite green** — host half, live on a harness restart.
+
 ## Settings gains a CORS row: the allowed origins, who owns the value, and the wildcard in red (T-971)
 
 Operator ruling 2026-11-30, verbatim: "I think we should expose the settings like the others. marked as security relevant
