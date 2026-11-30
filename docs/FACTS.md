@@ -1289,3 +1289,54 @@ counts 1368 against 1360. The text is the same scene, start to finish, in all th
 the smaller package wrote `Mister Worf`, the larger wrote `Mr. Warf`. So a larger package is a quality bet on hard
 audio, not a guarantee on easy audio, and a tier recommendation has to be measured per model rather than read off a
 parameter count — the matrix pass (`TODOS.md` part one item 161) is what settles it.
+
+## A unit's package census is its own snapshot — what refreshes it, and what does not (measured 2026-11-29, one CPU node, two units on one binary and one models root)
+
+`GET /v1/ui/models/package-sizes` answers from that unit's in-memory state: the snapshot is served while the state is
+`complete` or `running`, and a scan starts only from `idle` (`app/server/model_installer.cpp:602-653`, read at the engine
+version running that evening). `idle` is set by that unit's own install (`:389`, `:431`), its own remove (`:593`), or boot.
+`clean-partial` bumps nothing, and a `models-root` change bumps nothing — that handler returns early when the path is
+unchanged (`parallel_runtime.cpp:620`). The engine's own route list carries no scan door, so **no HTTP call makes a unit
+re-read a models folder it did not change itself**; a model operation through that unit, or a restart of it, is what
+refreshes it.
+
+Measured in both directions on one node: a package removed through one unit left the sibling answering `installed:true`
+with the files gone — the plugin's pre-flight then passed and the engine refused the removal with
+`package is not installed: <id>` — and a package installed through one unit left the sibling on the older count while the
+installing unit went `complete → running → complete`. So two units of one host that share a models root print different
+installed counts for exactly one reason: one of them is reading its own older snapshot. `configured` and the model-list
+count are per unit **by design** — each unit carries its own server config — so those numbers legitimately differ.
+
+What this plugin does with it: `model_states` reads the sibling units of the same host and answers `census_units` and
+`census_agrees`, with a `census_disagreement` note naming the counts and what refreshes them; the panel prints
+`census differs on this host` instead of leaving two unexplained numbers side by side.
+
+## What an engine's model list is, measured 2026-11-30 (T-964)
+
+A unit's `/v1/models` answer is **not** an index of its models root, and it is not repaired by waiting.
+
+* A CPU unit whose models root holds 20 package directories answered `/health` `models: 2` and `/v1/models` with 2
+  entries for 60 s after a hand restart of that unit. Before the restart the same unit answered 6. A restart can
+  therefore make the list **smaller**, and nothing grew it back inside the window measured.
+* `POST load_model {fn, endpoint_id, package_id}` on a package that was NOT in the list answered
+  `model_listed_before_load: false`, `model_listed_after_load: true`, `models_list_updated: true` — the load is what
+  makes a package listable. That is the route a session takes for a package the boot scan did not name.
+* Consequence for the reads: `model_states` answers the engine's **package** list and its config count, which is why
+  the panel's row prints `models: N pkg C cfg` and not one number. A small `models: N` beside a large `pkg C` is a
+  census fact about that unit, not a plugin fault.
+* The plugin's own re-scan of a sibling unit (T-962) is a read of that other unit's list; it changes nothing on the
+  unit that was scanned. Only an operation through a unit, on that unit, moves that unit's list.
+
+**Installed is not loadable, measured 2026-11-30 on a CPU node.** `nemotron_transcribe_q4_k` (23 343 131 264 B installed,
+`models: N pkg C cfg` reads it) was refused by a package load with the engine's own arithmetic: `estimated 32.73 GiB + 1024 MiB
+headroom exceeds available host memory (31.42 GiB)`. So the census answers "the package is on this machine", and only a load answers
+"this machine can hold it". A package that installs clean can still be unrunnable on that node, and the sentence that says so comes
+from the engine. The same load call spent 20.9 s of its 21.6 s on the catalog read (`ms_catalog`), which is what a load on a node with
+a large models root costs before the engine is even asked.
+
+**The speaker-tagged chain measured on that node 2026-11-30, with the diarization package loaded by `package_id`.**
+`dispatch_speaker_asr {diar_model: nemotron_3_diar_bf16, asr_model: nemotron_asr_f16}` over an 18.0 s reference clip answered in
+**12.7 s** — one speaker turn spanning 0.64–18.08 s, and the words came back exactly as spoken. The load answer carried
+`task_sent: diar`, `mode_sent: offline`, `task_from: package_family_spec` (the family spec decided the session, as T-952 built it),
+and `model_listed_before_load: false -> model_listed_after_load: true` again: the diar package was on disk, invisible to the model
+list, until the load.

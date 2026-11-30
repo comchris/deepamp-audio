@@ -8254,6 +8254,58 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         SA.speakerAsrDiarDenial473('') === null && SA.speakerAsrDiarDenial473('_f16') === null
         && SA.speakerAsrDiarDenial473(undefined) === null && SA.speakerAsrDiarDenial473(null) === null,
         [SA.speakerAsrDiarDenial473('_f16'), SA.speakerAsrDiarDenial473(undefined)]);
+      // T-964 (2026-11-30): the SECOND step of the chain always carries the diar artifact as an option, so
+      // the ASR model has to declare it too. The helper reads the engine record when this side holds one and
+      // this plugin's dated row when it does not; a model neither source speaks of answers nothing.
+      const NL964 = String.fromCharCode(10);
+      const blkRaw964 = SRC191.slice(a191, b191);   // blk191 carries that block's own return; this one needs its own
+      const stub964 = function (fam, hasRecord, spec) {
+        return ['var PRIMARY_ENDPOINT_ID = "primary";', 'var FAM964 = ' + JSON.stringify(fam) + ';',
+          'var REC964 = ' + (hasRecord ? '{ any: 1 }' : 'null') + ';',
+          'var SPEC964 = ' + JSON.stringify(spec || {}) + ';',
+          'var capGateModelInfo = function () { return { family: FAM964, task: "asr" }; };',
+          'var capCachedFamily = function () { return REC964; };',
+          'var optionSpecOf = function () { return SPEC964; };'].join(NL964);
+      };
+      const SRC964 = require('fs').readFileSync(LIB, 'utf8');
+      const tblAt964 = SRC964.indexOf('var SPEAKER_ASR_ASR_DENY964');
+      const fnAt964 = SRC964.indexOf('function speakerAsrAsrDenial964');
+      const fnEnd964 = SRC964.indexOf('var SPEAKER_ASR_LANG_RE', fnAt964);
+      const piece964 = SRC964.slice(tblAt964, fnEnd964);
+      const mk964 = function (fam, hasRecord, spec) {
+        return (0, eval)('(function () {' + NL964
+          + 'var SPEAKER_ASR_ARTIFACT_ID = "speaker_probabilities";' + NL964
+          + 'var PRIMARY_ENDPOINT_ID = "primary";' + NL964
+          + 'var FAM964 = ' + JSON.stringify(fam) + ';' + NL964
+          + 'var REC964 = ' + (hasRecord ? '{ any: 1 }' : 'null') + ';' + NL964
+          + 'var SPEC964 = ' + JSON.stringify(spec || {}) + ';' + NL964
+          + 'var capGateModelInfo = function () { return { family: FAM964, task: "asr" }; };' + NL964
+          + 'var capCachedFamily = function () { return REC964; };' + NL964
+          + 'var optionSpecOf = function () { return SPEC964; };' + NL964
+          + piece964 + NL964
+          + 'return { deny: speakerAsrAsrDenial964, table: SPEAKER_ASR_ASR_DENY964 };})()');
+      };
+      const coldCanary964 = mk964('canary_asr', false, {}).deny('stt', { id: 'primary' }, 'canary-180m-flash');
+      const coldSense964 = mk964('sensevoice', false, {}).deny('stt', { id: 'primary' }, 'sensevoice-q8_0');
+      const knownCanary964 = mk964('canary_asr', true, { language: { type: 'string' } }).deny('stt', { id: 'primary' }, 'canary-180m-flash');
+      const knownNemotron964 = mk964('nemotron_asr', true, { speaker_probabilities: { type: 'string' } }).deny('stt', { id: 'primary' }, 'nemotron_asr_f16');
+      const unknownFam964 = mk964('mystery_asr', false, {}).deny('stt', { id: 'primary' }, 'mystery_asr_q8_0');
+      const SA964 = mk964('', false, {});
+      ok('T-964 (g): an ASR family this plugin measured as not declaring the chain artifact is denied, and the answer says which source said so',
+        coldCanary964 && coldCanary964.option === 'speaker_probabilities' && coldCanary964.read_as === 'canary_asr'
+        && /dated row/.test(coldCanary964.read_from) && coldSense964 && coldSense964.read_as === 'sensevoice',
+        { canary: coldCanary964, sensevoice: coldSense964 });
+      ok('T-964 (h): an engine record held for that endpoint decides when one is held — a family whose record names the option is never denied, one whose record names others and not this one is',
+        knownNemotron964 === null && knownCanary964 && knownCanary964.read_as === 'canary_asr'
+        && /engine record/.test(knownCanary964.read_from), { nemotron: knownNemotron964, canary: knownCanary964 });
+      ok('T-964 (i): a family neither source speaks of answers nothing — UNKNOWN stays permissive, and a model the catalog does not know answers nothing either',
+        unknownFam964 === null && SA964.deny('stt', { id: 'primary' }, '') === null,
+        { mystery: unknownFam964 });
+      ok('T-964 (j): the dated row names only the two families the engine itself answered about, and the chain gate calls the helper before any id is spent',
+        JSON.stringify(Object.keys(SA964.table).sort()) === '["canary_asr","sensevoice"]'
+        && /var asrDenial964 = speakerAsrAsrDenial964\('stt', placed\.endpoint, asrModel\);/.test(require('fs').readFileSync(LIB, 'utf8'))
+        && (function () { const src = require('fs').readFileSync(LIB, 'utf8'); const at = src.indexOf('var asrDenial964 = speakerAsrAsrDenial964'); const next = src.indexOf('var id = nextId();', at);
+             return at > 0 && next > at; })(), { table: SA964.SPEAKER_ASR_ASR_DENY964 });
       ok('T-473 source: only a known quant suffix is stripped, the strip is anchored at the end of the name, and the gate calls the helper instead of indexing the table',
         /var QUANT_SUFFIX_RE473 = \/_\(q4_0\|q4_k_m\|[^)]*fp32\)\$\//.test(require('fs').readFileSync(LIB, 'utf8'))
         && /function speakerAsrDiarDenial473\(diarModel\)/.test(require('fs').readFileSync(LIB, 'utf8'))
@@ -26590,9 +26642,13 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     ok('T-877 (k): the refusal is inside the bar on the speech lane and inside the bar-s caller shape (one want object, both verdict calls), and on the tasks lane it stands before the id is spent and only for the kind this card measured',
       /requiredOptionBlock777\(optionSpecOf\(fam\)/.test(gateSrc777)
       && /out\.detail\.required_option = reqOpt777\.name/.test(gateSrc777)
-      && /var want777 = \{/.test(capGateSrc777) && v777Calls777.length === 2
+      // (T-964 contract change, 2026-11-30: the bar has a THIRD verdict call — the hot-family branch, which
+      // now runs the verdict from a cache-only record instead of returning pass. What this pin guards is
+      // unchanged: one want object, handed to every verdict call, on every branch.)
+      && /var want777 = \{/.test(capGateSrc777) && v777Calls777.length === 3
       && /capGateVerdict\(info, null, want777,/.test(capGateSrc777)
       && /capGateVerdict\(useInfo, fam, want777,/.test(capGateSrc777)
+      && /capGateVerdict\(useInfo964, capCachedFamily\(fn, id, famName\), want777,/.test(capGateSrc777)
       && taskGateStart777 > 0 && taskId777 > taskGateStart777
       && taskGenGate777 < taskGateStart777 && /if \(tk === 'gen'\) \{/.test(SRC777.slice(taskGenGate777, taskGateStart777)),
       { verdict_calls: v777Calls777.length, refusal_at: taskGateStart777, id_spent_at: taskId777 });
@@ -26785,6 +26841,98 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       { note: String(rowForce885.note || '').slice(0, 200), override: over885.length,
         drop_records_for_this_parameter: drop885.length, all_drop_records: evRecords885('option_value_dropped').length });
     G885.bag.release();
+  }
+
+  // ---------------------------------------------------------------- T-964 (2026-11-30): two capability-bar gaps the live
+  // playlist showed. (A) A hot family — one this plugin answers from its own dated rows — returned `pass`
+  // before any verdict ran, so a take on a family that needs a STORED reference went out carrying a voice
+  // NAME this plugin holds no sample under, paid a model load, and came back with the engine-s own contract
+  // sentence ("Qwen3 base TTS requires voice clone ref"). (B) The speaker-tagged chain always carries the
+  // diar artifact as an option of its second step, and nothing asked whether the ASR model declares it; the
+  // engine answered after a load ("unknown Canary ASR request option: speaker_probabilities", same for
+  // SenseVoice). Both are refused now, from KNOWN capability, before a row exists.
+  {
+    const seed964 = {};
+    seed964[STATE] = JSON.stringify({ version: 3,
+      endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' }, stt: { url: 'http://cpu1.test:8962', route: 'speech' } },
+      voices: { held_voice: { name: 'held_voice', path: '/store/voices/held_voice.wav', ref_text: 'A reference line.', created: 1730000000000 } },
+      counter: 500 });
+    const W964 = { data: [
+      { id: 'qwen3-tts-1.7b', family: 'qwen3_tts', task: 'tts', mode: 'offline', path: '/m/qwen3.gguf', loaded: false },
+      { id: 'moss-ttsd', family: 'moss_ttsd', task: 'tts', mode: 'offline', path: '/m/moss.gguf', loaded: false },
+    ] };
+    const G964 = makeCtx({ modelsPayload: W964, fastTimers: true, fsSeed: seed964 });
+    mod.apply(G964.ctx);
+    const api964 = G964.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const J964 = async function (p, m, b) { return JSON.parse((await call(api964, p, m, b)).body); };
+    const perf964 = function (ev) {
+      return (G964.bag.shellCalls || []).filter(function (c) { return /^printf %s '/.test(c); }).map(function (c) {
+        const m = /^printf %s '([\s\S]*)' >> /.exec(c); if (!m) return null;
+        try { return JSON.parse(m[1].replace(/'\\''/g, "'")); } catch (e) { return null; }
+      }).filter(function (p) { return p && p.ev === ev; });
+    };
+    const speech964 = function () { return (G964.bag.shellCalls || []).filter(function (c) { return /route=speech|\/speech/.test(c); }); };
+    await tick(30);
+
+    // (a)-(d) THE CONTRACT, pinned where it is decided. The end-to-end half is narrower than the fault that
+    // opened the card, and the narrowing is a measurement: an engine answers no voice-directory door at all (a
+    // GET /v1/voices is `unknown endpoint` on both nodes), so a voice NAME this plugin does not hold can still
+    // be a voice the ENDPOINT holds — the leg T-217 rules stays legitimate, and a family that lists built-in
+    // speakers is answered by 2b. What this side can know before the row exists is the family's own
+    // requirement, so the block is run here with each shape the fault could take. The operator's word for the
+    // pass: "fix the problems as reported by the subagent , our model calls have to work / test accordingly".
+    const NL964b = String.fromCharCode(10);
+    const SRC964b = require('fs').readFileSync(LIB, 'utf8');
+    const blk964 = SRC964b.slice(SRC964b.indexOf('    // 2d) CLONE REFERENCE'), SRC964b.indexOf('    // 3) STATED MODE'));
+    ok('T-964 setup: the half this card added is readable in the source it lives in', blk964.length > 300 && /clone_reference_missing/.test(blk964), { chars: blk964.length });
+    const run964 = function (want, famName, builtins, fam, task) {
+      return (0, eval)('(function () {' + NL964b
+        + 'var FAMILY_CAPS = ' + JSON.stringify({ qwen3_tts: { clone_required: true, ref_text_required: true }, moss_ttsd: { clone_required: false } }) + ';' + NL964b
+        + 'var capsOf = function (f) { return FAMILY_CAPS[f] || null; };' + NL964b
+        + 'var cloneChannelFault = function () { return null; };' + NL964b
+        + 'var cloneAudioRefKey = function () { return null; };' + NL964b
+        + 'var want = ' + JSON.stringify(want) + ';' + NL964b
+        + 'var famName = ' + JSON.stringify(famName) + ', builtins = ' + JSON.stringify(builtins) + ',' + NL964b
+        + '    fam = ' + JSON.stringify(fam) + ', task = ' + JSON.stringify(task) + ';' + NL964b
+        + "var out = { why: '', detail: { model: 'm-under-test' } };" + NL964b
+        + blk964 + NL964b
+        + 'return out;})()');
+    };
+    const hard964 = run964({ voice: 'stranger', clone_channel: false }, 'qwen3_tts', [], null, 'tts');
+    const named964 = run964({ voice: 'stranger', clone_channel: false }, 'qwen3_tts', ['Vivian'], null, 'tts');
+    const soft964 = run964({ voice: 'stranger', clone_channel: false }, 'moss_ttsd', [], null, 'tts');
+    const held964b = run964({ voice: 'held_voice', clone_channel: true }, 'qwen3_tts', [], null, 'tts');
+    const scene964 = run964({ voice: 'stranger', speakers: ['a', 'b'], clone_channel: false }, 'qwen3_tts', [], null, 'tts');
+    ok('T-964 (a): a take that would carry a bare name, on a family whose record names a reference as required, is refused by this half before any row exists, and the sentence names the voice and what is missing',
+      hard964.why === 'clone_reference_missing' && /"stranger"/.test(hard964.block)
+      && /holds no reference recording and no reference text/.test(hard964.block)
+      && /dated row for qwen3_tts/.test(hard964.block), { why: hard964.why });
+    ok('T-964 (b): a family that NAMES built-in speakers is not refused by this half — a name is that family-s own channel, and T-217 keeps the name leg for a voice the ENDPOINT holds',
+      named964.why === '' && scene964.why === '', { builtins: named964.why, scene: scene964.why });
+    ok('T-964 (c): a family whose dated row does not require a reference answers nothing, and so does a request that DOES carry a reference — a held sample or a held reference text under that name',
+      soft964.why === '' && held964b.why === '', { moss: soft964.why, held: held964b.why });
+    ok('T-964 (d): the refusal is a bar refusal, so force:true steps over it — gateOutcome is the one place that turns a block into an override, and this half returns through it like every other',
+      /return out;/.test(blk964) && /out\.block = /.test(blk964)
+      && (function () { const g = SRC964b.indexOf('function gateOutcome('); return g > 0 && /clone_reference_missing/.test(SRC964b.slice(SRC964b.indexOf('// 2d) CLONE REFERENCE'), g + 900)); })(),
+      { scanned: true });
+
+    // (e) A hot family whose own row does NOT require a reference keeps the route it had.
+    const moss964 = await J964('/api/deepamp/dispatch_tts', 'POST',
+      { model: 'moss-ttsd', voice: 'stranger', text: 'A line on a family that needs no reference.' });
+    ok('T-964 (e): a family whose dated row does not require a reference is untouched by this half — the verdict runs, the refusal does not',
+      !/clone_reference_missing/.test(String(moss964.error || ''))
+      && !((moss964.capability || {}).why === 'clone_reference_missing'),
+      { error: String(moss964.error || '').slice(0, 200), capability: moss964.capability });
+
+    // (f) SOURCE: the hot-family return no longer skips the verdict, and it still pays no page read.
+    const src964 = require('fs').readFileSync(LIB, 'utf8');
+    ok('T-964 (f) source: the hot-family branch runs the verdict from a cache-only record instead of returning pass, so no dispatch pays a page read',
+      /if \(capGateHotFamily\(model, famName\]\)\) \{/.test(src964) === false
+      && /if \(hotKey964\) \{/.test(src964)
+      && /capCachedFamily\(fn, id, famName\)/.test(src964)
+      && /var hotKey964 = capGateHotFamily\(model, famName\);/.test(src964)
+      && (src964.match(/if \(capGateHotFamily\(model, famName\)\) return Promise\.resolve\(pass\);/g) || []).length === 0
+      && /clone_channel: \(String\(body\.voice/.test(src964), { scanned: true });
   }
 
   // ---------------------------------------------------------------- T-926 (2026-11-26): the private-data rule, made executable.
