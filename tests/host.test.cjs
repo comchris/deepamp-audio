@@ -2503,6 +2503,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     states967.totals.configured === 2 && states967.totals.loaded === 1
     && /totals count every installed package/.test(String((states967.bounded || {}).note || '')),
     { totals: states967.totals, note: (states967.bounded || {}).note });
+  ok('T-967: every census unit this answer names is named by the id a caller can ask that slot by - the lane primary keeps its own name',
+    (states961.census_units || []).length >= 1 && (states961.census_units || []).every(function (u) { return String(u.endpoint_id || '').length > 0; }),
+    states961.census_units);
   const refuseLoaded961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg' })).body);
   ok('T-961: a removal is refused while that unit reports the package-s model loaded — the engine has no such guard, so this side carries it',
     refuseLoaded961.ok === false && refuseLoaded961.loaded_models.join(',') === 'holdme_model'
