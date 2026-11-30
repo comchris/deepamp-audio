@@ -22626,9 +22626,50 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       rd935d.code === 200 && rd935d.json.ok === true && rd935d.json.same_origin_only === true
       && rd935d.json.wildcard === false && rd935d.json.allowed.length === 0
       && rd935d.json.source === 'default', rd935d.json);
+    // T-969 CONTRACT CHANGE (2026-11-30, the operator's words: "I think we should expose the settings like the others.
+    // marked as security relevant and offering the \"*\" wildcard in red as allow all"). This check proved the door had
+    // no write half at all. The door now has one, behind a confirm, and what replaces the proof is that the write is
+    // refused without the confirm word and changes nothing: the door stays shut either way for a caller that just asks.
+    const pj969 = function (r969p) { return JSON.parse(String(r969p.body)); };
     const rd935dPost = await call(h935d, '/api/deepamp/origin_policy', 'POST', { allowed: ['x.example'] });
-    ok('T-935: the door is read-only from this side — the policy verb has no write half, so no caller of the API widens it',
-      rd935dPost.code === 405, { code: rd935dPost.code });
+    ok('T-935 (re-cut by T-969): a write that does not carry the confirm word is refused and the door does not move',
+      rd935dPost.code === 200 && pj969(rd935dPost).ok === false && /confirm/.test(String(pj969(rd935dPost).error))
+      && pj969(rd935dPost).allowed === undefined,
+      { code: rd935dPost.code, json: pj969(rd935dPost) });
+    const rd969Bad = await call(h935d, '/api/deepamp/origin_policy', 'POST',
+      { allowed: ['http://x.example'], confirm: 'allow_pages_from_these_origins' });
+    ok('T-969: an entry that is not a bare authority refuses the WHOLE list and names it verbatim — no half-applied allow-list',
+      pj969(rd969Bad).ok === false && /whole list was refused/.test(String(pj969(rd969Bad).error))
+      && pj969(rd969Bad).refused.join(',') === 'http://x.example', pj969(rd969Bad));
+    const rd969AfterBad = await policy935(h935d);
+    ok('T-969: and the door really did not move after that refusal',
+      rd969AfterBad.json.same_origin_only === true && rd969AfterBad.json.allowed.length === 0
+      && rd969AfterBad.json.source === 'default', rd969AfterBad.json);
+    const rd969Write = await call(h935d, '/api/deepamp/origin_policy', 'POST',
+      { allowed: ['x.example', 'y.example:9000'], confirm: 'allow_pages_from_these_origins' });
+    ok('T-969: a confirmed write admits the named authorities and says the saved value is what the lane now runs on',
+      pj969(rd969Write).ok === true && pj969(rd969Write).allowed.join(',') === 'x.example,y.example:9000'
+      && pj969(rd969Write).allowed_count === 2 && pj969(rd969Write).source === 'saved'
+      && pj969(rd969Write).same_origin_only === false && pj969(rd969Write).wildcard === false, pj969(rd969Write));
+    const rd969Admitted = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined,
+      { origin: 'http://x.example', host: H935HOST });
+    const rd969StillRefused = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined,
+      { origin: 'http://z.example', host: H935HOST });
+    ok('T-969: the saved door is the door in force — the named page is answered and a page nobody named still is not',
+      rd969Admitted.code === 200 && rd969StillRefused.code === 403,
+      { named: rd969Admitted.code, unnamed: rd969StillRefused.code });
+    const rd969Star = await call(h935d, '/api/deepamp/origin_policy', 'POST',
+      { allowed: ['*'], confirm: 'allow_pages_from_these_origins' });
+    const rd969AnyPage = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined,
+      { origin: 'http://any.page.at.all', host: H935HOST });
+    ok('T-969: the wildcard is offered and works, and the answer calls it what it is - every page can drive the API',
+      pj969(rd969Star).ok === true && pj969(rd969Star).wildcard === true && pj969(rd969Star).allowed_count === 0
+      && rd969AnyPage.code === 200, { policy: pj969(rd969Star), any_page: rd969AnyPage.code });
+    const rd969Closed = await call(h935d, '/api/deepamp/origin_policy', 'POST',
+      { allowed: [], confirm: 'allow_pages_from_these_origins' });
+    ok('T-969: an empty list closes the door again, and the read says so',
+      pj969(rd969Closed).ok === true && pj969(rd969Closed).same_origin_only === true
+      && pj969(rd969Closed).wildcard === false && pj969(rd969Closed).source === 'saved', pj969(rd969Closed));
     const rd935dForeign = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined,
       { origin: 'http://elsewhere.example:3080', host: H935HOST });
     ok('T-935: with nothing declared a foreign page is refused exactly as T-931 refused it, and the refusal now names the door',
@@ -22647,8 +22688,18 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const rc935 = await policy935(h935c);
     ok('T-935: a declared allow-list is the policy the lane runs with, and the read names its source as the Config',
       rc935.json.same_origin_only === false && rc935.json.wildcard === false
-      && rc935.json.allowed.join(',') === 'elsewhere.example,10.0.0.7:3080' && rc935.json.source === 'config',
+      && rc935.json.allowed.join(',') === 'elsewhere.example,10.0.0.7:3080' && rc935.json.source === 'config'
+      && rc935.json.writable === false,
       rc935.json);
+    const rc969Write = await call(h935c, '/api/deepamp/origin_policy', 'POST',
+      { allowed: ['x.example'], confirm: 'allow_pages_from_these_origins' });
+    ok('T-969: a value the patch file declares outranks the panel - the write is refused and names the line to remove to take the door back',
+      pj969(rc969Write).ok === false && /patch file declares allowed_origins/.test(String(pj969(rc969Write).error))
+      && /remove that line/.test(String(pj969(rc969Write).error)), pj969(rc969Write));
+    const rc969After = await policy935(h935c);
+    ok('T-969: and the declared door is still the door in force after that refused write',
+      rc969After.json.source === 'config' && rc969After.json.allowed.join(',') === 'elsewhere.example,10.0.0.7:3080',
+      rc969After.json);
     const ok935AnyPort = await call(h935c, '/api/deepamp/queue_status', 'GET', undefined,
       { origin: 'http://elsewhere.example:9999', host: H935HOST });
     const ok935Exact = await call(h935c, '/api/deepamp/queue_status', 'GET', undefined,
