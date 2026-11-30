@@ -66,6 +66,53 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## The capture leg verified against the current upstream release, and the rule around it made explicit (T-970)
+
+Operator ask 2026-11-30, verbatim: "verify our interface to ytdlp works … verify by installing and using current version
+from https://github.com/yt-dlp/yt-dlp and check our instructions about it for agents if still current". Measured before:
+`GET ytdlp_path` answered `configured: false, resolves: false, version: ""` — this machine had no binary pointed at it,
+so the capture leg had been unavailable and nothing said so in a way a session read. After: the upstream release
+**2026.11.23** is installed and named, the read answers `configured: true, resolves: true, version: "2026.11.23"`, and a
+real `capture_url` of a 3 s mp3 produced row `ap-0143`, a 563 790-byte WAV, `duration: 3.2`, `extractor: Generic`, the
+binary's version on the row and its own sentence for the subtitle leg. A dead link answers `ok:false` with yt-dlp's
+error verbatim and `exit: 1` — the failure path is as honest as the success path.
+Docs: the agent-facing lines were current in shape but never named the read that answers the binary and its version;
+`docs/PROMPT_FIRST_SETUP.md` now does, including the `agent_note` a refusal carries. And the rule the verification walked
+into is now written down: the package manager stays the rule, and the **upstream release is an optional exception that
+requires the operator's authorisation before any install** (the operator's word 2026-11-30, verbatim: "mark yt-dlp as an
+optional exception to be authorized by user prior to install").
+State word: **verified on the live lane, docs updated.**
+
+## The origin door becomes a setting the panel can see and change, marked as what it is (T-969)
+
+Operator ruling 2026-11-30, verbatim: "usually, the server is 127.0.0.1 anyway, correct ? so the security aspect is
+limited scope. I think we should expose the settings like the others. marked as security relevant and offering the \"*\"
+wildcard in red as allow all". Measured before: `origin_policy` was **GET only** — the panel could not see the door, let
+alone set it, and item 155 had waited on that since 2026-11-28. After: `origin_policy` answers GET **or** POST. One
+parser serves the patch file and the panel, so a malformed entry refuses the **whole** list wherever it is offered and
+comes back verbatim. A write asks the confirm word `allow_pages_from_these_origins`; `*` sets the wildcard; an empty
+list closes the door again; the saved value is persisted like the other switches and re-parsed when it comes back (a
+state file is not a trust boundary); a value the patch file declares **outranks** the panel and the refusal names the
+line to remove to take the door back. The answer carries `writable` and the listener the server is answering on, so the
+reach of the door is read beside its rule.
+State word: **host half built, host suite green** — the panel row (security-marked, the wildcard in red) is the next
+pass, and the host half needs a harness restart to go live.
+
+## A double click on the clock face opens Settings and changes nothing (T-968)
+
+Operator ruling 2026-11-30, verbatim: "double klick on clock face opens settings, but clock face DOES change current
+selection -> incorrect, opening settings this way should not change selected clock face (needs same jump back as with
+the visualizer)". Measured before: the canvas already remembered where a press sequence began and restored the
+**visualizer mode** on a double click (T-556), but while the canvas was answering the clock those same presses walked
+**clock faces**, and nothing put the face back — the gesture moved the face by two. After: the face is remembered on the
+press that walks it, and the same double click restores it before the window opens, with the panel's own jump to the
+Settings group. The pair really does move the face first — asserted, not assumed — and one press plus a gesture lands
+back on the face the person was looking at. The clock band's own click contract is unchanged: one press, one step,
+stopping there.
+State word: **built, suites green, and confirmed on the live panel by the operator 2026-11-30** ("the clock double klick
+works, mark as done") — scope 507 / 0 with 6 new checks, ui_state 1178 / 0, render 236 / 0 throw, tooltips 13 / 0; client
+half, live on a browser refresh.
+
 ## A cut census no longer prints its own length as the engine's count (T-967)
 
 Opened by the operator's question 2026-11-30: an engine's own webui page lists 81 installed packages while this plugin

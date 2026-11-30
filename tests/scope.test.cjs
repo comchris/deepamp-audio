@@ -9338,6 +9338,53 @@ async function mount(b, opts) {
     + (33 / (6000 / 65)).toFixed(2) + ' bars at 30 fps and ~' + (83 / (6000 / 65)).toFixed(2)
     + ' bars at 12 fps — the bar width is unchanged, the step is what got smaller');
 
+
+  // ---------------------------------------------------------------- scenario T-968: a double click on the clock face
+  // The operator's ruling of 2026-11-30, verbatim: "double klick on clock face opens settings, but clock face DOES
+  // change current selection -> incorrect, opening settings this way should not change selected clock face (needs
+  // same jump back as with the visualizer)". The visualizer canvas already restores its mode from the memory of
+  // where the press sequence began; the clock band now keeps the same memory for the faces and restores the face.
+  const b687 = makeBrowser({});
+  b687.store['deepamp:clock.on681'] = '1';
+  b687.store['deepamp:clock.mode681'] = 'clock_led';
+  b687.store['deepamp:scope.mode'] = 'off';
+  const m687 = await mount(b687, { canvas2d: true, audioTracks: 1, channels: 1, sampleRate: 48000 });
+  m687.commit(); await flush();
+  await openAllSections(m687.shim, m687.comp);
+  m687.commit(); await flush();
+  const face687 = function () { return b687.store['deepamp:clock.mode681']; };
+  const noEv687 = { stopPropagation: function () {}, preventDefault: function () {} };
+  const canvas687 = function () { const c = m687.canvases().filter(function (e687c) { return typeof e687c.props.onDoubleClick === 'function'; }); return c.length ? c[c.length - 1] : null; };
+  const strip687 = function () { const s687 = m687.els('audio-play-scope'); return s687.length ? s687[s687.length - 1] : null; };
+  const press687 = function () { const w687 = strip687(); if (w687 && typeof w687.props.onClick === 'function') w687.props.onClick(noEv687); };
+  const face0687 = face687();
+  check('T-968: the clock is what the canvas answers here, and the canvas carries the double-click gesture',
+    face0687 === 'clock_led' && !!canvas687() && typeof canvas687().props.onDoubleClick === 'function'
+    && !!strip687() && typeof strip687().props.onClick === 'function',
+    { face: face0687, canvas_dbl: canvas687() ? typeof canvas687().props.onDoubleClick : 'no canvas', strip_press: strip687() ? typeof strip687().props.onClick : 'no strip' });
+  press687(); m687.commit(); await flush();      // a press while the clock shows walks a face
+  press687(); m687.commit(); await flush();      // and the gesture's second press walks another
+  const faceAfterPair687 = face687();
+  check('T-968: the two presses a double click is made of really do walk the faces - the gesture changes something before it is undone',
+    faceAfterPair687 !== face0687, { before: face0687, after_two_presses: faceAfterPair687 });
+  canvas687().props.onDoubleClick(noEv687); m687.commit(); await flush();
+  check('T-968: the double click puts the face back to what it was before the pair - the same jump back the canvas gives its mode',
+    face687() === face0687, { before: face0687, after_two_presses: faceAfterPair687, after_double_click: face687() });
+  press687(); m687.commit(); await flush();
+  canvas687().props.onDoubleClick(noEv687); m687.commit(); await flush();
+  check('T-968: one press and a double click also lands back on the face the person was looking at',
+    face687() === face0687, face687());
+  const src687 = require('fs').readFileSync(TARGET, 'utf8');
+  check('T-968 source: the face memory is kept on the press that walks a face, and the double click opens Settings with the panel-s own jump',
+    /clockFacePress687\.current/.test(src687) && /pf687b\[pf687b\.length - 2\]/.test(src687)
+    && /setScopeSetJump556\(function \(k687\)/.test(src687)
+    && (src687.match(/onDoubleClick: function \(e687\)/g) || []).length === 1,
+    { refs: (src687.match(/clockFacePress687/g) || []).length, dbl: (src687.match(/onDoubleClick: function \(e687\)/g) || []).length });
+  check('T-968: the clock band keeps its own click contract - a press still stops there and walks one face in one direction',
+    /onClick: function \(e376\) \{[\s\S]{0,240}?toggleClockRead376\(\);/.test(src687)
+    && (src687.match(/toggleClockRead376\(\);/g) || []).length === 1,
+    (src687.match(/toggleClockRead376\(\);/g) || []).length);
+
   console.log('=== ' + pass + ' pass, ' + fail + ' fail ===');
   if (fail) process.exit(1);
 })().catch(function (e) {

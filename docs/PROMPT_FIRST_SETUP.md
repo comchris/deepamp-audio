@@ -354,6 +354,11 @@ This section is the route, and the two walls on it, both measured that evening.
    outside every update pipeline on that machine, and a later session cannot tell where it came from. So an agent
    never satisfies a dependency by downloading a binary. Where the rights to install a package are missing — no
    `sudo`, a refused package command — the agent **stops and asks**, naming the package and the feature it gates, and
+
+   The capture binary is **read**, not assumed: `GET ytdlp_path` answers the configured path, whether it resolves, and the version that binary last
+   reported (`checked_at` says when). That read is what tells a session whether a capture failure is a stale binary or a dead link — the row carries the
+   version it ran with, and a failed capture carries the binary's own sentence unchanged. An empty path is the person's Settings field to fill; the refusal
+   says so, and it carries a second field aimed at an agent (`agent_note`) telling it to ask rather than go looking for a binary.
    the lane runs without that feature until the person installs it. Measured the same evening: an ffmpeg that had
    arrived as a static build was removed and replaced with the distro package by the operator, and nothing in this
    package's code or documents asked for anything other than the ordinary one.
