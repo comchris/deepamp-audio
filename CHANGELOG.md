@@ -66,6 +66,14 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
+## A census read that names no slot says which slot it read (T-980)
+
+1. **Measured 2026-12-01 while re-reading item 167.** `GET model_states?fn=tts&id=e-1` is answered about the **primary**: the key that door reads is `endpoint_id`, while its sibling `GET endpoint_library` takes `id`. The answer has always carried `endpoint_id: primary` and `endpoint_url`, so the card's phrase "never says so" was not exact — the finding is narrower and still real: a caller holding the sibling key reads a primary answer as a fleet claim, and nothing in the answer names the key that would widen it. That is how a wrong fleet conclusion was reached and corrected the same evening.
+2. **Built, in the shape T-975 set for the same fault.** An un-named read keeps its primary default and adds `scope_note`: the slot it read, its url, the key that names a slot, and the key this door does not read. A read that named `endpoint_id` gets no note — a caller who named the scope is not lectured.
+3. **Same pass, item 146's hunt.** The T-904 comment claiming `multi_speaker` for "exactly two families" was re-counted at the specs mirror taken from v0.9.6 `04a37f2e`: **152 spec files, three families** (`minimax_h3`, `moss_ttsd`, `vibevoice`). The older claim stays as a dated line, not deleted.
+4. **Measured after.** `host` **2 883 → 2 886 pass, 0 fail** — three new pins: an un-named read answers the primary and carries the note; a read holding `id=e-1` still answers the primary and the note names the key it did not read; a read naming `endpoint_id` carries no note. `verb_contract` **27 / 0**, 107 dispatcher routes / 107 rows on the page.
+5. **State: BUILT — a host half, green, and it goes live on a harness restart.**
+
 ## Every node a selector names is named by its lane, not by its registry id (T-979)
 
 1. **Measured before designing.** The host has answered a lane label on every registry row since T-948 — read live 2026-12-01: `TTS1` (the speech primary), `TTS2` (its registered slot), `STT1`, `STT2` — and the lane pin beside every dispatch button has printed that vocabulary since T-597. But `otherSlots924`, the one helper every **other** node control is built on, dropped the `label` key, so four controls printed `e-1` / `e-2` while the control beside them printed `TTS2`. One missing key, four faces.

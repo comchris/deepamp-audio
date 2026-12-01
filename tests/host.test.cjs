@@ -2483,6 +2483,24 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && states961.packages[1].package_id === 'free_pkg' && states961.packages[1].loaded === false
     && /load_model \{package_id\}/.test(states961.note || ''),
     { states: states961.packages, census: states961.census_state });
+  // T-980 (2026-12-01): a census read that names no slot answers about the primary. It always said so in
+  // endpoint_id; what it never said is which key names a slot, which is how a call holding endpoint_library's key
+  // (id=) came to be read as a fleet claim. The default is kept; the answer now names the scope it took.
+  const states980u = JSON.parse((await call(api961, '/api/deepamp/model_states?fn=tts')).body);
+  const states980w = JSON.parse((await call(api961, '/api/deepamp/model_states?fn=tts&id=e-1')).body);
+  const states980n = JSON.parse((await call(api961, '/api/deepamp/model_states?fn=tts&endpoint_id=primary')).body);
+  ok('T-980: an un-named census read keeps its primary default AND says what it read and which key names a slot',
+    states980u.ok === true && states980u.endpoint_id === 'primary'
+    && /named no endpoint_id/.test(String(states980u.scope_note || ''))
+    && /endpoint_id=e-<n>/.test(String(states980u.scope_note || '')),
+    { endpoint_id: states980u.endpoint_id, note: states980u.scope_note });
+  ok('T-980: a call holding the sibling door-s key (id=) is still answered about the primary — behaviour unchanged — and the note names the key that door does not read',
+    states980w.ok === true && states980w.endpoint_id === 'primary'
+    && /does not read "id"/.test(String(states980w.scope_note || '')),
+    { endpoint_id: states980w.endpoint_id, note: states980w.scope_note });
+  ok('T-980: a caller that DID name the slot is not lectured — the note appears only on an un-named read',
+    states980n.ok === true && states980n.endpoint_id === 'primary' && states980n.scope_note === undefined,
+    { endpoint_id: states980n.endpoint_id, note: states980n.scope_note });
   // T-967 (2026-11-30, from the operator-s question about the engine webui listing 81 installed while the plugin
   // showed a handful): the array cap is a preview, and a count taken from it measures the bound, not the engine.
   const C967 = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true, wideCensus967: true,
