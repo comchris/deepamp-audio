@@ -2513,6 +2513,27 @@ let shim_rt = null;
     [ /refreshYtdlp436\(\); readOrigin969\(\);/.test(src971),
       /the patch file declares it, so the panel cannot change it/.test(src971),
       /confirm: "allow_pages_from_these_origins"/.test(src971) ]);
+  // The bug the operator found on the live panel 2026-12-01, verbatim: the CORS row "is outside the section -
+  // between "settings" and "endpoints" - therefore not included in the collapse of "settings" - needs moved up".
+  // The row was a SIBLING of the Settings section, so the section's collapse never reached it. What is pinned is
+  // containment in the tree: the row must be a descendant of the Settings section element.
+  const t971_sec = render195().filter(function (e) {
+    return e.props && e.props.title === 'Settings' && typeof e.props.onToggle === 'function';
+  })[0];
+  const t971_desc = (function () {
+    const seen = [];
+    (function walk(k) {
+      if (k == null || typeof k === 'string' || typeof k === 'number' || typeof k === 'boolean') return;
+      if (Array.isArray(k)) { k.forEach(walk); return; }
+      seen.push(k);
+      walk((k.props || {}).children);
+    })(t971_sec);
+    return seen;
+  })();
+  const t971_inside = t971_desc.filter(function (e) { return String((e.props || {}).className || '') === 'audio-play-origin969-label'; }).length;
+  check('T-971 (contract change 2026-12-01, the operator: the CORS row "is outside the section - between settings and endpoints - therefore not included in the collapse of settings - needs moved up"): the CORS row is a descendant of the Settings section, so the section\'s collapse reaches it',
+    !!t971_sec && t971_inside === 1,
+    { section_found: !!t971_sec, origin_rows_inside: t971_inside, descendants_walked: t971_desc.length });
 
   // T-966 (the operator's words of 2026-11-30: "the refresh endpoints button should show a visible feedback and
   // jump to orange while the \"refresh is in flight\" and jump to green if all lanes responded fully"). The press
@@ -6832,7 +6853,10 @@ let shim_rt = null;
     const sr924 = r924a.filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-slotread'; })[0];
     const sr924Opts = sr924 ? r924a.filter(function (e) {
       return e.type === 'option' && typeof (e.props || {}).value === 'string' && /^e-\d+$/.test(String(e.props.value))
-        && /read e-1/.test(String((e.props || {}).children || ''));
+        // T-979 contract change (2026-12-01, the operator's word: "name the nodes by their lanes ... not e-... but
+        // instead TTSn or STTn"): the line NAMES the slot by its lane word; the registry id stays in the value the
+        // press sends, which the filter above still pins.
+        && /read TTS2/.test(String((e.props || {}).children || ''));
     }) : [];
     const kind924a = r924a.filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-kind'; })[0];
     check('T-924: a kind this slot has no model for stays the kind on screen, and the control beside the model select names the other registered slot with what it declares',
@@ -6840,7 +6864,7 @@ let shim_rt = null;
         // T-963 contract change: the section\u2019s one read answers every registered entry of both lanes, so this
         // slot answers with the 45 the fixture holds for any entry it is asked about. The contract is the SHAPE of
         // the line - the other slot named, with what it declares - not this fixture\u2019s number.
-        && /e-1 declares \d+ models this list does not carry/.test(String(sr924Opts[0].props.children || '')),
+        && /TTS2 declares \d+ models this list does not carry/.test(String(sr924Opts[0].props.children || '')),
       { kind: String((kind924a || {}).props.value || ''), read_control: !!sr924, options: sr924Opts.map(function (o) { return String(o.props.children); }) });
     // The press: one read of that slot, and the lane pin moves with it.
     const calls924Before = callsOf(/get_models/).length;
@@ -6908,8 +6932,8 @@ let shim_rt = null;
     const t243_qBefore = qView, t243_machinesBefore = machinesView;
     primaryT198 = true; primaryUnset = false;
     regTts.length = 0; regStt.length = 0;
-    regTts.push({ id: 'e-1', fn: 'tts', url: 'http://cpu2.test:8963', route: 'speech', host: 'cpu2.test', enabled: true, batch_allowed: true, paused: false, models: regModels(45), models_source: 'engine', models_at: 1727000000000 });
-    regStt.push({ id: 'e-2', fn: 'stt', url: 'http://cpu2.test:8962', route: 'speech', host: 'cpu2.test', enabled: true, batch_allowed: true, paused: false, models: regModels(44), models_source: 'operator', models_at: 1727000000000 });
+    regTts.push({ id: 'e-1', fn: 'tts', url: 'http://cpu2.test:8963', route: 'speech', host: 'cpu2.test', enabled: true, batch_allowed: true, paused: false, label: 'TTS2', models: regModels(45), models_source: 'engine', models_at: 1727000000000 });
+    regStt.push({ id: 'e-2', fn: 'stt', url: 'http://cpu2.test:8962', route: 'speech', host: 'cpu2.test', enabled: true, batch_allowed: true, paused: false, label: 'STT2', models: regModels(44), models_source: 'operator', models_at: 1727000000000 });
     healthView = null;
     qView = { tts: { paused: false, running: null, queued: 0, slots: { max: 2, used: 0 } },
               stt: { paused: false, running: null, queued: 0, slots: { max: 2, used: 0 } } };
@@ -7016,6 +7040,58 @@ let shim_rt = null;
     primaryT198 = t243_t198Before; primaryUnset = t243_unsetBefore;
     primaryModelsAnswer = t243_modelsBefore; healthView = t243_healthBefore;
     qView = t243_qBefore; machinesView = t243_machinesBefore;
+    // T-978 (2026-12-01, `TODOS.md` part one item 158): the transcription section carried the T-924 escape read but
+    // never the T-947 scope select, so its model line could only offer one slot's list while the lane had another
+    // slot registered. This fixture is that case: e-1 on the speech lane, e-2 on the transcription lane. The two
+    // copies of the control are told apart by what their press ASKS, not by where they sit.
+    const t978_scope = render195().filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-modelscope'; });
+    const t978_opt978 = render195().filter(function (e) {
+      // T-979 contract change (2026-12-01, the operator's word: "name the nodes by their lanes ... not e-... but
+      // instead TTSn or STTn"): the OPTION TEXT is now the lane name the host already answers on the registry row,
+      // while the value it carries — what is sent — stays the registry id. Both halves are pinned here.
+      return e.type === 'option' && String((e.props || {}).value || '') === 'e-2'
+        && /^list only the models of STT2$/.test(String((e.props || {}).children || ''));
+    });
+    let t978_asks = [];
+    for (let t978i = 0; t978i < t978_scope.length; t978i++) {
+      const t978_before = callsOf(/get_models/).length;
+      t978_scope[t978i].props.onChange({ target: { value: 'e-2' } });
+      await flush(); await flush();
+      t978_asks.push(callsOf(/get_models/).slice(t978_before).map(String));
+      t978_scope[t978i].props.onChange({ target: { value: 'all' } });
+      await flush(); await flush();
+    }
+    const t978_sttPress = t978_asks.filter(function (a978) {
+      return a978.some(function (u978) { return /get_models\?fn=stt&id=e-2/.test(u978); });
+    })[0] || [];
+    const t978_ttsPress = t978_asks.filter(function (b978) {
+      return b978.some(function (v978) { return /get_models\?fn=(tts|task)&id=e-2/.test(v978); });
+    })[0] || [];
+    check('T-978: the transcription section carries the model-scope select the speech sections have had since T-947 (the option offers the lane\'s other slot), and one press of it asks that slot OF THE TRANSCRIPTION LANE and nothing of the speech lane — the scope is held per lane, because a scope id names one lane\'s registry',
+      t978_scope.length === 2 && t978_opt978.length >= 1
+        && t978_sttPress.length >= 1 && t978_ttsPress.length >= 1
+        && t978_sttPress.every(function (w978) { return /fn=stt/.test(w978); })
+        && t978_ttsPress.every(function (x978) { return /fn=(tts|task)/.test(x978); }),
+      { scope_selects: t978_scope.length, stt_press: t978_sttPress.map(function (y978) { return y978.slice(-30); }), tts_press: t978_ttsPress.map(function (z978) { return z978.slice(-30); }) });
+    // T-979 (2026-12-01, the operator's word: "across all those node selector dropdown menus across all the
+    // sections: name the nodes by their lanes ... not e-... but instead TTSn or STTn"). The host has answered a
+    // lane label on every registry row since T-948 and the lane pin has printed it since T-597; the four controls
+    // built on the registry list printed the registry id because one helper dropped the label.
+    const t979_nodeOpts = render195().filter(function (e) {
+      const t979txt = String((e.props || {}).children || '');
+      return e.type === 'option' && (/^list only the models of /.test(t979txt) || /^read /.test(t979txt));
+    });
+    const t979_laneNamed = t979_nodeOpts.filter(function (o979) {
+      return /(TTS|STT)\d/.test(String((o979.props || {}).children || ''));
+    });
+    const t979_bareId = t979_nodeOpts.filter(function (p979) {
+      return /e-\d/.test(String((p979.props || {}).children || ''));
+    });
+    check('T-979: every node a selector names is named by its LANE (TTS2 / STT2) wherever the host answers a label, and no node option prints a bare e-<n>',
+      t979_nodeOpts.length >= 3 && t979_laneNamed.length === t979_nodeOpts.length && t979_bareId.length === 0,
+      { node_options: t979_nodeOpts.length, lane_named: t979_laneNamed.length,
+        bare: t979_bareId.map(function (q979) { return String((q979.props || {}).children || '').slice(0, 40); }),
+        sample: t979_nodeOpts.slice(0, 4).map(function (r979) { return String((r979.props || {}).children || '').slice(0, 44); }) });
     regTts.length = 0; t243_regTtsBefore.forEach(function (x) { regTts.push(x); });
     regStt.length = 0; t243_regSttBefore.forEach(function (x) { regStt.push(x); });
   }
@@ -9817,7 +9893,7 @@ check('T-388 source: the navigation controls open the window with the same calls
     // endpoint's feature set…"): the new slot-read control is one more control, and it wears the SAME shared
     // input style as its neighbours on the row rather than inventing one. Nothing about the harmonization rule
     // moved — the counts moved because the panel gained a control, which is what these two numbers are for.
-    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603 and T-752 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 19 controls, and the 12px inputStyle family is still what everything outside Settings uses (40 adopts measured since T-924 added its two slot-read controls and T-947 its model-scope select; the quick music dropdown is the one control that left it, and why is recorded above)',
+    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603 and T-752 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 19 controls, and the 12px inputStyle family is still what everything outside Settings uses (42 adopts measured since T-924 added its two slot-read controls, T-947 its model-scope select and T-978 the transcription section\'s copy of that select; the quick music dropdown is the one control that left it, and why is recorded above)',
       // T-830 contract change (2026-11-13, operator: "we only need a single load field, and it should have same
       // size as the other fields above ... uniform across the different engine types"). Four per-form preset boxes
       // (two pickers, two clear selects, each with its own width in its own drawing) became TWO shared boxes used
@@ -9847,7 +9923,10 @@ check('T-388 source: the navigation controls open the window with the same calls
         // field takes the shared 12px input box rather than inventing one, so this source scan reads 41 uses. The
         // adopted-by-the-shared-box count is unchanged at 19 — no Settings control moved into or out of the family,
         // which is the scope this instrument guards.
-        return adopted510 === 19 && outside510 === 41
+        // T-978 RE-POINT (2026-12-01, TODOS.md part one item 158): 41 -> 42. The transcription section gets the
+        // model-scope select the speech section has had since T-947; it sits on the row it belongs to and wears the
+        // same 12px box as the selects beside it. The adopted-by-the-shared-box count is unchanged at 19.
+        return adopted510 === 19 && outside510 === 42
           && src510.indexOf('var selectStyle510 = settingBox510') > 0
           && src510.indexOf('var numStyle510 = settingBox510') > 0
           // The two shared preset boxes are part of the same family, which is the point of the card: the load
