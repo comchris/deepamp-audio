@@ -50,7 +50,10 @@ The audio.cpp WebUI downloader is the authority on what a model *should* be:
   This is what the Models page shows as "Version unknown".
 - `model_specs/*.json` (engine git checkout) = the downloader's package manifests
   (file lists + `download` source). The GGUF quants all resolve to the HF repo
-  **`audio-cpp/audio.cpp-gguf`** @ `main`.
+  **`audio-cpp/audio.cpp-gguf`** @ `main`. **Where this plugin reads them (since `CHANGELOG.md` T-986,
+  2026-12-01): from the page each endpoint serves for itself, inlined in it — no local copy of that directory
+  is kept or read unless `specs_dir` declares one, and the census of what a node actually offers is the
+  `package-sizes` answer above.**
 - `POST /v1/ui/models/install {"id": <pkg>, "overwrite": true}` → the remote engine
   re-fetches the official file into the models-root (`/mnt/llama/audio.cpp`) and
   writes the install manifest. This is the sanctioned "let audio.cpp handle the file"

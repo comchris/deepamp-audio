@@ -58,6 +58,8 @@ meter.
 
 - No specs route. `/v1/ui/specs`, `/v1/model_specs`, `/v1/ui/model_specs`, `/v1/capabilities`,
   `/v1/ui/models/specs` all `not_found`.
+  **(2026-12-01, `CHANGELOG.md` T-986: the route is still absent, and none is needed — the specs are in the page,
+  and this side reads them per endpoint. See the section "What the engine answers per model…", corrected the same day.)**
 - Capability data lives ONLY in the served page `GET <endpoint>/`: **1 672 292 bytes**, everything
   inlined as minified JS literals (`moss_ttsd:[{name:"instruct",type:"text",...}]`, `default:!1`,
   `default:.6`). The map variable name changes every build (`kx` today) — locate by STRUCTURE.
@@ -1157,7 +1159,9 @@ recommends for our case and the answer is written down in two places. Card: `CHA
    `allowed_origins` list with the same authority semantics and the same canonical-form rule, read-only through
    `GET origin_policy`. Not kept: the **Host fence** — this plugin's gate has never had one, so a request with no
    `Origin` and any `Host` is answered today, which is exactly the rebinding case the harness names. That is a
-   decision of its own and it stays open on `TODOS.md` part one item 126, not a detail of this card.
+   decision of its own and it stays open on `TODOS.md` part one item 126, not a detail of this card
+   **(closed 2026-11-30 by `CHANGELOG.md` T-983: the Host fence is in, a refused Host is refused by name and recorded
+   in `host_fence.hosts_seen`, and an admitted origin is answered its preflight)**.
 8. **Measured about our own surface on 2026-11-27, because it bounds what the list can do.** `Access-Control` appears
    **0** times in `lib/` and `OPTIONS` is handled as an HTTP method **0** times: so a page on another origin can now
    pass this gate and still be stopped by its own browser, which will not let it read a response with no
