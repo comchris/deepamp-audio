@@ -1228,6 +1228,19 @@ voice with Tone Color VC"; roles `tts`=tts/offline, `converter`=vc/offline), `cr
 (roles `translator`=asr, `tts`), and more, 994 bytes on one slot. Filed as `TODOS.md` item 145: a recipe is a
 second thing the capability bar would have to speak about before a row could run on one.
 
+**Corrected 2026-12-01 (`CHANGELOG.md` T-986): the specs half of that split needs no local copy.** The
+`family_params` map this section names is served on the engine's own index page (`/`), and the **family specs are
+inlined in that same page** — read on the live tts primary: 2 424 368 B carrying `capabilities` ×153 and
+`multi_speaker` ×5. So the family `capabilities` map, its category, its declared `tasks` / `modes` and a spec's
+package rows are read from the page of the endpoint being asked, through the same bounded transport and bounded
+literal parser: one read per endpoint per 10 minutes, 30 s for a record that answered nothing, paid only by the
+catalog doors — never by a dispatch and never at boot. `model_capabilities` answers a `capability_page` block naming
+the page read, its age, its byte size and how many specs were in it. A local copy is consulted only where
+`specs_dir` declares one, and the source carries no path guess at all. The structured per-model answer stays the
+parameter source: it is smaller, it is structured, and it carries no page to parse. One parser fact came with it:
+the reader used to **sort** a family's `tasks`, which put `clone` before `tts` and would have made a package load
+ask the wrong session — declaration order is load-bearing, and the sort is gone.
+
 ## The engine's package install is a server API that runs its own worker thread (measured 2026-11-29, **corrected the same day**)
 
 The install door the engine serves when `ui_management` is on answers a job record whose first state is

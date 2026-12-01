@@ -18,6 +18,87 @@ const SUITE_STORE = require('path').join(SUITE_HOME, '.dsh', 'deepamp-audio');
 const SUITE_RE = function (s) { return String(s).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'); };
 const STATE = `${SUITE_STORE}/state.json`;
 
+// T-986 (2026-12-01): the same family specs this mock answers as FILES are also served INLINED IN THE PAGE,
+// because that is where the engine carries them and where this plugin now reads them. A fixture family a test
+// needs on the page has to be in BOTH shapes — the file answers below stay, because a DECLARED specs_dir is
+// still consulted, and the page here is what an undeclared setup reads.
+const SPEC_PAGE_986 = function (opts) {
+  const fams = [
+    { family: 'qwen3_tts', category: 'tts', tasks: ['tts'], display_name: 'Qwen3 TTS',
+      packages: [{ id: 'qwen3_tts_1_7b_base_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Qwen3-TTS-12Hz-1.7B-Base-GGUF',
+        files: ['Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf'] },
+        { id: 'update_pkg', precision: 'q8_0', format: 'gguf',
+          target_directory: 'Update-GGUF', files: ['Update-GGUF/update-q8_0.gguf'] }] },
+    { family: 'mira_tts', category: 'audio_generation', tasks: ['music'], display_name: 'Mira TTS',
+      packages: [{ id: 'mira_tts_q8_0', precision: 'q8_0', format: 'gguf',
+        target_directory: 'Mira-TTS-GGUF', files: ['Mira-TTS-GGUF/mira-q8_0.gguf'] }] },
+    { family: 'newkit_asr', category: 'speech_analysis', tasks: ['align'], display_name: 'Newkit Aligner',
+      packages: [] },
+    { family: 'nested_tts', category: 'tts', tasks: ['tts'], display_name: 'Nested TTS',
+      packages: [{ id: 'nested_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Nested-TTS-GGUF/english',
+        files: ['Nested-TTS-GGUF/english/nested-tts-q8_0.gguf'] }] },
+  ];
+  if (opts.capsSpecSeed645) fams.push(
+    { family: 'kitten_tts2', category: 'tts', tasks: ['tts', 'clone'], display_name: 'Kitten TTS2', status: 'experimental',
+      packages: [{ id: 'kitten_tts2_orig', precision: 'orig', format: 'gguf', default: true,
+        target_directory: 'Kitten-TTS2-GGUF', files: ['Kitten-TTS2-GGUF/kitten-tts2-orig.gguf'] }] },
+    { family: 'kokoro_tts', category: 'tts', tasks: ['tts', 'clone'], display_name: 'Kokoro Multi', status: 'supported',
+      packages: [{ id: 'kokoro_tts_multi_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'kokoro-multilingual-onnx', files: ['kokoro-multilingual-onnx/kokoro-q8_0.gguf'] }] });
+  if (opts.castSpecSeed904) fams.push(
+    { family: 'vibevoice', category: 'tts', tasks: ['tts'], display_name: 'Vibevoice Cast Fixture',
+      capabilities: { tts: ['multi_speaker', 'long_form'] },
+      packages: [{ id: 'vibecast_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Vibecast-GGUF', files: ['Vibecast-GGUF/vibecast-q8_0.gguf'] }] },
+    { family: 'plaincast_tts', category: 'tts', tasks: ['tts', 'clone'], display_name: 'Plaincast TTS',
+      capabilities: { tts: ['long_form'], clone: ['speaker_reference'] },
+      packages: [{ id: 'plaincast_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Plaincast-GGUF', files: ['Plaincast-GGUF/plaincast-q8_0.gguf'] }] },
+    { family: 'othercast_tts', category: 'tts', tasks: ['tts'], display_name: 'Othercast TTS',
+      capabilities: { tts: ['multi_speaker'] },
+      packages: [{ id: 'othercast_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Othercast-GGUF', files: ['Othercast-GGUF/othercast-q8_0.gguf'] }] });
+  if (opts.sessSpecSeed952) fams.push(
+    { family: 'alignasr_asr', category: 'speech_analysis', tasks: ['asr'], modes: ['offline', 'streaming'],
+      display_name: 'Alignasr ASR', status: 'supported',
+      packages: [{ id: 'alignasr_asr_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Alignasr-GGUF', files: ['Alignasr-GGUF/alignasr-q8_0.gguf'] }] },
+    { family: 'multio_tts', category: 'tts', tasks: ['tts', 'clone'], modes: ['offline'],
+      display_name: 'Multio TTS', status: 'supported',
+      packages: [{ id: 'multio_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Multio-GGUF', files: ['Multio-GGUF/multio-q8_0.gguf'] }] });
+  // The reader fails closed on a page that carries no family-params map, and it wants at least five
+  // qualifying families, so the fixture carries its own map and one family the FILE fixtures do not.
+  fams.push({ family: 'pageonly_tts', category: 'tts', tasks: ['tts'], display_name: 'Pageonly TTS', packages: [] });
+  if (opts.installSeed953) fams.push(
+    { family: 'installme_asr', category: 'speech_analysis', tasks: ['asr'], modes: ['offline'],
+      display_name: 'Installme ASR', status: 'supported',
+      packages: [{ id: 'installme_pkg', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Installme-GGUF', files: ['Installme-GGUF/installme-q8_0.gguf'] }] });
+  const lit986 = function (v) {
+    if (v === null || v === undefined) return 'null';
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (typeof v === 'string') return '"' + v.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    if (Array.isArray(v)) return '[' + v.map(lit986).join(', ') + ']';
+    if (typeof v === 'object') return '{ ' + Object.keys(v).map(function (k) { return k + ': ' + lit986(v[k]); }).join(', ') + ' }';
+    return 'null';
+  };
+  // The reader refuses a page below its own floor as "not a real engine page", so the fixture carries
+  // filler the way a real page does.
+  const pad986 = '<!-- ' + 'specs page filler, the way a served page carries its own bundle '.repeat(60) + '-->';
+  const pmap = {};
+  fams.forEach(function (f) {
+    pmap[f.family] = [{ name: 'voice', type: 'string', label: 'Voice', required: false },
+      { name: 'speed', type: 'number', label: 'Speed', default: 1, minimum: 0.5, maximum: 2.0, required: false }];
+  });
+  return '<html><body>' + pad986 + '<script>const family_params = ' + lit986(pmap) + '; const specs = [' + fams.map(function (f) {
+    return lit986(Object.assign({ schema_version: 3 }, f));
+  }).join(', ') + '];</script></body></html>';
+};
+
+
 // (T-909, 2026-11-23) The lane a seeded state file names. Until this card a state file that named no
 // endpoint still rode the package-s built-in placeholder primary, and every harness that seeded
 // `endpoints: {}` was therefore dispatching against a machine it never named. The package no longer ships
@@ -932,10 +1013,14 @@ function makeCtx(opts) {
         if (/--max-filesize \d+/.test(capCmd252) && / -w '/.test(capCmd252) && /-m 10 /.test(capCmd252)) {
           bag.capabilityCalls.push(capCmd252);
           const capOut252 = / -o '([^']+)'/.exec(capCmd252);              // T-252: the file transport
-          const capPage252 = (typeof opts.capabilityPage === 'function') ? String(opts.capabilityPage(capCmd252))
+          let capPage252 = (typeof opts.capabilityPage === 'function') ? String(opts.capabilityPage(capCmd252))
             : (opts.capabilityPage === undefined ? null : String(opts.capabilityPage));
+          // T-986: the reader's second read is of the endpoint ROOT, and the engine inlines its model_specs into
+          // that page. Served here from the same fixture families the file answers give.
+          const rootRead986 = /'https?:\/\/[^']*\/'$/.test(capCmd252);
+          if (rootRead986 && capPage252 === null) capPage252 = SPEC_PAGE_986(opts);
           const capBytes252 = (capPage252 === null) ? 0 : Buffer.byteLength(capPage252, 'utf8');
-          const capLimit252 = 4194304;
+          const capLimit252 = Number((/--max-filesize (\d+)/.exec(capCmd252) || [0, '4194304'])[1]);
           if (opts.capabilityFail) {
             const cf = opts.capabilityFail;
             if (capOut252 && cf.partialBytes) {
@@ -1535,7 +1620,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // ---- fresh instance: defaults + routing + validation ------------------------
   console.log('--- routing, validation, dispatch ---');
   const A = makeCtx({ audit: true });
-  mod.apply(A.ctx);
+  // T-986 (2026-12-01) contract change: the source carries no home-shaped fallback any more, so the directory
+  // read this block pins is exercised the only way it still can be — by declaration. A declared specs_dir stays
+  // a consulted fallback; the capability, category and package facts now come from each endpoint's own page.
+  mod.apply(A.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs` });
   const api = A.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler;
   const audio = A.bag.registered.find(function (r) { return r.path === '/deepamp'; }).handler;
   let r;
@@ -1638,20 +1726,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // same two paths derived from the home this process was started in, which is what the operator's word asked
   // for — "no local hardcose, no absolute path". The ORDER promise, the declared-first prefix and the dead
   // name being the fallback are all still measured; what is added is that the source names no machine.
-  ok('T-319 source (T-828 contract change): the real checkout is still the first candidate the fallback list carries, the dead name is still only a fallback, a declared specs_dir is still prepended ahead of both — and the list now derives its prefix from the home rather than naming one machine',
+  ok('T-319 source (re-cut as a T-986 contract change): the candidate list carries ONLY a declared directory — no home-shaped guess is left in the source, the dead name is gone, and no machine is named',
     (function () {
       const src319 = require('fs').readFileSync(LIB, 'utf8');
-      const m319 = (src319.match(/var SPECS_DIR_CANDIDATES319 = \(SPECS_DECLARED716 \? \[SPECS_DECLARED716\] : \[\]\)\.concat\(\s*HOME_ROOT716D \? \[([^\]]*)\] : \[\]\)/) || ['', ''])[1];
-      const suffixes319 = (m319.match(/'([^']*)'/g) || []).map(function (x) { return x.replace(/'/g, ''); });
-      return suffixes319.length === 2
-        && suffixes319[0] === '/gits/audio.cpp/model_specs'
-        && suffixes319[1] === '/gits/audio-cpp/model_specs'
+      const declared319 = (src319.match(/var SPECS_DIR_CANDIDATES319 = SPECS_DECLARED716 \? \[SPECS_DECLARED716\] : \[\];/) || [''])[0];
+      return declared319 !== ''
         && (src319.match(/SPECS_DECLARED716 \? \[SPECS_DECLARED716\]/g) || []).length === 1
-        && !new RegExp("" + SUITE_RE(SUITE_HOME) + "/gits").test(m319);
-    })(), { note: 'candidate order read out of the source. The two filesystem conjuncts this check carried '
-      + '(that the named checkout exists here and the dead name does not) are not in this copy: they assert '
-      + 'the layout of one machine, which the operator ruled out of the package on 2026-11-03. From 2026-11-13 '
-      + 'the same reasoning is why the prefixes are derived too.' });
+        && !/HOME_ROOT716D \+ '\/gits\//.test(src319)
+        && !/gits\/(audio\.cpp|audio-cpp)\/model_specs/.test(src319)
+        && !new RegExp("" + SUITE_RE(SUITE_HOME) + "/gits").test(src319);
+    })(), { note: 'read out of the source. T-986 removed the two home-derived candidates outright, so what is '
+      + 'pinned is the promise the card made: a local copy is consulted only where it was declared, and the '
+      + 'source names no path outside the package and no machine. The page read each endpoint answers for '
+      + 'itself is pinned by the T-986 checks beside this one.' });
 
   // T-828 (2026-11-13, the operator's words: "Make sure the \"user config\" files get auto created by the
   // plugin if missing with blank data - no local hardcose, no absolute path ..."). Measured before the change:
@@ -1804,56 +1891,96 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('T-645 cold start: the first get_models is NOT held up by the catalog read — it answers as it always did, and the seed is not claimed before the read happened',
     coldRow645 && coldRow645.clone_optional === false, { kitten: coldRow645 });
   await tick(400);
+  // (T-986 contract change 2026-12-01) `get_models` no longer starts the capability read — a dispatch and a model
+  // list pay no page read (AGENTS 5.9). The door that reads a catalog is what warms the record; this is the same
+  // shape measured before (a read paid on the way out, the next answer served from it), with the catalog door named.
+  await call(apiW645, '/api/deepamp/models_audit', 'GET');
   const warm645 = JSON.parse((await call(apiW645, '/api/deepamp/get_models?fn=tts', 'GET')).body);
   const warmRow645 = (warm645.models || []).filter(function (x) { return x.id === 'kitten-tts2'; })[0];
-  ok('T-645 cold start, second half: the cold read warmed the catalog on its own way out, so the next get_models answers the family from the engine\'s task list',
+  ok('T-645 cold start, second half (T-986 contract change): a catalog door warmed the endpoint page, so the next get_models answers the family from the engine\'s own task list',
     warmRow645 && warmRow645.clone_optional === true, { kitten: warmRow645 });
   ok('T-645 source: the warm is a background kick, not an await — the model list the panel waits for is never behind a 130-file read',
     (function () {
       const src645c = require('fs').readFileSync(LIB, 'utf8');
-      return /if \(!specsCache \|\| !specsCache\.by_family\) fetchSpecCatalog\(\)\.catch/.test(src645c)
-        && !/await fetchSpecCatalog\(\)[\s\S]{0,120}fetchModels\(params\.get\('fn'\)/.test(src645c);
-    })(), { note: 'get_models answers first, reads the catalog on its way out' });
+      // (T-986 contract change 2026-12-01) the fallback catalog is a declared directory only, so the kick the
+      // model list pays is guarded by that declaration; the capability page is read by the catalog doors, never
+      // by the model list and never by a dispatch.
+      const kick645 = (src645c.match(/if \(SPECS_DECLARED716 && \(!specsCache \|\| !specsCache\.by_family\)\) fetchSpecCatalog\(\)\.catch/) || [''])[0];
+      return kick645 !== '' && !/capSpecRecord/.test(kick645)
+        && !/await fetchSpecCatalog\(\)[\s\S]{0,120}fetchModels\(params\.get\('fn'\)/.test(src645c)
+        && !/await capSpecRecord\(capScopeUrl986/.test(src645c);
+    })(), { note: 'get_models answers first; a page read belongs to the catalog doors' });
   CW645.bag.release();
 
   // A specs tree that is not there used to answer as an EMPTY CATALOG with no error anywhere, and an empty catalog
   // made every file on the store look rogue. Both halves are pinned here: the state is reported, and the claim is
   // withheld when there is nothing to compare against.
-  const C319M = makeCtx({ fastTimers: true, audit: true, auditSpecsMissing: true });
-  mod.apply(C319M.ctx);
+  // T-986 (2026-12-01) contract change: the catalog now has two reads, and a claim is withheld only when BOTH
+  // answer nothing — the declared directory AND the endpoint's own page. This fixture is that case: a declared
+  // directory that is not there, over an endpoint whose page read fails.
+  const C319M = makeCtx({ fastTimers: true, audit: true, auditSpecsMissing: true, capabilityFail: { exitCode: 7 } });
+  mod.apply(C319M.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs` });
   await tick(40);
   const api319M = C319M.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   await call(api319M, '/api/deepamp/get_models?fn=tts', 'GET');
   const audMiss319 = JSON.parse((await call(api319M, '/api/deepamp/models_audit', 'GET')).body);
   const ttsMiss319 = (audMiss319.endpoints || [])[0] || {};
-  ok('T-319: with no spec directory readable the audit says so out loud instead of answering a silent zero',
+  // (T-986) the declared directory is still NAMED as the source even when it answered nothing — what says the
+  // read failed is `specs_read_ok:false` beside it, and nothing is guessed at beyond that one path.
+  ok('T-319 (T-986 contract change): with neither read answering, the audit says so out loud instead of a silent zero',
     audMiss319.ok === true && audMiss319.catalog_readable === false && audMiss319.catalog_files === 0
     && audMiss319.catalog_packages === 0 && audMiss319.specs_read_ok === false
+    && audMiss319.specs_source === `${SUITE_HOME}/gits/audio.cpp/model_specs` && audMiss319.specs_files === 0
     && /nothing was readable/.test(String(audMiss319.catalog_note))
-    && (audMiss319.specs_tried || []).length === 2, audMiss319);
+    && (audMiss319.specs_tried || []).length === 1, audMiss319);
+  ok('T-986: a declared directory is named as the fallback it is, and the audit says which read answered nothing',
+    audMiss319.specs_local_copy === 'declared by Config or the environment, a fallback only'
+    && (audMiss319.specs_tried || []).length === 1
+    && /nothing was readable/.test(String(audMiss319.catalog_note)), audMiss319);
   ok('T-319 carried into T-641: an unread catalog withholds the rogue claims — installed packages are UNVERIFIED, not accused',
     ttsMiss319.rogue_packages.length === 0 && ttsMiss319.catalog_claims_ok === false
     && ttsMiss319.rogue_claims_withheld === 4 && ttsMiss319.installed_count === 4
     && audMiss319.mismatches_are_claims === false, ttsMiss319);
   C319M.bag.release();
 
-  // The fallback candidate is the dead name, kept on purpose: a checkout renamed under us changes the directory the
-  // answer names, it does not blank the catalog forever.
+  // The other candidate this suite used to walk to is gone from the source (T-986): a renamed checkout is now the
+  // operator's declaration, not a path the plugin guesses. Declared, it is still read and still named.
   const C319F = makeCtx({ fastTimers: true, audit: true, auditSpecsDir: `${SUITE_HOME}/gits/audio-cpp/model_specs` });
-  mod.apply(C319F.ctx);
+  mod.apply(C319F.ctx, { specs_dir: `${SUITE_HOME}/gits/audio-cpp/model_specs` });
   await tick(40);
   const api319F = C319F.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   await call(api319F, '/api/deepamp/get_models?fn=tts', 'GET');
   const audFall319 = JSON.parse((await call(api319F, '/api/deepamp/models_audit', 'GET')).body);
   const ttsFall319 = (audFall319.endpoints || [])[0] || {};
-  ok('T-319: the probe walks to the next candidate and the answer names the directory it ACTUALLY read',
+  ok('T-319 (T-986 contract change): a declared directory is read and the answer names the directory it ACTUALLY read',
     audFall319.specs_source === `${SUITE_HOME}/gits/audio-cpp/model_specs` && audFall319.specs_read_ok === true
     && audFall319.catalog_files >= 1 && audFall319.mismatches_are_claims === true
     && ttsFall319.rogue_packages.length === 1 && ttsFall319.rogue_packages[0] === 'rogue_shelf_pkg', audFall319);
-  ok('T-319: the fallback probe costs one extra ls and nothing else (a probe, not a scan)',
-    C319F.bag.shellCalls.filter(function (c) { return String(c).indexOf("ls '") === 0 && String(c).indexOf('/model_specs') > 0; }).length === 2,
+  ok('T-319 (T-986 contract change): the probe costs ONE ls and nothing else — a probe, not a scan, and no second guess',
+    C319F.bag.shellCalls.filter(function (c) { return String(c).indexOf("ls '") === 0 && String(c).indexOf('/model_specs') > 0; }).length === 1,
     C319F.bag.shellCalls.filter(function (c) { return String(c).indexOf("ls '") === 0; }));
   C319F.bag.release();
+
+  // T-986 (2026-12-01): with nothing declared and no page answering, the audit says plainly that no path is
+  // guessed at, and it spends no local ls at all. The claim pinned here is the one the card was opened for.
+  const C986N = makeCtx({ fastTimers: true, audit: true, capabilityFail: { exitCode: 7 } });
+  mod.apply(C986N.ctx);
+  await tick(40);
+  const api986N = C986N.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const aud986N = JSON.parse((await call(api986N, '/api/deepamp/models_audit', 'GET')).body);
+  ok('T-986: nothing declared, no page answering — the audit names no guessed path, spends no local ls, and says what it could not read',
+    aud986N.ok === true && aud986N.specs_local_copy === 'none, and none is guessed at (T-986)'
+    && (aud986N.specs_tried || []).length === 0 && aud986N.specs_read_ok === false
+    && aud986N.catalog_readable === false && aud986N.catalog_files === 0
+    && /capability page read failed|no endpoint answered a page/.test(String(aud986N.catalog_note))
+    && !C986N.bag.shellCalls.some(function (c) { return /model_specs/.test(String(c)); }), aud986N);
+  const lib986N = JSON.parse((await call(api986N, '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
+  const ep986N = (lib986N.endpoints || [])[0] || {};
+  ok('T-986: endpoint_library says where its capability facts came from, and says so when the page did not answer',
+    lib986N.ok === true && ep986N.specs_local_copy === 'none, and none is guessed at (T-986)'
+    && ep986N.specs_source === '' && ep986N.catalog_specs === 0 && ep986N.catalog_readable === false
+    && String(ep986N.catalog_note || '').length > 0, lib986N);
+  C986N.bag.release();
 
   r = await call(api, '/api/deepamp/models_audit', 'POST');
   ok('models_audit POST -> 405 (GET-only read route)', r.code === 405, r.body);
@@ -2406,8 +2533,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   const unknown953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'no_such_pkg' })).body);
   const installed953 = JSON.parse((await call(api953A, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'update_pkg' })).body);
-  ok('T-953: a package the catalog this plugin read does not name is refused, and a package that node already holds is refused with the verb that makes it a model — neither asks the engine',
-    unknown953.ok === false && /not a package the engine catalog this plugin read names/.test(String(unknown953.error))
+  // (T-986 contract change 2026-12-01) the package the door checks against is the census that endpoint answers
+  // for itself, not a catalog read from this side, so the refusal names the door it asked and the rows it got.
+  ok('T-953 (T-986 contract change): a package that endpoint census does not name is refused, and a package that node already holds is refused with the verb that makes it a model — neither asks the engine',
+    unknown953.ok === false && /is not a package that endpoint names in its own census/.test(String(unknown953.error))
     && installed953.ok === false && installed953.already_installed === true && installed953.size_bytes === 512
     && /load_model \{fn, package_id\}/.test(String(installed953.error))
     && installAsks953(C953A).length === 1,
@@ -4941,7 +5070,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       } };
     const K904 = makeCtx({ fastTimers: true, audit: true, capsSpecSeed645: true, castSpecSeed904: true,
       modelsPayload: CAST904MODELS, fsSeed: { [STATE]: JSON.stringify(VSEED904) } });
-    mod.apply(K904.ctx);
+    // (T-986 contract change 2026-12-01) the local catalog is consulted only when declared, so this fixture
+    // declares it: the file half of the cast read stays pinned, beside the page each endpoint now answers.
+    mod.apply(K904.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs` });
     const api904 = K904.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
     // The spec catalog is a 10-minute cache the whole module shares, and blocks earlier in this suite already paid
@@ -5024,7 +5155,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { error: String((castMoss904 || {}).error || '').slice(0, 200) });
     ok('T-904: voice_modes offers dialogue_positional from the spec catalog when the live capability page says nothing, and the because names which read answered',
       castModes904 && castModes904.ok === true && (castModes904.voice_modes || []).some(function (m) {
-        return m.mode === 'dialogue_positional' && /spec catalog/.test(String(m.because || '')); }),
+        // (T-986 contract change 2026-12-01) the licence now comes off the endpoint-s own page; a declared
+        // directory is the fallback, and either wording is the same claim about the same capability word.
+        return m.mode === 'dialogue_positional' && /spec catalog|own page/.test(String(m.because || '')); }),
       { voice_modes: (castModes904 || {}).voice_modes || [], known: (castModes904 || {}).known, reason: String((castModes904 || {}).reason || '') });
     ok('T-904: and it does not offer it for a family whose spec names no cast — no claim where the record says nothing',
       castModesPlain904 && castModesPlain904.ok === true && (castModesPlain904.voice_modes || []).length > 0
@@ -5084,18 +5217,58 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // catalog read and that the warm is a background kick, not an await. The card answer is the pinned shape, not a
     // new one: the read a cast question needs is started by that question, and the refusal says what state the read
     // is in instead of answering "unknown" in the voice of a record that said no.
-    ok('T-905: a cast question starts the catalog read it needs — one lazy kick, a kick and not an await, in the one place every cast question is asked',
+    // (T-986 contract change 2026-12-01) a cast question pays no read of its own: it asks the record a catalog
+    // door already holds. The one lazy kick left in the reader is the kick of a DECLARED directory — still a kick,
+    // never an await, still in the single place every cast question passes through.
+    ok('T-905 (T-986 contract change): a cast question pays no read — it asks the endpoint page a catalog door holds, and the one lazy kick left is the declared-directory kick, a kick and not an await, in the one place every cast question passes',
       (src904.match(/!specsCache\.data && !specsInFlight645 && shellx/g) || []).length === 1
-      && /if \(!specsCache\.data && !specsInFlight645 && shellx\) \{\s*\n\s*try \{ fetchSpecCatalog\(\)\.then/.test(src904)
-      && (src904.match(/specCapabilitiesFor904\(/g) || []).length >= 3,
+      && /if \(SPECS_DECLARED716 && !specsCache\.data && !specsInFlight645 && shellx\) \{\s*\n\s*try \{ fetchSpecCatalog\(\)\.then/.test(src904)
+      && (src904.match(/specCapabilitiesFor904\(/g) || []).length >= 3
+      && (src904.match(/capSpecFamilyNow\(/g) || []).length >= 2,
       { lazy_kicks: (src904.match(/!specsCache\.data && !specsInFlight645 && shellx/g) || []).length,
         read_points: (src904.match(/specCapabilitiesFor904\(/g) || []).length });
-    ok('T-905: the fix is not a read at boot — the cold-start contract T-645 pins is kept, and the refusal names the state of the read it rested on',
+    ok('T-905 (T-986 contract change): the fix is not a read at boot — the cold-start contract T-645 pins is kept, and the refusal names the state of the read it rested on',
       (src904.match(/specs_boot_read/g) || []).length === 0
       && (src904.match(/function specReadNote905/g) || []).length === 1
-      && /unknown is not a licence'\s*\n?\s*\+ specReadNote905\(\)/.test(src904),
+      && /\+ specReadNote905\(/.test(src904),
       { boot_reads: (src904.match(/specs_boot_read/g) || []).length,
         note_uses: (src904.match(/specReadNote905\(\)/g) || []).length });
+
+    // T-986 (2026-12-01): the cast licence comes off the endpoint's own page. This fixture declares no local
+    // directory at all, so the only record in reach is the page that slot serves.
+    const K986P = makeCtx({ fastTimers: true, audit: true, capsSpecSeed645: true, castSpecSeed904: true,
+      modelsPayload: CAST904MODELS, fsSeed: { [STATE]: JSON.stringify(VSEED904) } });
+    mod.apply(K986P.ctx);
+    await tick(30);
+    const api986P = K986P.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await call(api986P, '/api/deepamp/models_audit', 'GET');
+    const CAST986DIALOGUE = [
+      { name: 'tomboy1', text: 'First voice. The readout is steady and the station holds position.' },
+      { name: 'tomboy2', text: 'Second voice. The second speaker answers, in order, on the same take.' },
+    ];
+    const castPageOnly986 = JSON.parse((await call(api986P, '/api/deepamp/dispatch_batch', 'POST',
+      { fn: 'tts', model: 'vibecast-tts', dialogue: CAST986DIALOGUE })).body);
+    const plainPageOnly986 = JSON.parse((await call(api986P, '/api/deepamp/dispatch_batch', 'POST',
+      { fn: 'tts', model: 'plaincast-tts', dialogue: CAST986DIALOGUE })).body);
+    const capPage986 = JSON.parse((await call(api986P, '/api/deepamp/model_capabilities?fn=tts&model=vibecast-tts', 'GET')).body);
+    ok('T-986: a cast whose only record is the endpoint-s own page is accepted, and one the page does not declare is still refused',
+      castPageOnly986 && castPageOnly986.ok === true && (castPageOnly986.parts || []).length >= 1
+      && plainPageOnly986 && plainPageOnly986.ok === false
+      && /model_capabilities\?fn=tts&family=plaincast_tts/.test(String(plainPageOnly986.error || '')),
+      { accepted: String((castPageOnly986 || {}).error || '').slice(0, 140), refused: String((plainPageOnly986 || {}).error || '').slice(0, 220) });
+    ok('T-986: the capability answer names the page read it leaned on for that slot, and says how many specs were in it',
+      capPage986 && capPage986.ok === true && !!capPage986.capability_page && capPage986.capability_page.read === true
+      && /own page/.test(String(capPage986.capability_page.source)) && capPage986.capability_page.specs >= 3
+      && capPage986.capability_page.bytes > 0,
+      { page: capPage986 && capPage986.capability_page });
+    K986P.bag.release();
+
+    // The read this card added is bounded and pinned to the engine-s own page, in the source.
+    ok('T-986 source: the page read is the endpoint-s own root, bounded, and cached with the same ttl as the parameter read',
+      /var CAP_SPEC_PAGE_PATH = '\/';/.test(src904) && /var CAP_SPEC_MAX_BYTES = 8 \* 1024 \* 1024;/.test(src904)
+      && /rec\.ttl = rec\.source === 'bundle' \? CAP_TTL_MS : CAP_UNKNOWN_TTL_MS;/.test(src904),
+      { page_path: (src904.match(/var CAP_SPEC_PAGE_PATH = [^;]*;/) || [''])[0],
+        max_bytes: (src904.match(/var CAP_SPEC_MAX_BYTES = [^;]*;/) || [''])[0] });
 
     console.log('\n--- T-155 dialogue: fast refusals on the tts lane ---');
     const MOSSWIRE = { data: [
@@ -13022,8 +13195,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248a: moss_ttsd is NOT reported as a built-in-voice family (the engine declares none for it) and says so with an empty list, not a guess',
       F248.moss_ttsd && Array.isArray(F248.moss_ttsd.builtin_voices) && F248.moss_ttsd.builtin_voices.length === 0 && F248.moss_ttsd.default_voice === '',
       F248.moss_ttsd && { builtin_voices: F248.moss_ttsd.builtin_voices, default_voice: F248.moss_ttsd.default_voice });
-    ok('T-248a moss_ttsd tasks and capabilities come from the page specs: tasks clone+tts, capability_needs name multi_speaker and speaker_reference',
-      JSON.stringify(arr248(F248.moss_ttsd, 'tasks')) === '["clone","tts"]'
+    // (T-986 contract change 2026-12-01) the parser no longer sorts a family-s tasks: the first declared task is
+    // the session a package load asks for (T-952), so the engine-s own order is what the record carries.
+    ok('T-248a (T-986 contract change): moss_ttsd tasks and capabilities come from the page specs — tasks in the order the engine declared them, capability_needs naming multi_speaker and speaker_reference',
+      JSON.stringify(arr248(F248.moss_ttsd, 'tasks')) === '["tts","clone"]'
       && (arr248(F248.moss_ttsd, 'capability_needs') || []).indexOf('multi_speaker') >= 0
       && (arr248(F248.moss_ttsd, 'capability_needs') || []).indexOf('speaker_reference') >= 0,
       { tasks: arr248(F248.moss_ttsd, 'tasks'), needs: arr248(F248.moss_ttsd, 'capability_needs') });
@@ -13542,7 +13717,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       /var CAP_MIN_PAGE_BYTES = 2048;/.test(sec252) && /var CAP_MAX_BYTES = 4 \* 1024 \* 1024;/.test(sec252) && /var CAP_TIMEOUT_MS = 10000;/.test(sec252) && /var CAP_CURL_MAX_FILESIZE_EXIT = 63;/.test(sec252) && /var CAP_TMP_DIR = BASE;/.test(sec252),
       sec252.split('\n').filter(function (l) { return /var CAP_(MIN_PAGE_BYTES|MAX_BYTES|TIMEOUT_MS|CURL_MAX_FILESIZE_EXIT|TMP_DIR|TMP_SUFFIX)/.test(l); }));
     ok('T-252: the size sanity check sits in the transport BEFORE capBuildRecord is ever called (the parser is reached only from modelCapabilities, which is given a size-checked page or nothing)',
-      sec252.indexOf('SIZE SANITY CHECK') >= 0 && sec252.indexOf('SIZE SANITY CHECK') < sec252.length && /capBuildRecord\(f\.page\)/.test(sec252) && (sec252.match(/capBuildRecord\(f\.page\)/g) || []).length === 1,
+      sec252.indexOf('SIZE SANITY CHECK') >= 0 && sec252.indexOf('SIZE SANITY CHECK') < sec252.length && /capBuildRecord\(f\.page\)/.test(sec252) && (sec252.match(/capBuildRecord\(f\.page\)/g) || []).length === 2,   // T-986: two size-checked readers
       { sanity_at: sec252.indexOf('SIZE SANITY CHECK'), parser_calls: (sec252.match(/capBuildRecord\(f\.page\)/g) || []).length });
   }
 
@@ -14103,7 +14278,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-895 (T-898: the source read bound grew 13 000 -> 18 000; T-928 grows it to 20 000, because the list-scope paragraph of `TODOS.md` item 105 sits above both clone legs - a bound, not a claim, and the ordering it pins is unchanged): both clone legs of the mode reader consult ONE channel fact computed before either is offered - the caps leg (a clone-required family) and the record leg (a family whose own record declares the clone task, which is the shape this plugin-s dated family table gives a self-voicing model). Pinned on the source because a fixture cannot fake this package-s own table',
       (function () {
         const src895 = require('fs').readFileSync(LIB, 'utf8');
-        const body895 = (src895.match(/function capVoiceModesOf\(info, fam, modelRecord\) \{[\s\S]{0,20000}?\n  \}/) || [''])[0];
+        const body895 = (src895.match(/function capVoiceModesOf\(info, fam, modelRecord[^)]*\) \{[\s\S]{0,20000}?\n  \}/) || [''])[0];   // T-986: asked about a slot
         const at895 = body895.indexOf('var chanFault895 = cloneChannelFault(fam);');
         const caps895 = body895.indexOf('caps475.clone_required');
         const recordLeg895 = body895.indexOf('if (chanFault895) {', caps895);
@@ -14491,7 +14666,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
           const src475d = require('fs').readFileSync(LIB, 'utf8');
           const gate75 = (src475d.match(/if \(caps && caps\.clone_required && !body\.voice && !Array\.isArray\(body\.speakers\)\) \{[\s\S]{0,700}/) || [''])[0];
           return /is a voice-clone family/.test(gate75) && /pick a voice \(no built-in voice\)/.test(gate75)
-            && /var caps = raw \? capsOf\(raw\.family, raw\.task\) : null;/.test(src475d);
+            && /var caps = raw \? capsOf\(raw\.family, raw\.task[^)]*\) : null;/.test(src475d);   // T-986: per slot
         })(),
         { modes: qNames(qwen75), reason: qwen75.no_voice_reason, dispatchInHarness: refused75.ok });
       ok('T-475: the fix did not move a model that genuinely renders on its own voice — moss_ttsd still gets no_voice and carries no no_voice_reason',
@@ -14506,7 +14681,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
           const src475 = require('fs').readFileSync(LIB, 'utf8');
           const at75 = src475.indexOf('function capVoiceModesOf(');
           const fn75 = at75 >= 0 ? src475.slice(at75, src475.indexOf('What THIS dispatch asks for', at75)) : '';
-          return /var caps475 = capsOf\(famName, task\);/.test(fn75)
+          return /var caps475 = capsOf\(famName, task[^)]*\);/.test(fn75)   // T-986: per slot
             && /} else if \(caps475 && caps475\.clone_required\) \{/.test(fn75)
             && /if \(!cloneFromCaps475 && \(hasTask\('clone'\)/.test(fn75)
             // (T-898, 2026-11-20.) Two offer sites became four: each clone leg now offers the mode on the channel
@@ -19220,7 +19395,9 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const reads4b = SRC4b.split('\n').filter(function (ln) {
       return ln.trim().indexOf('//') !== 0 && ln.indexOf('CURATED_TAGS299') >= 0;
     }).length;
-    const capsBody = /function capsOf\(family, task\) \{[\s\S]*?\n  \}/.exec(SRC4b);
+    // (T-986 contract change 2026-12-01) capsOf gained the slot it answers about; the pin cares about the ONE
+    // reader of the curated map, whatever the signature.
+    const capsBody = /function capsOf\(family, task[^)]*\) \{[\s\S]*?\n  \}/.exec(SRC4b);
     // T-922 (2026-11-25): modelsForFn gained a third parameter (`servedBy` — which slot a row was read
     // from, the operator's "The available ui-selections should actually never result from a single
     // endpoint's feature set"). The pin matched the old parameter list literally and stopped finding the
@@ -21206,7 +21383,8 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       (function () {
         const src490 = require('fs').readFileSync(LIB, 'utf8');
         return /function loadedModelIds490\(models\)/.test(src490)
-          && /loadedModelIds490\(modelsOf\(docM\)\)/.test(src490) && /loadedModelIds490\(modelsOf\(pDoc\)\)/.test(src490)
+          // (T-986 contract change 2026-12-01) the projection carries the lane and the slot it was read from.
+          && /loadedModelIds490\(modelsOf\(docM[^)]*\)\)/.test(src490) && /loadedModelIds490\(modelsOf\(pDoc[^)]*\)\)/.test(src490)
           && /entryM\.loaded_models = loadedM490/.test(src490)
           && /primaryLoaded490\[gM\.fn === 'stt' \? 'stt' : 'tts'\]/.test(src490)
           && /loaded_models: \(e\.loaded_models \|\| \[\]\)\.slice\(\)/.test(src490);
@@ -22700,7 +22878,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
   // function cannot break a pin that only cares about the order of two lines in it.
   const s625Load = SRC625.slice(SRC625.indexOf('function loadBodyFor'), SRC625.indexOf('function isManagementForbidden'));
   ok('T-625 source (host half): the load body carries the task the JOB asked for, and the override lands AFTER the catalog copy so it outranks it - the engine fixes a session\'s task at load (app/server/parallel_runtime.cpp model_config_from_json -> make_model; app/server/runtime.cpp:237 parse_voice_task_kind(loaded->config.task)) and /v1/tasks/run carries no task field at all, so a job whose task is not the catalog default is otherwise loaded as the wrong session (ap-0145: chatterbox is catalogued clon, the load asked for clon, the clone branch answered "Chatterbox prepare requires text input")',
-    /function loadBodyFor\(fn, model, taskOverride(?:, packageId870)?(?:, outSession872)?\)/.test(SRC625)   // T-870 contract change 2026-11-15: the builder now takes a fifth optional argument, the package id a load may name. (T-952 contract change 2026-11-29) it takes a sixth, the object the load answer reads the session off. The order this pin exists for — catalog copy first, the job's task after it — is unchanged and is still checked by the indexOf below.
+    /function loadBodyFor\(fn, model, taskOverride(?:, packageId870)?(?:, outSession872)?(?:, url986)?\)/.test(SRC625)   // T-870, T-986 2026-11-15: the builder now takes a fifth optional argument, the package id a load may name. (T-952 contract change 2026-11-29) it takes a sixth, the object the load answer reads the session off. The order this pin exists for — catalog copy first, the job's task after it — is unchanged and is still checked by the indexOf below.
     && /if \(entry\.task != null\) body\.task = entry\.task;/.test(s625Load)
     && /if \(taskOverride\) body\.task = String\(taskOverride\);/.test(s625Load)
     && s625Load.indexOf('if (entry.task != null)') < s625Load.indexOf('if (taskOverride) body.task'),
@@ -25694,11 +25872,14 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
   });
   ok('T-716 f: a declared specs directory is the FIRST place the probe looks',
     lsSpecs716.length >= 1 && /model_specs_t716/.test(String(lsSpecs716[0] || '')), lsSpecs716.slice(0, 3));
-  ok('T-716 f: the paths the probe has always tried are still walked behind it, and the audit still answers',
-    lsSpecs716.length >= 2 && !/model_specs_t716/.test(String(lsSpecs716[1])) && spAud716.ok === true,
+  // T-986 (2026-12-01) contract change: a declaration adds a place to look and removes none — what it removes is
+  // the pair the plugin used to guess at. So the declaration is now the ONLY place, one ls, and the audit answers
+  // from it beside the pages.
+  ok('T-716 f (T-986 contract change): the declared directory is the only place the probe looks, and the audit still answers',
+    lsSpecs716.length === 1 && /model_specs_t716/.test(String(lsSpecs716[0] || '')) && spAud716.ok === true,
     { calls: lsSpecs716.slice(0, 3), ok: spAud716.ok });
-  ok('T-716 f: with no declaration the probe walks the list it walked before this card',
-    !D716.bag.shellCalls.some(function (c) { return /model_specs_t716/.test(String(c)); }),
+  ok('T-716 f (T-986 contract change): with no declaration the probe walks NOTHING — no specs directory is guessed at',
+    !D716.bag.shellCalls.some(function (c) { return /model_specs/.test(String(c)); }),
     D716.bag.shellCalls.filter(function (c) { return /^ls /.test(String(c)); }).slice(0, 3));
 
   // (g) the boot audit names what was declared, where it came from, and what was refused. A plugin
@@ -26103,9 +26284,9 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     { offer: offer808.slice(0, 400) });
   const stamp808 = src808.slice(src808.indexOf('function voiceModeOfRequest'), src808.indexOf("THE ENGINE'S OWN REQUEST PARAMETER"));
   ok('T-808: the row-level voice-mode stamp no longer infers no_voice from a named model alone — it asks the same caps derivation the dispatch gate asks',
-    /function voiceModeOfRequest\(body, mode, dlg, fn\)/.test(src808)
+    /function voiceModeOfRequest\(body, mode, dlg, fn(?:, id)?\)/.test(src808)   // T-986
     && /caps808 && caps808\.clone_required\) return 'clone_sample'/.test(stamp808)
-    && /voiceModeOfRequest\(body, mode, dlg, job\.fn\)/.test(src808),
+    && /voiceModeOfRequest\(body, mode, dlg, job\.fn[^)]*\)/.test(src808),
     { stamp: stamp808.slice(0, 500) });
   ok('T-808: and the stamp is still the request-shape function it is documented as — it calls no capability reader and refuses nothing',
     /An empty string means the plugin cannot tell, and the row then/.test(src808)
@@ -27206,6 +27387,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
         + 'var FAMILY_CAPS = ' + JSON.stringify({ qwen3_tts: { clone_required: true, ref_text_required: true }, moss_ttsd: { clone_required: false } }) + ';' + NL964b
         + 'var capsOf = function (f) { return FAMILY_CAPS[f] || null; };' + NL964b
         + 'var cloneChannelFault = function () { return null; };' + NL964b
+        + 'var info = null;' + NL964b   // T-986: the block now asks which slot it is answering about
         + 'var cloneAudioRefKey = function () { return null; };' + NL964b
         + 'var want = ' + JSON.stringify(want) + ';' + NL964b
         + 'var famName = ' + JSON.stringify(famName) + ', builtins = ' + JSON.stringify(builtins) + ',' + NL964b

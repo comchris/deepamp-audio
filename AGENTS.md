@@ -227,10 +227,18 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    names a preset arrives with that preset's values already resolved) and their **required** flags — are
    answered **per model by the engine itself**, in the same answer as its model list. That is the source this
    bar reads, and it needs nothing installed on this side. What that answer does **not** carry is the family's
-   `capabilities` map — the multi-voice capability among them — and the family's category. Those two come
-   from a local copy of the engine's `model_specs` at the same version as the engine it is read beside. So a
-   missing such copy narrows the bar to exactly those two things; it does not blind it. And where such a copy
-   is kept, its version must equal the engine's, because the plugin names the directory it actually read.
+   `capabilities` map — the multi-voice capability among them — the family's category, its declared tasks and
+   modes, and the packages its spec names. **Those come from the engine's own served page (`CHANGELOG.md` T-986,
+   2026-12-01): the `/` each endpoint serves carries that build's family-params map and its inlined `model_specs`,
+   so the record is version-matched to the endpoint it was read from and no copy has to be kept or re-copied on
+   this side.** The read is bounded (one page per endpoint per ten minutes, a byte ceiling, the same transport and
+   parser as the parameter read), and it is paid only by the catalog doors — `endpoint_library`, `models_audit`,
+   the pipeline view, a package load, a package install. **A dispatch pays it never**: a gate asks a record already
+   held, a cold record is a no-answer and never a licence, and the refusal says which read is missing.
+   `model_capabilities` answers a `capability_page` block naming the page read, its age and size, and how many specs
+   were in it. A local copy is consulted **only** where `specs_dir` or `DEEPAMP_SPECS_DIR` declares one, as a
+   fallback the plugin names on the answer; nothing is guessed at, and no path outside this package is read by
+   default. What a missing record does is narrow the bar to exactly these things; it does not blind it.
 10. **Voice modes have one vocabulary**, declared once in the host: `no_voice | preset_speaker |
     clone_sample | voice_design | dialogue_positional`. A family that lists built-in voices needs a name;
     a family that lists none renders on its own voice. `GET voice_modes` answers what a model can serve
@@ -398,7 +406,7 @@ unchanged but **named** there, so a typo in a patch file shows up instead of van
 | Field | Type | Range / values | What it is |
 |---|---|---|---|
 | `store_dir` | string, absolute | — | Root of the plugin store: `tts`, `stt`, `voices`, the state file. Env `DEEPAMP_STORE_DIR`. |
-| `specs_dir` | string, absolute | — | Engine model-spec JSONs read when a catalog is audited. Env `DEEPAMP_SPECS_DIR`. |
+| `specs_dir` | string, absolute | — | A local copy of the engine's model-spec JSONs, consulted **only** where it is declared, as a fallback beside the page each endpoint serves for itself (`CHANGELOG.md` T-986). Nothing is guessed at and no path outside this package is read by default. Env `DEEPAMP_SPECS_DIR`. |
 | `ytdlp_path` | string, absolute | empty leaves capture unavailable | The yt-dlp binary the media-capture lane uses. Env `DEEPAMP_YTDLP_PATH`. |
 | `tts_dir` | string, absolute | — | Where rendered audio is written, inside the write policy the render route enforces. |
 | `job_timeout_sec` | number | 30 … 7200 | Seconds a single engine request may run. The range was 30 … 3600 until 2026-11-16 (`CHANGELOG.md` T-876, the operator's ruling: "Widen the Config range for job_timeout_sec"); the **default is still 3600**, and what the lane runs on is read with `GET job_timeout`, never carried here. **Since `CHANGELOG.md` T-912 (2026-11-23, at the operator's word: "having to raise the value harness-wide is the wrong direction … is there no possibility for the plugin to set a different timeout on a per call basis ?") an engine request is run with no deadline from the harness shell executor and this plugin's own wall**, so the whole range is payable on any profile and **no profile setting has to be raised to make a long take payable**. The wall is re-armed against the time actually left rather than trusted once, and a cancel the row already carries is chained into it, so a hand cancel stays a cancel and never reads as a wall. Short calls — probes, model loads, the ffmpeg legs — keep the executor's deadline, and that is safe because each of them asks for a number well under the transport's **documented default clamp of 600 000 ms** (`@deepseek-ai/dsh-bash-local`, the `maxTimeoutMs` default); the effective per-profile value is not knowable from here, the documented default is, and a source assertion refuses any call that asks for more without going through the own wall. **The capture download is not a short call** — it asks 900 000 ms, above that documented clamp — so since `CHANGELOG.md` T-930 it follows the same rule as an engine request: no executor deadline, this plugin's own wall at the 900 s asked for (`TODOS.md` item 63 still states plainly that the two-hour ceiling itself has not been measured on a run). **A wall on the call is not a wall on the work**: cutting the HTTP call does not stop the engine generating or free the model slot (`docs/FACTS.md`, "The engine-slot park"). |
