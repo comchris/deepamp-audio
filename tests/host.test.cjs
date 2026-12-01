@@ -1511,8 +1511,12 @@ async function call(handler, url, method, bodyObj, headers) {
   return new Promise(function (resolve) {
     const req = fakeReq(url, method, bodyObj, headers);
     let statusCode = 0, hdrs = null;
+    // T-983: the fake carries setHeader the way a Node response does — a header set before writeHead is still
+    // on the answer, and a header writeHead names itself wins. The CORS pins read the first kind.
+    const setBag983 = {};
     handler(req, {
-      writeHead(c, h) { statusCode = c; hdrs = h; },
+      setHeader(k, v) { setBag983[k] = v; },
+      writeHead(c, h) { statusCode = c; hdrs = Object.assign({}, setBag983, h || {}); },
       end(body) { resolve({ code: statusCode, headers: hdrs || {}, body: body }); },
     });
   });
@@ -19084,6 +19088,28 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const TABLE4b = require('fs').readFileSync(path.join(DIR4b, 'docs', 'MODELS_TABLE.md'), 'utf8');
     const PROV4b = require('fs').readFileSync(path.join(DIR4b, 'docs', 'MODEL_PROVENANCE.md'), 'utf8');
 
+    // T-984 (the operator, 2026-12-01: "revert the rule - that makes no sense: we actually do suggest different
+    // sets of models for the setup in different sizes - verify"). The setup guide has carried a suggested package set
+    // since 2026-11-24 and named that exception in its own §7, while AGENTS.md and the guide-s §2 said it named no
+    // model at all — a contradiction that made a session refuse work it was asked for. These pins keep the two texts
+    // from drifting apart again.
+    const SETUP984 = require('fs').readFileSync(path.join(DIR4b, 'docs', 'PROMPT_FIRST_SETUP.md'), 'utf8');
+    ok('T-984: the setup guide carries its suggested sets by machine size, and the multi-voice default is named with what it measured',
+      /the sets this package suggests, by role and by the size of the machine/.test(SETUP984)
+      && /moss_ttsd_q8_0_codec_f16/.test(SETUP984) && /300 words against the script-s 300/.test(SETUP984),
+      { has_default: /moss_ttsd_q8_0_codec_f16/.test(SETUP984) });
+    ok('T-984: the absolute ban that contradicted the guide is gone — the file says what it names and what it never names',
+      !/Nothing in this file names a model/.test(SETUP984)
+      && /One thing this file does name: the packages it suggests/.test(SETUP984)
+      && /by role and by the size of the machine that has to carry them/.test(SETUP984),
+      { ban_still_there: /Nothing in this file names a model/.test(SETUP984) });
+    const AG984 = require('fs').readFileSync(path.join(DIR4b, 'AGENTS.md'), 'utf8');
+    ok('T-984 source: the guide rule bars prescribing a model for a dispatch, not suggesting packages at a setup, and the read order says the guide carries the sets',
+      /What it bars is prescribing a model for a dispatch — not suggesting packages at a setup/.test(AG984)
+      && /What it DOES carry is the/.test(AG984)
+      && !/It carries no model name, no address and no fleet state/.test(AG984),
+      { rule_cut: /What it bars is prescribing/.test(AG984) });
+
     // The engine answer this section dispatches against: the fish_audio-family model on the TTS lane exactly
     // as the live engine answers it (id `fish-audio-s2-pro`, task `tts`), plus an asr row and a row with no
     // task token at all. (T-880 contract change: the mock now carries the id the engine really answers, at the
@@ -22915,6 +22941,49 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       re935.json.same_origin_only === true && re935.json.source === 'default'
       && !E935.bag.shellCalls.some(function (c935) { return /allowed_origins/.test(String(c935)); }),
       re935.json);
+
+    // T-983 (`TODOS.md` item 126, the operator's ruling of 2026-12-01 to build the Host fence and the CORS
+    // answer together, after the live probes showed a forged Host and a matching Origin being answered 200).
+    const r983Forged = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined, { host: 'evil.example.com' });
+    ok('T-983: a request addressed to a Host that is neither loopback, nor the listener, nor declared is refused, and the refusal names the Host that arrived',
+      r983Forged.code === 403 && /evil\.example\.com/.test(String(r983Forged.body)),
+      { code: r983Forged.code, body: String(r983Forged.body).slice(0, 180) });
+    const r983Rebind = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined,
+      { host: 'evil.example.com', origin: 'http://evil.example.com' });
+    ok('T-983: the rebinding shape the origin gate alone used to approve is refused now — Origin and Host agreeing is no longer an answer',
+      r983Rebind.code === 403, { code: r983Rebind.code });
+    const r983Loop = await call(h935d, '/api/deepamp/queue_status', 'GET', undefined, { host: 'localhost:3080' });
+    const r983NoHost = await call(h935d, '/api/deepamp/queue_status', 'GET');
+    ok('T-983: loopback is answered and a request that names no Host is not fenced — a browser always sends one, and the rebinding case is a browser case',
+      r983Loop.code === 200 && r983NoHost.code === 200, { loopback: r983Loop.code, no_host: r983NoHost.code });
+    const r983Decl = await call(h935c, '/api/deepamp/queue_status', 'GET', undefined, { host: '10.0.0.7:3080' });
+    const r983NotDecl = await call(h935c, '/api/deepamp/queue_status', 'GET', undefined, { host: '10.0.0.9:3080' });
+    ok('T-983: the declared authorities are the Host list too (the operator-s choice) — a declared address is answered, an address the list does not carry is refused',
+      r983Decl.code === 200 && r983NotDecl.code === 403, { declared: r983Decl.code, undeclared: r983NotDecl.code });
+    const r983Seen = await policy935(h935d);
+    ok('T-983: the read answers which Hosts this lane has actually answered since boot, bounded, so a fence entry is measured rather than guessed',
+      Array.isArray(r983Seen.json.host_fence.hosts_seen) && r983Seen.json.host_fence.hosts_seen_max === 8
+      && r983Seen.json.host_fence.hosts_seen.some(function (s983) { return s983.host === 'evil.example.com'; })
+      && r983Seen.json.host_fence.hosts_seen.some(function (s983b) { return s983b.host === 'localhost:3080'; }),
+      { seen: (r983Seen.json.host_fence || {}).hosts_seen });
+    const r983Pre = await call(h935c, '/api/deepamp/queue_status', 'OPTIONS', undefined,
+      { origin: 'http://elsewhere.example:8080', host: H935HOST });
+    ok('T-983: an admitted page-s preflight is answered 204 with the method list, the header list and a max-age, echoing that page-s exact origin',
+      r983Pre.code === 204 && String(r983Pre.headers['Access-Control-Allow-Origin']) === 'http://elsewhere.example:8080'
+      && /POST/.test(String(r983Pre.headers['Access-Control-Allow-Methods'] || ''))
+      && String(r983Pre.headers['Access-Control-Max-Age']) === '600', { code: r983Pre.code, headers: r983Pre.headers });
+    const r983Get = await call(h935c, '/api/deepamp/queue_status', 'GET', undefined, { origin: 'http://' + H935HOST, host: H935HOST });
+    ok('T-983: an answered request carries the same header so the page can read the body — and never Allow-Credentials, because these routes carry no cookie auth',
+      String(r983Get.headers['Access-Control-Allow-Origin']) === 'http://' + H935HOST
+      && !Object.keys(r983Get.headers).some(function (k983) { return /allow-credentials/i.test(k983); }),
+      { headers: r983Get.headers });
+    const r983PreNone = await call(h935c, '/api/deepamp/queue_status', 'OPTIONS', undefined, { host: H935HOST });
+    ok('T-983: a preflight that names no origin is not answered — nothing is echoed to a caller that did not name a page',
+      r983PreNone.code === 403, { code: r983PreNone.code });
+    const SRC983 = require('fs').readFileSync(LIB, 'utf8');
+    ok('T-983 source: one Host classifier at that one gate, and one admission decision per request rather than one per header',
+      (SRC983.match(/hostAdmitted983\(/g) || []).length === 2 && (SRC983.match(/originAdmitted935\(/g) || []).length === 2,
+      { host_calls: (SRC983.match(/hostAdmitted983\(/g) || []).length, admitted_calls: (SRC983.match(/originAdmitted935\(/g) || []).length });
 
     // (f) the fence is still one fence, at one prefix. (The T-931 pin counts sameOrigin931 calls and still passes:
     // the gate moved behind originAdmitted935, it did not multiply.)

@@ -36,8 +36,11 @@ ffmpeg still cannot register a voice.
 
 ## 2. What to read before you dispatch anything
 
-Nothing in this file names a model, an address or a port, and nothing you write about the setup should
-either. Every one of those is read in the session that needs it:
+Nothing in this file names an address or a port, and nothing you write about the setup should either. Every
+one of those is read in the session that needs it. **One thing this file does name: the packages it suggests for a
+setup, by role and by machine size, with what each costs and when it was measured — §5 item 4, and §7 item 1 is the
+rule that keeps it a suggestion.** What is never chosen from a document is the model a dispatch names: that is always
+read from the slot (§2 item 3, `AGENTS.md` 5.2):
 
 1. `GET endpoint_registry?fn=tts` and `?fn=stt` — what slots exist, which are enabled, which the operator
    is holding.
@@ -163,7 +166,8 @@ recorded in `CHANGELOG.md` T-840:
    `--check` to verify the remote files without downloading, then the install itself, with `--progress` when the
    download is worth watching; `clean-partial` if a download broke. Then `POST endpoint_models {fn,id}` — a model
    the engine has never been told about is not a model this plugin can be given.
-   **Which packages: the set this package suggests, by role.** The node-s own spec directory is the authority for
+   **Which packages: the sets this package suggests, by role and by the size of the machine that has to
+carry them.** The node-s own spec directory is the authority for
    what exists — measured on 2026-11-24: 153 spec files on one node against 130 in a checkout on the DSH host, so
    read the node and never a copy — and the slot-s catalog stays the gate (`AGENTS.md` 5.2). What this package
    suggests for the three creations, with what each costs:
@@ -175,11 +179,41 @@ recorded in `CHANGELOG.md` T-840:
    | the effect | `stable_audio_3_small_sfx_q8_0` | 1.68 GB | **proven** — the 5 s starter prompt answered 5 s: load 1.9 s, generated 22.0 s on a CPU node |
    | the music track | `stable_audio_3_medium_q8_0` | 3.58 GB | **proven** — a 300 s take answered in 1 532 s on a CPU node |
 
-   A package that node-s specs do not offer is skipped and said; nothing in this table overrides the node. **What
-   is deliberately not in the set:** the large effect and music packages on the same nodes (12.6 GB, 10 GB, 8.4 GB,
-   7.7 GB) and the 5.9 GB speech package. Those are work choices for a real job. A first setup that reaches for one
-   of them has paid a download and a cold load to prove a wiring, which is exactly what this section is meant to
-   avoid.
+   A package that node-s specs do not offer is skipped and said; nothing in this table overrides the node. **What the small set deliberately leaves out:** the large effect and music packages on the same nodes (12.6 GB,
+   10 GB, 8.4 GB, 7.7 GB) and the 5.9 GB speech package. Those are work choices for a real job. A first setup that
+   reaches for one of them has paid a download and a cold load to prove a wiring, which is exactly what this section
+   is meant to avoid.
+
+   **A mid-size node — one that carries real work, not only a wiring proof.** Sizes below are the engine-s own
+   `size_bytes` read as **binary GiB**; the small set above prints that same field in decimal GB, so `1.68 GB` there
+   and `1.57 GiB` here are one package (`CHANGELOG.md` T-981). Every line is a suggestion; the node-s catalog outranks
+   it, and a package it does not offer is skipped and said.
+
+    | Role | Suggested package | Size | Status on this lane |
+    |---|---|---|---|
+    | **the multi-voice dialogue default** | `moss_ttsd_q8_0_codec_f16` | 12.15 GiB | **proven, and the one to suggest** — the checked-in two-voice scene rendered whole: 94.48 s of audio, its transcript **300 words against the script-s 300**, ending on the script-s last word; 18.4 s of wall per second of audio on a CPU node (2026-12-01) |
+    | the same family, one quant smaller | `moss_ttsd_q4_k_codec_f16` | 9.50 GiB | **proven, and refused as the default by what it did to the text** — same scene: 94.32 s of audio, but the take **stopped short of the script** (293 of 300 words, the last sentence broke mid-clause) and it sounded worse; 15.5 s/s, so it wins on wall only |
+    | the same family, one quant larger | `moss_ttsd_bf16_codec_f16` | 18.88 GiB | **installed 2026-12-01, not rendered here** — the run is `TODOS.md` part one item 176 |
+    | a voice from a description rather than a sample | `qwen3_tts_1_7b_voicedesign_q8_0` | 2.62 GiB | **installed 2026-12-01, not rendered here** — the voice-design session of the family whose `base` and `customvoice` packages this lane has proven |
+    | transcription | `qwen3_asr_1_7b_q8_0` | 2.30 GiB | **proven at 94 s** — 300 words out of a 300-word script, and it ended where the audio ended |
+    | transcription, full precision | `qwen3_asr_1_7b_f16` | 3.81 GiB | installed 2026-12-01, **unproven here** — the quality step for difficult audio, not a fix for a long transcript |
+    | isolating one voice out of a source | `voice_isolator_offline_f32` | 0.24 GiB | installed 2026-12-01, **unproven here** — the dedicated model for the pass `AGENTS.md` 5.14 keeps optional unless asked |
+    | separating two speakers | `mossformer2_ss_16k_f16` | 0.10 GiB | **proven** — the separator the diarization chain runs with |
+    | pulling music or vocals out of a mix | `bs_roformer_q8_0`, `mel_band_roformer_f16` | 0.16 / 0.43 GiB | the first installed, the second installed 2026-12-01 and unproven. **Both are MUSIC separators**, two weights at one job; neither is voice cleanup — that row is the isolator above |
+    | the effect, the music track | as in the small set | 1.57 / 3.34 GiB | **proven** |
+
+   **A full-size node — kept for work, and only for it.** `nemotron_transcribe_q4_k` 21.74 GiB (installed here,
+   **never run**: the multi-speaker series, `TODOS.md` part one item 178), `moss_tts_v15_bf16_codec_f16` 19.13 GiB,
+   `controlfoley_large_44k_q8_0` 11.69 GiB, `fish_drama3_q4_experts_q8_backbone` 22.91 GiB. What to keep **off a CPU
+   node** on size alone: `minimax_h3` 30.2, `firered_audio` 23.3, `ming3_audio` 18.8, `kugelaudio` 16.1,
+   `audio_flamingo` 15.4, `sam_audio` 14.3 GiB.
+
+   **What a bigger package costs before it renders anything — one measured pair, kept with its caveat.** On a CPU node
+   on 2026-12-01 the 9.50 GiB dialogue package cold-loaded in **327 s** and the 12.15 GiB one of the same family in
+   **2 460 s**. Do not read a curve into that: the smaller file had just been downloaded, so the page cache is the
+   likely difference, and these are one reading each. What it supports is the old rule — a cold load is paid per model
+   per endpoint, so reaching for a bigger quant is a setup decision, not a runtime one.
+
 5. **The wall on a long take is this plugin-s own.** An engine request from this plugin is a shell call, and since
    `CHANGELOG.md` T-912 it is run with **no deadline from the harness executor** (`onExpiry: 'none'`) and with this
    plugin-s own wall instead — `job_timeout_sec`, default 3600 s, Config range 30 … 7200, read with
@@ -242,10 +276,12 @@ recorded in `CHANGELOG.md` T-840:
 
 1. No model name, no address, no port, no count of slots, no statement about which machine is in play.
    Those are read (§2), and a document that carries them is wrong the next time the setup changes.
-   **The one exception is the suggested package set in §5 item 4**, at the operator-s word of 2026-11-24: this file
-   may name suggested packages **by role** and say what each costs. Nothing else in the package names a model, and
-   even here the node is the gate — a suggestion is not a choice, and a package that node does not offer is skipped
-   and said.
+   **The one exception is the suggested package sets in §5 item 4** — the small set added at the operator-s word of
+   2026-11-24, and the mid-size and full-size sets added at the operator-s word of 2026-12-01 ("revert the rule - that
+   makes no sense: we actually do suggest different sets of models for the setup in different sizes"). This file may
+   name suggested packages **by role and by the size of the machine that has to carry them**, and it says what each
+   costs and when it was measured. Nothing else in the package names a model, and even here the node is the gate — a
+   suggestion is not a choice, and a package that node does not offer is skipped and said.
 2. No version number and no target. Version targets live in `TODOS.md`.
 3. No promise that a first setup is fast. A three-minute generated take is a lane reservation, and with one
    resident model per endpoint it is the most expensive line in this file.

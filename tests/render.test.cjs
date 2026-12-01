@@ -2343,8 +2343,8 @@ function voidViolations(runtime) {
       { id: 'mo-0097', fn: 'stt', kind: 'model_install', status: 'ok', package_id: 'bs_roformer_q8_0', family: 'bs_roformer',
         created: born957 + 2000, queued_at: born957 + 2000, started: born957 + 2000, ended: 0,
         text: '', model: '', voice: '', output_path: '', file_path: '', endpoint_id: 'primary',
-        install: { id: 'bs_roformer_q8_0', state: 'complete', message: 'Done', downloaded_bytes: 171966464,
-          total_bytes: 171966464, progress_percent: 100, exit_code: 0, started_at_ms: born957,
+        install: { id: 'bs_roformer_q8_0', state: 'complete', message: 'Done', downloaded_bytes: 10195508192,
+          total_bytes: 10195508192, progress_percent: 100, exit_code: 0, started_at_ms: born957,
           finished_at_ms: born957 + 6570 },
         install_polling: true },
       { id: 'mo-0098', fn: 'tts', kind: 'model_install', status: 'queued', package_id: 'mossformer2_ss_16k_f16', family: 'mossformer2', endpoint_id: 'primary',
@@ -2366,10 +2366,21 @@ function voidViolations(runtime) {
     if (!tagTips957.every(function (t957t) { return /runs this install/.test(t957t) && /no audio slot/.test(t957t); }))
       throw new Error('an install tag does not say what an install row is: ' + tagTips957.join(' || ').slice(0, 200));
     const all957 = tree957.map(ownTxt).join(' \u00A7 ');
-    if (!/install bs_roformer_q8_0/.test(all957))
+    // T-985 contract change (2026-12-01, the operator on a live row): the verb in front of the package
+    // name is now the row-s own state in English, so a finished install reads `installed`.
+    if (!/installed bs_roformer_q8_0/.test(all957))
       throw new Error('the row does not name the package it installs: ' + all957.slice(0, 260));
-    if (!/engine: complete/.test(all957) || !/164 of 164 MB/.test(all957))
-      throw new Error('the engine-s own progress answer is not on the row: ' + all957.slice(0, 260));
+    // T-981 contract change (2026-12-01, the operator on a live row: "it doesn't show the actual full size you
+    // reported" — a 10.2 GB package printed 9723 MB). The fixture now carries the size of the install that day,
+    // and the row prints the shared byte formatter's stepped unit instead of a hand-rolled MB division.
+    // T-981 contract change, kept: the row prints the shared byte formatter-s stepped unit, not a hand-rolled
+    // MB division (the operator, 2026-12-01: "it doesn't show the actual full size you reported").
+    // T-985 contract change, same day (the operator: "no need to spam 'engine' or ' running' 'running'"): one
+    // state word per row, and the size printed once.
+    if (!/9\.5 GB/.test(all957))
+      throw new Error('a finished install row does not name its size in stepped units: ' + all957.slice(0, 260));
+    if (/engine: complete/.test(all957) || /of 9\.5 GB/.test(all957))
+      throw new Error('a finished install row repeats a state word or prints its bytes twice: ' + all957.slice(0, 260));
     // The length column of an install row is the span the engine itself reported for the install.
     const times957 = withCls(tree957, 'audio-play-row-time').map(ownTxt);
     if (times957[0] !== '0:07')
@@ -2384,6 +2395,65 @@ function voidViolations(runtime) {
     const btns957 = tree957.filter(function (b957) { return b957 && b957.type === 'button'; }).map(ownTxt);
     if (btns957.indexOf('\u25B6') >= 0) throw new Error('an install row offers a play button for audio it never produced');
     if (btns957.indexOf('retry') >= 0) throw new Error('an install row offers a retry');
+  });
+
+  await attempt('T-981 (2026-12-01, the operator on a live row, verbatim: "it should not print \"complete\" while \"downloading\""): a package-install row carries the engine-s OWN state word — a download in flight says running with its percent, and complete only when the engine says complete', function () {
+    // The numbers of the install this was reported on: 10 195 508 192 bytes, caught at 34 %.
+    const born981 = 1796094136673;
+    const rows981 = [
+      { id: 'mo-0146', fn: 'tts', kind: 'model_install', status: 'running', package_id: 'moss_ttsd_q4_k_codec_f16', family: 'moss_ttsd',
+        created: born981, queued_at: born981, started: born981, ended: 0,
+        text: '', model: '', voice: '', output_path: '', file_path: '', endpoint_id: 'primary',
+        install: { id: 'moss_ttsd_q4_k_codec_f16', state: 'running', message: 'Downloading moss_ttsd_q4_k_codec_f16.gguf (Xet)',
+          downloaded_bytes: 3435973837, total_bytes: 10195508192, progress_percent: 34, exit_code: -1,
+          started_at_ms: born981, finished_at_ms: 0 },
+        install_polling: true },
+    ];
+    const mark981 = shim.rt.created.length;
+    shim.renderComponent(seen.get('PlaylistPane').fn, plProps(rows981, T210_REG), { fresh: true, effects: false });
+    const all981 = shim.rt.created.slice(mark981).map(ownTxt).join(' \u00A7 ');
+    // T-985 contract change, same day (the operator, verbatim: "the download entries show as"
+    // "running 648s install moss_ttsd_bf16_codec_f16 10:48 engine: running · 44% · 8.5 GB of 19 GB -> change to"
+    // "something like: 648s - installing moss_ttsd_bf16_codec_f16 10:48 dl: 44% · 8.5 GB/19 GB"; "no need to spam"
+    // "'engine' or ' running' 'running'"). What this attempt was written for is kept — no `complete` while the
+    // engine is still downloading — in the shape that says the row-s state once.
+    if (!/installing moss_ttsd_q4_k_codec_f16/.test(all981))
+      throw new Error('a download in flight is not shown as installing: ' + all981.slice(0, 300));
+    if (/complete/.test(all981))
+      throw new Error('a row whose engine is still downloading says complete: ' + all981.slice(0, 300));
+    if (!/dl: 34%/.test(all981) || !/3\.2 GB\/9\.5 GB/.test(all981))
+      throw new Error('a running install row carries no dl percent, or byte counts that never step their unit: ' + all981.slice(0, 300));
+    if (/engine: running/.test(all981))
+      throw new Error('the row prints its own running state twice: ' + all981.slice(0, 300));
+  });
+
+  await attempt('T-985 (2026-12-01, the operator-s wording for an install row, verbatim: "no need to spam \"engine\" or \" running\" \"running\""): an install row prints the engine-s word only where it disagrees with the row, and a row with no bytes moving says what it will cost', function () {
+    const born985 = 1796131073187;
+    const rows985 = [
+      // Dispatched by this lane, not yet started by the engine-s own worker: our row is running, the engine
+      // still says queued. That difference is the one case the engine word exists for.
+      { id: 'mo-0153', fn: 'tts', kind: 'model_install', status: 'running', package_id: 'qwen3_tts_1_7b_base_bf16',
+        family: 'qwen3_tts', package_bytes: 4203169600, created: born985, queued_at: born985, started: 0,
+        ended: 0, text: '', model: '', voice: '', output_path: '', file_path: '', endpoint_id: 'primary',
+        install: { id: 'qwen3_tts_1_7b_base_bf16', state: 'queued', message: 'Waiting for model preparation worker',
+          downloaded_bytes: 0, total_bytes: 0, progress_percent: 0, exit_code: -1, started_at_ms: 0, finished_at_ms: 0 },
+        install_polling: true },
+      // Still behind the machine-s install line, and already knowing its size from the catalog.
+      { id: 'mo-0154', fn: 'tts', kind: 'model_install', status: 'queued', package_id: 'mel_band_roformer_f16',
+        family: 'mel_band_roformer', package_bytes: 461856768, created: born985 + 4000, queued_at: born985 + 4000,
+        started: 0, ended: 0, text: '', model: '', voice: '', output_path: '', file_path: '', endpoint_id: 'primary',
+        install: {}, install_polling: false,
+        model_op_wait: { machine: 'cpu1.test', job_id: 'mo-0151', package_id: 'moss_ttsd_bf16_codec_f16' } },
+    ];
+    const mark985 = shim.rt.created.length;
+    shim.renderComponent(seen.get('PlaylistPane').fn, plProps(rows985, T210_REG), { fresh: true, effects: false });
+    const all985 = shim.rt.created.slice(mark985).map(ownTxt).join(' \u00A7 ');
+    if (!/engine: queued/.test(all985))
+      throw new Error('an engine word that disagrees with the row-s own state was dropped: ' + all985.slice(0, 300));
+    if (!/install mel_band_roformer_f16/.test(all985) || !/440 MB/.test(all985) || !/behind mo-0151/.test(all985))
+      throw new Error('a parked install row does not say what it installs, what it will cost, and what it waits behind: ' + all985.slice(0, 300));
+    if (/dl:/.test(all985))
+      throw new Error('a row with no download in flight prints a dl line: ' + all985.slice(0, 300));
   });
 
   await attempt('T-342 guard (operator, live panel 2026-10-24, verbatim: "ap-0188 sounds good, the noise marker makes no sense to be displayed \u2026 why would we want to tag a new current file like ap-0188 with noise ?"): a marker is drawn only on a row that already existed when the marker was made', function () {

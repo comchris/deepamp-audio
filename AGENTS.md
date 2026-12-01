@@ -28,8 +28,10 @@ section 10.
 5. `docs/PROMPT_FIRST_SETUP.md` — **the doorway for a first setup.** A plugin that has just been mounted, a lane that
    has just been wired, a machine that has heard nothing from this package yet: that file carries the three test
    creations and their durations, the order they go in, how a model is chosen for each, and the local-engine routine
-   with what it needs and where it stops. It carries no model name, no address and no fleet state, and it is the
-   procedure an installing agent follows rather than a description of one machine.
+   with what it needs and where it stops. It names no address and carries no fleet state, and it is the
+   procedure an installing agent follows rather than a description of one machine. **What it DOES carry is the
+   suggested package set — by role and by the size of the machine that has to carry it, each with its cost and the
+   date it was measured** (its §5 item 4; the rule and its limit are in 5.2 below).
 6. `docs/` — the measured records and the section guides (section 10).
 7. `CHANGELOG.md` — completed cards, newest first. An id cited in a code comment resolves here.
 
@@ -153,6 +155,13 @@ browser keys are `deepamp:*`.
    refuses one the target endpoint's catalog does not list. Read it: `POST endpoint_models {fn,id}` — the verb is a
    POST because it goes and asks that engine and stores what it answered — or the
    engine's own `/v1/models`. This is a rule of this package, not a style preference.
+   **What it bars is prescribing a model for a dispatch — not suggesting packages at a setup** (the operator's word of
+   2026-12-01, verbatim: "revert the rule - that makes no sense: we actually do suggest different sets of models for
+   the setup in different sizes - verify"; the guide already carried such a set since 2026-11-24 and its own §7 named
+   the exception, which is what made the sentence above read as a ban). A setup guide may name a suggested set — by
+   role, by the size of the machine that must carry it, with each package-s cost, dated — and the node-s own catalog
+   stays the gate that outranks it. `docs/PROMPT_FIRST_SETUP.md` §5 item 4 is that set. A suggestion there is not a
+   choice: a package that node does not offer is skipped and said.
 3. **No fleet state in a document, dated or not.** Which slot is `primary`, which is held, what a catalog
    answers, whether a node's unit is running: read it in the session that needs it with
    `endpoint_registry`, `endpoint_health`, `endpoint_models`, `queue_status`. What a guide may carry is a

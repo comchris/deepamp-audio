@@ -967,6 +967,16 @@ function host(url, opts) {
   // A GET MEASURES (the host re-walks the takes directory on a read); a POST names a mode and/or max_bytes and
   // answers with the whole fresh state, and choosing auto_delete while the store is over the line answers with a
   // last_trim, because the host trims then and not later.
+  else if (/origin_policy/.test(u)) {
+    // T-983: the door now answers its Host half beside the origin half, and the Hosts it has actually been
+    // addressed as since boot — the row below prints both, so a person declares an authority from a measurement.
+    body = { ok: true, same_origin_only: true, wildcard: false, allowed: [], allowed_count: 0, bounded: false,
+      source: 'saved', refused_at_boot: [], writable: true,
+      listener: { protocol: 'http:', host: '127.0.0.1', port: 3080, origin: 'http://127.0.0.1:3080', read: true },
+      host_fence: { accepted: ['loopback', 'the listener address', 'every authority in allowed'],
+        hosts_seen: [{ host: '127.0.0.1:3080', count: 4 }, { host: '192.168.31.99:3080', count: 1 }], hosts_seen_max: 8 },
+      note: '' };
+  }
   else if (/takes_limit/.test(u)) {
     if (takesLimit449Missing) body = { ok: false, error: 'unknown route' };
     else if (method === 'GET') body = takesLimitAnswerStub449();
@@ -2464,13 +2474,20 @@ let shim_rt = null;
   const wild971 = oc971(r971a, 'all').pop();
   // Re-cut the same day on the operator's look at the live row (verbatim: "origin door — security -> rename
   // accordingly to what it is CORS... etc"). The row is named for the thing a person knows the word for.
+  // T-983 contract change (2026-12-01, the operator's ruling to build the Host fence and the CORS answer
+  // together): the row is no longer only about origins, so its words name both halves.
   check('T-971: Settings carries the CORS row as its own row, marked in colour as the security setting it is',
-    !!label971 && /^CORS — allowed origins/.test(String(label971.props.children))
+    !!label971 && /^CORS and Host — who may reach this lane/.test(String(label971.props.children))
     && label971.props.style.color === '#e6a70a',
     label971 ? { words: label971.props.children, color: label971.props.style.color } : 'no row');
   check('T-971: opening the section reads the door - the row states a policy rather than sitting empty',
     !!state971 && /only the page this plugin answers|allowed origins:|EVERY PAGE/.test(String(state971.props.children)),
     state971 && state971.props.children);
+  const hosts983 = r971a.filter(function (e983) { return e983.props && e983.props.className === 'audio-play-origin983-hosts'; }).pop();
+  check('T-983: the row says the Host is fenced too, names the address the listener reports, and prints the Hosts this lane has actually answered',
+    !!hosts983 && /the Host is fenced as well: loopback, 127\.0\.0\.1/.test(ownText(hosts983))
+    && /192\.168\.31\.99:3080/.test(ownText(hosts983)) && /preflight and body/.test(ownText(hosts983)),
+    hosts983 ? ownText(hosts983) : 'no host line');
   check('T-971: the wildcard control is the red one, and its hover says in one clause what it opens',
     !!wild971 && wild971.props.style.color === '#f85149'
     && /every page may drive this API/.test(String(wild971.props.title || '')),
