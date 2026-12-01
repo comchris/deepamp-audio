@@ -1219,6 +1219,8 @@ line and no restart are needed** — the read runs on demand. Read through `endp
 **Two things that look like faults and are not.** (1) A **cold probe is not a broken probe**: the read runs
 only when a door asks for it, and `endpoint_library` reports the *last* probe state — on a host that has never
 asked, it says 0 files while the directory is fine. A door that awaits the read (`pipelinesView`) answers it.
+**(Superseded for the default case by `CHANGELOG.md` T-986, 2026-12-01: nothing is probed at all unless a directory is
+declared, so there is no last-probe state to report.)**
 (2) `specs_source_commit` answers `''` for a plain copy: that field is derived from git, so only a real
 checkout at that tag can fill it. A copy that is not a checkout carries its provenance in a note beside it.
 
@@ -1228,10 +1230,12 @@ voice with Tone Color VC"; roles `tts`=tts/offline, `converter`=vc/offline), `cr
 (roles `translator`=asr, `tts`), and more, 994 bytes on one slot. Filed as `TODOS.md` item 145: a recipe is a
 second thing the capability bar would have to speak about before a row could run on one.
 
-**Corrected 2026-12-01 (`CHANGELOG.md` T-986): the specs half of that split needs no local copy.** The
-`family_params` map this section names is served on the engine's own index page (`/`), and the **family specs are
-inlined in that same page** — read on the live tts primary: 2 424 368 B carrying `capabilities` ×153 and
-`multi_speaker` ×5. So the family `capabilities` map, its category, its declared `tasks` / `modes` and a spec's
+**Corrected 2026-12-01 (`CHANGELOG.md` T-986): the specs half of that split needs no local copy.** The **family
+specs are inlined in the engine's own index page (`/`)** — read on the live tts primary: 2 424 368 B, 152 spec
+families, `capabilities` ×153, 479 package rows. That page carries **no family-params map at all**: the map-shaped
+`family_params` literal this section found in the 2026-10-07 capture is gone from the current build (zero hits), which
+is consistent with where the parameters moved — the per-model answer above. So the page is read for its specs alone,
+and the reader names that half (`sections.params: "none"`) instead of guessing it. So the family `capabilities` map, its category, its declared `tasks` / `modes` and a spec's
 package rows are read from the page of the endpoint being asked, through the same bounded transport and bounded
 literal parser: one read per endpoint per 10 minutes, 30 s for a record that answered nothing, paid only by the
 catalog doors — never by a dispatch and never at boot. `model_capabilities` answers a `capability_page` block naming
@@ -1239,7 +1243,10 @@ the page read, its age, its byte size and how many specs were in it. A local cop
 `specs_dir` declares one, and the source carries no path guess at all. The structured per-model answer stays the
 parameter source: it is smaller, it is structured, and it carries no page to parse. One parser fact came with it:
 the reader used to **sort** a family's `tasks`, which put `clone` before `tts` and would have made a package load
-ask the wrong session — declaration order is load-bearing, and the sort is gone.
+ask the wrong session — declaration order is load-bearing, and the sort is gone. A second parser fact came with the
+first live read: the fail-closed guard used to rest on finding a params map, and a map-free engine page tripped it. It
+now rests on the specs — a page naming no map anchor it can parse, or fewer than 40 spec families, is not an engine
+page and fails closed.
 
 ## The engine's package install is a server API that runs its own worker thread (measured 2026-11-29, **corrected the same day**)
 

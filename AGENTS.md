@@ -229,9 +229,10 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    bar reads, and it needs nothing installed on this side. What that answer does **not** carry is the family's
    `capabilities` map — the multi-voice capability among them — the family's category, its declared tasks and
    modes, and the packages its spec names. **Those come from the engine's own served page (`CHANGELOG.md` T-986,
-   2026-12-01): the `/` each endpoint serves carries that build's family-params map and its inlined `model_specs`,
-   so the record is version-matched to the endpoint it was read from and no copy has to be kept or re-copied on
-   this side.** The read is bounded (one page per endpoint per ten minutes, a byte ceiling, the same transport and
+   2026-12-01): the `/` each endpoint serves carries that build's inlined `model_specs` — and on an older build a
+   family-params map beside them — so the record is version-matched to the endpoint it was read from and no copy has
+   to be kept or re-copied on this side. A page carrying no map is read for its specs and says so
+   (`sections.params: "none"`); nothing is invented for the missing half.** The read is bounded (one page per endpoint per ten minutes, a byte ceiling, the same transport and
    parser as the parameter read), and it is paid only by the catalog doors — `endpoint_library`, `models_audit`,
    the pipeline view, a package load, a package install. **A dispatch pays it never**: a gate asks a record already
    held, a cold record is a no-answer and never a licence, and the refusal says which read is missing.

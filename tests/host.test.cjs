@@ -72,6 +72,13 @@ const SPEC_PAGE_986 = function (opts) {
   // The reader fails closed on a page that carries no family-params map, and it wants at least five
   // qualifying families, so the fixture carries its own map and one family the FILE fixtures do not.
   fams.push({ family: 'pageonly_tts', category: 'tts', tasks: ['tts'], display_name: 'Pageonly TTS', packages: [] });
+  // T-986: a map-free page is taken for an engine page only above the reader's spec-family floor, so the
+  // fixture can build a page on both sides of it.
+  for (var pn986 = 0; pn986 < (opts.padFamilies986 || 0); pn986++) {
+    fams.push({ family: 'padfam' + pn986 + '_tts', category: 'tts', tasks: ['tts'], display_name: 'Pad Family ' + pn986,
+      packages: [{ id: 'padfam' + pn986 + '_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Pad-GGUF', files: ['Pad-GGUF/pad' + pn986 + '.gguf'] }] });
+  }
   if (opts.installSeed953) fams.push(
     { family: 'installme_asr', category: 'speech_analysis', tasks: ['asr'], modes: ['offline'],
       display_name: 'Installme ASR', status: 'supported',
@@ -93,9 +100,13 @@ const SPEC_PAGE_986 = function (opts) {
     pmap[f.family] = [{ name: 'voice', type: 'string', label: 'Voice', required: false },
       { name: 'speed', type: 'number', label: 'Speed', default: 1, minimum: 0.5, maximum: 2.0, required: false }];
   });
-  return '<html><body>' + pad986 + '<script>const family_params = ' + lit986(pmap) + '; const specs = [' + fams.map(function (f) {
+  // T-986: opts.noParams986 builds the shape the live engine page actually has — the inlined specs and NO
+  // family-params map. The reader takes its specs and packages from such a page.
+  const specsLit986 = 'const specs = [' + fams.map(function (f) {
     return lit986(Object.assign({ schema_version: 3 }, f));
-  }).join(', ') + '];</script></body></html>';
+  }).join(', ') + ']';
+  if (opts.noParams986) return '<html><body>' + pad986 + '<script>' + specsLit986 + ';</script></body></html>';
+  return '<html><body>' + pad986 + '<script>const family_params = ' + lit986(pmap) + '; ' + specsLit986 + ';</script></body></html>';
 };
 
 
@@ -13250,14 +13261,33 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       perfE248 >= 1 && perf248(E248.bag).length === perfE248, { after_add: perfE248, after_read: perf248(E248.bag).length });
 
     const t248 = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.slice(0, 640000) }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
-    ok('T-248a: a page cut mid-map answers source:"unknown" + families:{} + sections.params:"unknown" — NOT a partial record built from the half that still parses',
-      t248.source === 'unknown' && Object.keys(t248.families || {}).length === 0 && (t248.sections || {}).params === 'unknown' && /no family-params map/.test(String(t248.reason)),
-      { source: t248.source, reason: t248.reason, sections: t248.sections });
+    const t248b = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.slice(0, 118000) }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
+    // (T-986 contract change 2026-12-01: measured on a live engine page — 2 424 368 B carrying its specs and NO
+    // family-params map. A page whose map cannot be read is therefore read for its specs, and its params half is
+    // named as none rather than guessed; nothing is invented. The fail-closed guard keeps full force on a page
+    // carrying neither, pinned in the second half here.)
+    ok('T-248a (T-986 contract change): a page cut mid-map is read for the specs it carried — source "bundle", sections.params:"none", counts.params 0, and not one invented parameter on any family',
+      t248.source === 'bundle' && (t248.sections || {}).params === 'none' && (t248.counts || {}).params === 0
+      && (t248.counts || {}).specs > 0 && Object.keys(t248.families || {}).length > 0
+      && Object.keys(t248.families || {}).every(function (k248t) { return !((t248.families[k248t] || {}).params || []).length; }),
+      { source: t248.source, reason: t248.reason, sections: t248.sections, counts: t248.counts });
+    ok('T-248a: a page carrying neither a readable map nor a readable spec still answers source:"unknown" + families:{} + sections.params:"unknown" — NOT a partial record built from the half that still parses',
+      t248b.source === 'unknown' && Object.keys(t248b.families || {}).length === 0 && (t248b.sections || {}).params === 'unknown' && /no family-params map/.test(String(t248b.reason)),
+      { source: t248b.source, reason: t248b.reason, sections: t248b.sections });
     ok('T-248a: an UNKNOWN answer is cached with the SHORT ttl (30 s), not the 10-minute one (a dead engine is not hammered, a live one is not re-read per call)',
-      (t248.cache || {}).ttl_ms === 30000, t248.cache);
+      (t248b.cache || {}).ttl_ms === 30000, t248b.cache);
     const s248 = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.replace('{maya1:[{name:', '{maya1:{name:') }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
-    ok('T-248a: stripping the structural marker (the map is still in the page, the anchor is gone) answers UNKNOWN — the reader does not fall back to guessing',
-      s248.source === 'unknown' && Object.keys(s248.families || {}).length === 0, { source: s248.source, reason: s248.reason });
+    const s248b = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.replace('{maya1:[{name:', '{maya1:{name:')
+      .replace(/schema_version\s*:\s*1\s*,\s*family\s*:\s*"/g, 'not_a_spec:1,not_family:"') }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
+    // (T-986 contract change 2026-12-01: the page an engine serves carries its specs and no family-params map at all,
+    // so a broken map is no longer an unreadable page — its specs are read and its params half is NAMED as none, never
+    // invented. The fail-closed half is kept on the same page with no readable spec in it.)
+    ok('T-248a (T-986 contract change): stripping the structural marker reads the page for its specs with sections.params:"none" and NO invented parameter on any family; the same page with no readable spec is still UNKNOWN with families:{}',
+      s248.source === 'bundle' && (s248.sections || {}).params === 'none' && Object.keys(s248.families || {}).length > 0
+      && (s248.counts || {}).params === 0
+      && Object.keys(s248.families || {}).every(function (k248x) { return !((s248.families[k248x] || {}).params || []).length; })
+      && s248b.source === 'unknown' && Object.keys(s248b.families || {}).length === 0,
+      { source: s248.source, sections: s248.sections, counts: s248.counts, b_source: s248b.source, b_reason: s248b.reason });
     // ---- T-781 (2026-11-11): the engine's per-model parameter table is read as its own shape ----
     const TBL781 = JSON.stringify({ object: 'list', pad: 'x'.repeat(1200), data: [
       { id: 'qwen3-tts', family: 'qwen3_tts', task: 'tts', params: [
@@ -13452,6 +13482,40 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248a: a page over the 4 MiB cap is UNKNOWN naming the cap (no truncated-and-hoped parse of a partial page)',
       o248.source === 'unknown' && /over the 4194304 byte cap/.test(String(o248.reason)), o248.reason);
 
+    // T-986 (2026-12-01): the page a live engine serves carries its inlined specs and NO family-params map at
+    // all (measured on the primary tts slot: 2 424 368 B, 126 spec rows, no `family_params` literal). The reader
+    // takes the specs from such a page; the fail-closed guard stays for a page carrying neither.
+    const SP986 = SPEC_PAGE_986({ capsSpecSeed645: true, castSpecSeed904: true, noParams986: true, padFamilies986: 45 });
+    ok('T-986: the specs-only fixture page carries specs and no family-params map',
+      !/family_params/.test(SP986) && (SP986.match(/schema_version/g) || []).length >= 40 && SP986.length > 4096,
+      { bytes: SP986.length, specs: (SP986.match(/schema_version/g) || []).length });
+    const NP986 = mkCap248({ capabilityPage: SP986 });
+    const npLib986 = JSON.parse((await call(NP986.api, '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
+    const npCap986 = JSON.parse((await call(NP986.api, '/api/deepamp/model_capabilities?fn=tts&model=vibecast-tts', 'GET')).body);
+    const npEnd986 = (npLib986.endpoints || [])[0] || {};
+    ok('T-986: a served page carrying specs but no family-params map is still read for its specs — the catalog counts and the page record come from it',
+      npEnd986.catalog_readable === true && npEnd986.catalog_specs >= 5 && npEnd986.catalog_packages >= 5
+      && npCap986.ok === true && !!npCap986.capability_page && npCap986.capability_page.read === true
+      && npCap986.capability_page.specs >= 5 && npCap986.capability_page.bytes > 0,
+      { lib: { readable: npEnd986.catalog_readable, specs: npEnd986.catalog_specs, packages: npEnd986.catalog_packages,
+        source: String(npEnd986.catalog_source || '').slice(0, 90) }, page: npCap986.capability_page });
+    const few986 = JSON.parse((await call(mkCap248({ capabilityPage: SPEC_PAGE_986({ noParams986: true }) }).api,
+      '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
+    const fewEnd986 = (few986.endpoints || [])[0] || {};
+    ok('T-986: a map-free page naming only a handful of spec families is not taken for an engine page — it fails closed',
+      fewEnd986.catalog_readable === false && fewEnd986.catalog_specs === 0
+      && /no family-params map in the served page/.test(String(fewEnd986.catalog_note)),
+      { families: (SPEC_PAGE_986({ noParams986: true }).match(/schema_version/g) || []).length,
+        note: String(fewEnd986.catalog_note || '').slice(0, 120) });
+    const NB986 = mkCap248({ capabilityPage: '<html><body>' + 'engine page filler, the kind a served page carries '.repeat(900)
+      + '<script>const junk = { a: 1 };</script></body></html>' });
+    const nbLib986 = JSON.parse((await call(NB986.api, '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
+    const nbEnd986 = (nbLib986.endpoints || [])[0] || {};
+    ok('T-986: a page carrying neither a family-params map nor specs still fails closed — the guard did not loosen',
+      nbEnd986.catalog_readable === false && nbEnd986.catalog_specs === 0 && nbEnd986.catalog_packages === 0
+      && /no family-params map in the served page/.test(String(nbEnd986.catalog_note)),
+      { readable: nbEnd986.catalog_readable, note: String(nbEnd986.catalog_note || '').slice(0, 120) });
+
     const R248 = mkCap248({ capabilityPage: fixPage248 });
     const bad248 = [
       await call(R248.api, '/api/deepamp/model_capabilities?fn=nope', 'GET'),
@@ -13610,20 +13674,26 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-252: a page bigger than the 4 MiB cap ON DISK is UNKNOWN naming the cap, even when curl did not abort it (the guard reads the file, not just the exit code)',
       f252.body.source === 'unknown' && /page over the 4194304 byte cap/.test(String(f252.body.reason)) && (f252.body.page || {}).bytes === 5 * 1024 * 1024,
       { reason: f252.body.reason, page: f252.body.page });
-    const mid252 = byteSlice252(fix252, 640000);
+    const mid252 = byteSlice252(fix252, 118000);
     const midBytes252 = Buffer.byteLength(mid252, 'utf8');
     const O252 = mk252({ capabilityPage: mid252 });
     const o252 = await cap252(O252);
-    ok('T-252: the guard runs BEFORE the parser, not instead of it — a page delivered whole (reported == delivered) and above the floor still reaches capBuildRecord and still answers "no family-params map in the served page" (the T-248a parser contract is untouched)',
+    // (T-986 contract change 2026-12-01: the slice moved. A page carrying its specs but no readable map is now read
+    // for its specs, so this pin — the parser must still run after the truncation guard — cuts before the first
+    // spec as well as before the map. Same guard, same parser reason.)
+    ok('T-252 (T-986 contract change): the guard runs BEFORE the parser, not instead of it — a page delivered whole (reported == delivered) and above the floor still reaches capBuildRecord and still answers "no family-params map in the served page" (the T-248a parser contract is untouched)',
       o252.body.source === 'unknown' && /no family-params map in the served page/.test(String(o252.body.reason)) && midBytes252 >= 100000 && O252.bag.capabilityFiles.length === 1,
       { reason: o252.body.reason, bytes: midBytes252 });
 
     // 4. NO TEMP FILE SURVIVES — success, parse failure, truncation, non-2xx, timeout, curl failure, thrown read.
     ok('T-252: after a SUCCESSFUL read no temp file survives (the -o path is gone from the fake fs)',
       A252.bag.capabilityFiles.length === 1 && left252(A252.bag).length === 0 && A252.bag.fsMap[tmpA252] === undefined, { created: A252.bag.capabilityFiles.length, leftovers: left252(A252.bag), tmp: tmpA252 });
-    const K252 = mk252({ capabilityPage: fix252.replace('{maya1:[{name:', '{maya1:{name:') });
+    const K252 = mk252({ capabilityPage: fix252.replace('{maya1:[{name:', '{maya1:{name:')
+      .replace(/schema_version\s*:\s*1\s*,\s*family\s*:\s*"/g, 'not_a_spec:1,not_family:"') });
     const k252 = await cap252(K252);
-    ok('T-252: a page that reaches the parser and fails there (the broken marker) answers with the PARSER reason and leaves no temp file',
+    // (T-986 contract change 2026-12-01: with the map optional a broken marker alone no longer fails the parser, so
+    // this fixture breaks the marker AND strips the spec anchors — the page then holds nothing the parser can read.)
+    ok('T-252 (T-986 contract change): a page that reaches the parser and fails there (the broken marker, no spec anchor left) answers with the PARSER reason and leaves no temp file',
       k252.body.source === 'unknown' && /no family-params map/.test(String(k252.body.reason)) && K252.bag.capabilityFiles.length === 1 && left252(K252.bag).length === 0,
       { reason: k252.body.reason, leftovers: left252(K252.bag) });
     ok('T-252: a truncation-guarded read created a temp file and left none behind',
