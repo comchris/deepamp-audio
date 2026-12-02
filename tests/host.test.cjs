@@ -9482,9 +9482,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(30);
     await addE(E.api, { fn: 'tts', url: 'http://10.0.0.20:8963', models: ['moss_ttsd'] });
     const e1m = J(await call(E.api, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'e-1' }));
-    ok('T-188: an EMPTY /v1/models answer is not an answer — the cached answer is kept and the response says so',
-      e1m.ok === false && /empty answer is not an answer/.test(e1m.error || '')
-      && JSON.stringify(e1m.endpoint.models) === '["moss_ttsd"]', e1m.error);
+    // (T-987 contract change 2026-12-02) The operator on a defaults-restored node: "GET /v1/models ->
+    // {"object":"list","data":[]} <- that engine declares nothing at all right now". An engine answering
+    // with no models has answered, so the empty list replaces what the entry declared.
+    ok('T-188 (T-987 contract change): an EMPTY /v1/models answer replaces what the entry declared, and the answer says the engine declares nothing',
+      e1m.ok === true && /answered with no models/.test(e1m.note || '')
+      && JSON.stringify(e1m.endpoint.models) === '[]', { note: e1m.note, models: e1m.endpoint.models });
     const mNoId = await call(E.api, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts' });
     ok('T-188: endpoint_models with no id is a 400 naming id', mNoId.code === 400 && /id/.test(J(mNoId).error || ''), mNoId.code);
 
@@ -12444,25 +12447,28 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-243: endpoint_models is still POST-only (GET is 405, for the primary too)',
       (await call(A243.api, '/api/deepamp/endpoint_models?fn=tts&id=primary', 'GET')).code === 405);
 
-    // ---- D. an EMPTY engine answer never overwrites a good cached answer ----
+    // ---- D. an EMPTY engine answer IS an answer (T-987 contract change) ----
+    // The operator, 2026-12-02, on a defaults-restored node: "GET /v1/models ->
+    // {"object":"list","data":[]} <- that engine declares nothing at all right now". An engine
+    // answering with no models has answered; only a read that got nothing back keeps a cached list.
     const D243 = mk243();
     await tick(30);
     const dGood = await verb243(D243, 'endpoint_models', { fn: 'tts', id: 'primary' });
     const dAt = cap243(dGood.endpoint).at;
     D243.bag.opts.modelsPayload = { object: 'list', data: [] };
     const dEmpty = await verb243(D243, 'endpoint_models', { fn: 'tts', id: 'primary' });
-    ok('T-243: an EMPTY engine answer on the primary is not an answer — the cached answer is kept and the response says so (mirrors endpoint_models_empty for a registry entry)',
-      dEmpty.ok === false && /gave no model list — an empty answer is not an answer/.test(dEmpty.error || '')
-      && /the cached capability answer was kept \(45 model\(s\), source engine, at /.test(dEmpty.error || '')
-      && cap243(dEmpty.endpoint).n === 45 && cap243(dEmpty.endpoint).at === dAt,
-      dEmpty.error);
-    ok('T-243: the empty primary read is recorded as endpoint_models_empty with id "primary" (the same perf event a registry entry gets)',
-      perf243(D243, 'endpoint_models_empty').length === 1 && /"id":"primary"/.test(perf243(D243, 'endpoint_models_empty')[0]),
-      perf243(D243, 'endpoint_models_empty').length);
+    ok('T-243 (T-987 contract change): an EMPTY engine answer on the primary replaces the cache and the answer says the engine declares nothing',
+      dEmpty.ok === true && /answered with no models/.test(dEmpty.note || '')
+      && cap243(dEmpty.endpoint).n === 0 && cap243(dEmpty.endpoint).at >= dAt,
+      { note: dEmpty.note, n: cap243(dEmpty.endpoint).n });
+    ok('T-243 (T-987): an empty answer is recorded as endpoint_models_empty_answer, not as a failed read',
+      perf243(D243, 'endpoint_models_empty_answer').length === 1 && /"id":"primary"/.test(perf243(D243, 'endpoint_models_empty_answer')[0]),
+      perf243(D243, 'endpoint_models_empty_answer').length);
     D243.bag.opts.modelsFail = true;
     const dDown = await verb243(D243, 'endpoint_models', { fn: 'tts', id: 'primary' });
-    ok('T-243: an UNREACHABLE engine keeps the cached answer too (curl exit 7 is not an answer)',
-      dDown.ok === false && cap243(dDown.endpoint).n === 45 && cap243(dDown.endpoint).at === dAt, dDown.error);
+    ok('T-243 (T-987): an UNREACHABLE engine keeps whatever the LAST ANSWER was (curl exit 7 is not an answer) — and after an empty answer that is an empty list',
+      dDown.ok === false && /gave no answer/.test(dDown.error || '')
+      && cap243(dDown.endpoint).n === cap243(dEmpty.endpoint).n && cap243(dDown.endpoint).at === cap243(dEmpty.endpoint).at, dDown.error);
     delete D243.bag.opts.modelsFail;
     D243.bag.opts.modelsPayload = WIRE243;   // the engine comes back with its real list
     const dAgain = await verb243(D243, 'endpoint_models', { fn: 'tts', id: 'primary' });
@@ -12555,8 +12561,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     I243.bag.opts.modelsPayload = { object: 'list', data: [] };
     const iGmEmpty = J243(await call(I243.api, '/api/deepamp/get_models?fn=tts', 'GET'));
     const iAfter2 = await reg243(I243, 'tts');
-    ok('T-243: an EMPTY get_models answer does not overwrite the primary\'s cached answer (the fn catalog still goes stale, the endpoint answer does not get erased)',
-      iGmEmpty.models.length === 0 && cap243(iAfter2.primary).n === 45 && cap243(iAfter2.primary).at === cap243(iAfter.primary).at,
+    // (T-987 contract change 2026-12-02) Both halves now carry the same empty answer: the fn catalog and
+    // the primary-s capability answer. Keeping 45 rows an engine no longer declares is the fault this fixes.
+    ok('T-243 (T-987 contract change): an EMPTY get_models answer replaces the primary-s cached answer too — the engine said it has none',
+      iGmEmpty.models.length === 0 && cap243(iAfter2.primary).n === 0 && cap243(iAfter2.primary).at >= cap243(iAfter.primary).at,
       { gm: iGmEmpty.models.length, primary: cap243(iAfter2.primary).n });
     const I243t = mk243();
     await tick(30);
@@ -21454,7 +21462,8 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
         const src490 = require('fs').readFileSync(LIB, 'utf8');
         return /function loadedModelIds490\(models\)/.test(src490)
           // (T-986 contract change 2026-12-01) the projection carries the lane and the slot it was read from.
-          && /loadedModelIds490\(modelsOf\(docM[^)]*\)\)/.test(src490) && /loadedModelIds490\(modelsOf\(pDoc[^)]*\)\)/.test(src490)
+          // (T-987 contract change 2026-12-02) the projection reads the rows of that one answer, held in a local.
+          && /loadedModelIds490\(rowsM \|\| \[\]\)/.test(src490) && /loadedModelIds490\(pRows \|\| \[\]\)/.test(src490)
           && /entryM\.loaded_models = loadedM490/.test(src490)
           && /primaryLoaded490\[gM\.fn === 'stt' \? 'stt' : 'tts'\]/.test(src490)
           && /loaded_models: \(e\.loaded_models \|\| \[\]\)\.slice\(\)/.test(src490);
@@ -26283,12 +26292,12 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       r3.status === 'ok' && loads745(C745.bag).length === 2 && q4.mgmt_disabled.tts === true,
       { row: r3.status, load_calls: loads745(C745.bag).length, mgmt_disabled: q4.mgmt_disabled });
 
-    // (e) an empty answer is not an answer.
+    // (e) an empty answer is an answer, but it proves nothing about model management.
     ANSWER745 = EMPTY745;
     const rd2 = await slotRead745();
     const q5 = await q745();
-    ok('T-745 (e): the same read answering with no model list clears nothing — an empty answer is not an answer',
-      rd2.ok === false && /gave no model list/.test(String(rd2.error)) && q5.mgmt_disabled.tts === true
+    ok('T-745 (e) (T-987 contract change): a read answering with no model list clears nothing — the 403 memory stays — while the read itself succeeds',
+      rd2.ok === true && q5.mgmt_disabled.tts === true
       && mem745(C745.bag).length === 1, { read: rd2.ok, mgmt_disabled: q5.mgmt_disabled, records: mem745(C745.bag).length });
 
     // (f) a read that never got an answer is not an engine answer either.
