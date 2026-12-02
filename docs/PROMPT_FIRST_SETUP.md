@@ -140,6 +140,15 @@ recorded in `CHANGELOG.md` T-840:
    `models` array is refused unless `ui_management` is enabled** — the engine's own answer says so.
    `ui_management` on a build that has the native model manager lets a server run with no models declared
    and install them later.
+   **That pair — an empty `models` array plus `ui_management: true`, with the node's own model directory named on
+   the unit's `ExecStart` — is the vanilla shape this guide recommends, and it carries no hand-written model rows.**
+   With it `GET /v1/models` answers an empty list at boot: that door lists the models **registered** in that process
+   (a config row, or a package loaded by id since the boot), and an empty answer is the engine answering, not a
+   broken engine. What lists the node's packages is the catalog door — `endpoint_library {fn, id}` answers the catalog
+   and every package installed under that root — and `load_model {package_id}` is what turns one of them into a model
+   this lane can be given. Measured across four units on 2026-12-02, the day every hand-written row came out of this
+   fleet's configs: each unit booted with `models: 0`, the catalog door answered 88 installed packages on one node
+   and 25 on the other, and one load per unit made that model appear in `/v1/models`.
    **The same door is what makes a clone or a convert possible at all.** A voice sample is staged to the engine
    with `POST /v1/ui/upload`, and that route is served only while the engine runs with its WebUI on **or** with
    `--ui-management` on; with neither, the engine answers `UI uploads are disabled`, the sample never gets there,
@@ -147,8 +156,16 @@ recorded in `CHANGELOG.md` T-840:
    clone turns one of the two on — and a setup that will not can leave both off.
 3. **Model root.** With `ui_management` on, the model root defaults to **`<directory of the binary>/models`**,
    and the server **fails at boot if a file sits at that path** ("cannot create directories: Not a
-   directory"). Measured on a checkout where `build/bin/models` was a 0-byte file. The root can be moved at
-   runtime by the engine's own models-root verb; it is not a plugin setting.
+   directory"). Measured on a checkout where `build/bin/models` was a 0-byte file.
+   **Name the node's own model directory on the unit's `ExecStart` as `--models-root <dir>`.** The engine's own flag
+   help calls it "default WebUI models folder; overrides config models_root", so one argument on the unit is the
+   whole setting and the server config stays free of machine-specific paths; `models_root` in that node's JSON is the
+   other vanilla place, and a unit needs one of the two, not both. **No helper script belongs in this step.** A
+   start-up hook that POSTs `/v1/ui/models-root` after the unit is up moves the same fact to a second place and adds
+   a silent failure mode — a start where the hook does not run leaves the node on the default root, and the boot
+   still looks healthy. The check that the argument answered is the engine's own read: `GET /v1/ui/models-root`
+   answers the current root, the startup default and `is_default`, and `is_default: true` means the node is running on
+   what the unit told it. The root can still be moved at runtime by that verb; it is not a plugin setting either way.
    **A shared network path for models is an installation choice, not a requirement, and an installing agent should
    treat it as optional.** The engine reads its models from its own model root, and that root defaults to a directory
    beside the binary on that machine. A mount that several nodes read — the shape this fleet runs, where one downloaded
@@ -164,7 +181,9 @@ recorded in `CHANGELOG.md` T-840:
    cost **before** paying — it answers `size_bytes`, `installed` and `version_state` from the download source, and
    it answers for packages that are not on the machine too; `install <id> --models-root <root> --dry-run`; then
    `--check` to verify the remote files without downloading, then the install itself, with `--progress` when the
-   download is worth watching; `clean-partial` if a download broke. Then `POST endpoint_models {fn,id}` — a model
+   download is worth watching; `clean-partial` if a download broke. Then `POST load_model {fn, package_id,
+   endpoint_id}` — with no hand-written row in that node's config an installed package is **not yet a model**: the
+   load is what registers it in that process, and `POST endpoint_models {fn,id}` is the read that shows it. A model
    the engine has never been told about is not a model this plugin can be given.
    **Which packages: the sets this package suggests, by role and by the size of the machine that has to
 carry them.** The node-s own spec directory is the authority for
@@ -324,8 +343,9 @@ This section is the route, and the two walls on it, both measured that evening.
    it. Ask the slot you mean to install on.
 
 
-5. **Name the engine's model root in the server config, and own the directories it writes.** Left unset, the key
-   `models_root` defaults to a `models` directory **beside the executable** — on a service that is not where its models
+5. **Name the engine's model root — on the unit's `ExecStart` as `--models-root <dir>`, or as `models_root` in that
+   unit's server config — and own the directories it writes.** Left unset in both places, the root defaults to a
+   `models` directory **beside the executable** — on a service that is not where its models
    live, and the two halves of the engine disagree about where a package goes. This is a read, not a guess: the engine
    prints the root it chose at boot, in its own startup log. The consequence reaches this plugin directly: on a slot
    whose config named no model root, the plugin's per-slot library read answered that the store was unreadable, and
@@ -352,16 +372,19 @@ This section is the route, and the two walls on it, both measured that evening.
    being turned away. The engine itself refuses a second install of the *same* package while one is running.
    **The door is per unit, not per node.** Each unit's own server JSON decides whether it serves an install: one
    unit on a CPU node answered `ui_management: false` — no door — while its sibling on the SAME machine answered
-   `true`. So an agent that wants both lanes of a machine to install sets `ui_management` **and** `models_root` in
-   **each** unit's config, taking a config copy first and restarting that unit (the unit is normally not in use; say
+   `true`. So an agent that wants both lanes of a machine to install sets `ui_management` in **each** unit's config and names the
+   model root on **each** unit's `ExecStart`, taking a config copy first and restarting that unit (the unit is normally not in use; say
    which unit, which node, and that the restart drops its loaded models). And the install line this plugin keeps is
    **per machine**: an install asked on one lane waits behind an install running on the other lane of the same host,
    measured with two packages on the two units of one node. **A node's units share a binary and a model root but not a config**, so an engine update or a key wanted on
    both lanes means each unit of that node gets its own edit and its own restart, and every slot on that node is
    re-read afterwards (`AGENTS.md` 5.15).
-   Once the files are on disk, the package becomes a live model with one load request naming an id, the **absolute** path to the package
-   file, and the family, task and mode — a path relative to the model root does not resolve, it resolves against the
-   executable's directory. The engine then answers that model as loaded, listed, and usable.
+   Once the files are on disk, the package becomes a live model with **one load request naming the package id and
+   nothing else** — `POST load_model {fn, package_id, endpoint_id}`. The engine's package resolver supplies the file,
+   the family and the session options from the package, and a body naming a path beside a package id is refused by the
+   engine (`CHANGELOG.md` T-870, T-871). Only where no package is readable does a caller name the file and family
+   itself, and then the path must be **absolute** — a relative one resolves against the executable's directory, not
+   the model root. The engine then answers that model as loaded, listed, and usable.
    **And the engine never supplies the session.** Its package resolver fills the file, the family and the option maps
    at load, and leaves the task at its config default, which is `tts`; a load naming an ASR package and no task is
    built as a tts session and that family's own loader refuses it — measured 2026-11-29 as
