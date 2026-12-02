@@ -125,6 +125,13 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## `endpoint_models` answers both halves: what an engine registers, and what its node has installed (T-993)
+
+1. **The fault.** On the vanilla shape (this fleet's four units since T-988) a restarted unit answers `GET /v1/models` with `[]` while its own package census answers **88 installed / 88 loadable** (GPU) and **25 / 25** (CPU). The picker, `slot_models` and the dispatch bar all read the first number only, so a node with 88 packages on it looked empty — measured live 2026-12-02 (`TODOS.md` item 225, the operator's "can't we just ignore it and use the package listing ?").
+2. **What changed.** One read, both halves, with a state word per row: `resident` (the engine holds it now) / `registered` (in that process's list, not resident — an entry survives an idle unload) / `installed_not_loaded` (a package on the node that process was never told about), plus `registered_not_resident` where a package is both. The package half rides the cached census read `endpoint_library` already makes; `packages:false` on the verb skips it, and a census that came back `pending` or `unavailable` is carried as such rather than shown as zero. Ids are matched **exactly** — nothing by family or file name (operator ruling 2026-12-03).
+3. **Measured.** `host` **2 914 → 2 919 pass, 0 fail**: five new pins (empty engine answer plus four installed packages; the answer naming which half is which; a loaded package leaving the not-loaded half; registered-but-unloaded as its own state; `packages:false` paying no census call). Nothing dropped.
+4. **State:** SHIPPED — host half, live on the operator's restart. The dispatch fallback and the panel face are the next cards (T-994 on).
+
 ## A refused model load now says what session this side asked for (T-990)
 
 1. **Found by the live check after T-989 went live.** A load the engine turned down answered `{"ok":false,"error":"load failed: Kitten TTS only supports tts tasks"}` with **no session field at all** — the engine named the task it wanted, and nothing on the answer said which word we had sent. The lane record carried the pair; the caller-facing answer did not.

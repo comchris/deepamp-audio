@@ -2025,6 +2025,53 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     CPEND.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).map(function (c) { return String(c).slice(0, 90); }));
   CPEND.bag.release();
 
+  // ---- T-993 (2026-12-03): one read answers BOTH halves of "what can this slot do" (TODOS 225). A vanilla
+  // unit — no config rows, model root on the unit — answers an EMPTY /v1/models, and its own package census
+  // answers four installed packages. Before this the first number was all any picker or dispatch bar ever saw.
+  const CAV993 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true, modelsPayload: { object: 'list', data: [] } });
+  mod.apply(CAV993.ctx);
+  await tick(40);
+  const apiAv993 = CAV993.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const avEmpty993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  ok('T-993: an engine answering no models still answers what its node can do — the package half arrives beside the empty answer, each row with a state word',
+    avEmpty993.ok === true && /answered with no models/.test(avEmpty993.note || '')
+    && !!avEmpty993.availability && avEmpty993.availability.models_registered === 0
+    && avEmpty993.availability.models_resident === 0
+    && avEmpty993.availability.packages_state === 'complete'
+    && avEmpty993.availability.packages_installed === 4
+    && avEmpty993.availability.not_loaded_total === 4
+    && avEmpty993.availability.not_loaded.length === 4
+    && avEmpty993.availability.not_loaded.every(function (r993) { return r993.state === 'installed_not_loaded' && !!r993.package_id && typeof r993.size_bytes === 'number'; }),
+    { availability: avEmpty993.availability });
+  ok('T-993: the answer says in its own words which half is which, so the registered list is never read as the capability of the node',
+    /config rows plus packages loaded by id since it booted/.test(String(avEmpty993.availability.list_note))
+    && /exactly/.test(String(avEmpty993.availability.id_match_note)), avEmpty993.availability);
+  CAV993.bag.opts.modelsPayload = { object: 'list', data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts', mode: 'offline' }] };
+  const avOne993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  ok('T-993: a package the engine lists as loaded leaves the not-loaded half — matched on the package id exactly, and its row state says resident',
+    avOne993.availability.models_registered === 1 && avOne993.availability.models_resident === 1
+    && avOne993.availability.model_states.length === 1 && avOne993.availability.model_states[0].state === 'resident'
+    && avOne993.availability.not_loaded_total === 3
+    && !avOne993.availability.not_loaded.some(function (r993) { return r993.package_id === 'qwen3_tts_1_7b_base_q8_0'; }),
+    { availability: avOne993.availability });
+  CAV993.bag.opts.modelsPayload = { object: 'list', data: [{ id: 'nested_tts_q8_0', loaded: false, task: 'tts' }] };
+  const avReg993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  ok('T-993: registered-but-unloaded is its own state — an entry that survives an idle unload is not a model the node holds now, and it is not a package it never heard of either',
+    avReg993.availability.models_registered === 1 && avReg993.availability.models_resident === 0
+    && avReg993.availability.model_states[0].state === 'registered'
+    && avReg993.availability.not_loaded.some(function (r993) { return r993.package_id === 'nested_tts_q8_0' && r993.state === 'registered_not_resident'; })
+    && avReg993.availability.not_loaded.some(function (r993) { return r993.package_id === 'update_pkg' && r993.state === 'installed_not_loaded'; }),
+    { availability: avReg993.availability });
+  const avSizesBefore993 = CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length;
+  const avSkip993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary', packages: false })).body);
+  ok('T-993: packages:false skips the census read outright — a caller polling the list does not pay the engine\'s census job for it, and the answer says the half was not read',
+    avSkip993.ok === true && avSkip993.availability.packages_state === 'not_read'
+    && avSkip993.availability.packages_installed === null
+    && /not read on this call/.test(String(avSkip993.availability.packages_note))
+    && CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length === avSizesBefore993,
+    { availability: avSkip993.availability });
+  CAV993.bag.release();
+
   const CALW = makeCtx({ fastTimers: true, audit: true, auditSizesAlwaysPending: true });
   mod.apply(CALW.ctx);
   await tick(40);
