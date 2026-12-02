@@ -117,6 +117,14 @@ checked rather than assumed:
 3. **Measured on four units the same day**, after every hand-written model row came out of this fleet-s configs (the operator-s ruling that opens `TODOS.md` items 221): each unit boots `models: 0` with `is_default: true` on its own root; the catalog door answers **88 installed packages on the GPU node and 25 on the CPU node**, with `configured_total: 0` and every mismatch list empty; one load per unit made that model appear in `/v1/models`, and a short transcription through the vanilla shape came back word-for-word against the same audio on the other node.
 4. **State:** SHIPPED. Guide text only — no code changed. `host` **2 909 pass, 0 fail** (the suite reads this guide).
 
+## A unit listing 7 models while its models root holds 19: answered, and the answer became the fleet shape (T-991)
+
+Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question was measured then and never a mystery: an engine's model list is its config rows plus whatever a `load_model` made listable since that boot — so 6 config + 1 loaded = 7 on one unit and 2 + 3 = 5 on the other, while 19 packages sat in the same models root. **What closed it is not a plugin change but the removal of config rows from this fleet: all four units now run `models: []` with the model root on the unit (`TODOS.md` item 221, `CHANGELOG.md` T-988), so the model list answers `[]` until a package is loaded by id, and the count that describes the node is the package listing.** The upstream ask that card carried — that a models-root scan should be able to populate the list — stays upstream and unfiled; nothing in this package waits on it, because `load_model {fn, package_id, endpoint_id}` makes a package listable in the same call it loads it in (T-870/T-871).
+
+## A dated record: the CPU node's engine was updated and both its units restarted (T-992)
+
+Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
+
 ## A refused model load now says what session this side asked for (T-990)
 
 1. **Found by the live check after T-989 went live.** A load the engine turned down answered `{"ok":false,"error":"load failed: Kitten TTS only supports tts tasks"}` with **no session field at all** — the engine named the task it wanted, and nothing on the answer said which word we had sent. The lane record carried the pair; the caller-facing answer did not.
