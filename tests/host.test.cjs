@@ -68,7 +68,12 @@ const SPEC_PAGE_986 = function (opts) {
     { family: 'multio_tts', category: 'tts', tasks: ['tts', 'clone'], modes: ['offline'],
       display_name: 'Multio TTS', status: 'supported',
       packages: [{ id: 'multio_tts_q8_0', precision: 'q8_0', format: 'gguf', default: true,
-        target_directory: 'Multio-GGUF', files: ['Multio-GGUF/multio-q8_0.gguf'] }] });
+        target_directory: 'Multio-GGUF', files: ['Multio-GGUF/multio-q8_0.gguf'] }] },
+    // T-989: a family whose spec task word is NOT a word that engine's load verb accepts. Fixture name.
+    { family: 'tunemine_gen', category: 'music', tasks: ['music', 'sfx'], modes: ['offline'],
+      display_name: 'Tunemine Gen', status: 'supported',
+      packages: [{ id: 'tunemine_gen_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        target_directory: 'Tunemine-GGUF', files: ['Tunemine-GGUF/tunemine-q8_0.gguf'] }] });
   // The reader fails closed on a page that carries no family-params map, and it wants at least five
   // qualifying families, so the fixture carries its own map and one family the FILE fixtures do not.
   fams.push({ family: 'pageonly_tts', category: 'tts', tasks: ['tts'], display_name: 'Pageonly TTS', packages: [] });
@@ -1216,7 +1221,7 @@ function makeCtx(opts) {
           const specsBase319 = 'qwen3_tts.json\nmira_tts.json\nnewkit_asr.json\nnested_tts.json\nbogus.json\n'
             + (opts.capsSpecSeed645 ? 'kitten_tts2.json\nkokoro_tts.json\n' : '')
             + (opts.castSpecSeed904 ? 'vibecast_tts.json\nplaincast_tts.json\nothercast_tts.json\n' : '')
-            + (opts.sessSpecSeed952 ? 'alignasr_asr.json\nmultio_tts.json\n' : '')
+            + (opts.sessSpecSeed952 ? 'alignasr_asr.json\nmultio_tts.json\ntunemine_gen.json\n' : '')
             + (opts.installSeed953 ? 'installme_asr.json\n' : '');
           return { exitCode: 0, stdout: { text: specsBase319 }, stderr: { text: '' }, aborted: false };
         }
@@ -1327,6 +1332,14 @@ function makeCtx(opts) {
             display_name: 'Alignasr ASR', status: 'supported',
             packages: [{ id: 'alignasr_asr_q8_0', precision: 'q8_0', format: 'gguf', default: true,
               target_directory: 'Alignasr-GGUF', files: ['Alignasr-GGUF/alignasr-q8_0.gguf'] }],
+          }) }, stderr: { text: '' }, aborted: false };
+        }
+        if (opts.sessSpecSeed952 && new RegExp("^cat '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs/tunemine_gen\\.json").test(spec.command)) {
+          return { exitCode: 0, stdout: { text: JSON.stringify({
+            family: 'tunemine_gen', category: 'music', tasks: ['music', 'sfx'], modes: ['offline'],
+            display_name: 'Tunemine Gen', status: 'supported',
+            packages: [{ id: 'tunemine_gen_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+              target_directory: 'Tunemine-GGUF', files: ['Tunemine-GGUF/tunemine-q8_0.gguf'] }],
           }) }, stderr: { text: '' }, aborted: false };
         }
         if (opts.sessSpecSeed952 && new RegExp("^cat '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs/multio_tts\\.json").test(spec.command)) {
@@ -2419,9 +2432,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const asked952 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
     { fn: 'tts', package_id: 'multio_tts_q8_0', task: 'clone' })).body);
   const bodyAsked952 = body952(2) || {};
-  ok('T-952: a task the caller names outranks the family spec — the person knows which session they are making, and this plugin does not overrule that',
-    asked952.ok === true && bodyAsked952.task === 'clone' && bodyAsked952.package_id === 'multio_tts_q8_0'
-    && asked952.task_sent === 'clone' && asked952.task_from === 'caller'
+  // Re-cut 2026-12-02 (T-989 contract change): the caller's word still outranks the spec, and the answer
+  // still names it — what moved is the word on the wire, because the engine's load verb refuses the spec
+  // vocabulary (`unsupported task: music (expected vad, asr, diar, sep, gen, tts, clon, ...)`), measured live.
+  ok('T-952: a task the caller names outranks the family spec — the person knows which session they are making, and this plugin does not overrule that (T-989 contract change: the spec word is carried into the engine-s own vocabulary on the wire, and the answer names both)',
+    asked952.ok === true && bodyAsked952.task === 'clon' && asked952.task_mapped_from === 'clone'
+    && bodyAsked952.package_id === 'multio_tts_q8_0'
+    && asked952.task_sent === 'clon' && asked952.task_from === 'caller'
     && asked952.session_note === undefined,
     { body: bodyAsked952, answer: asked952 });
 
@@ -2445,6 +2462,36 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && bodyPlain952.path === '/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf'
     && !('package_id' in bodyPlain952) && plain952.task_from === undefined && plain952.session_note === undefined,
     { body: bodyPlain952, answer_keys: Object.keys(plain952).sort() });
+  // T-989 (2026-12-02, measured live on a vanilla endpoint). A family spec and that engine's load verb
+  // enumerate two task vocabularies, and the verb accepts only its own: a load naming a package whose spec
+  // declares `music` came back `unsupported task: music (expected vad, asr, diar, sep, gen, tts, clon, ...)`,
+  // while the same package loaded in 1.3 s once the caller named `gen`. That engine's own vocabulary file
+  // (src/framework/runtime/task_vocabulary.cpp) is where the aliases live, and 85 of its 158 specs carry an
+  // alias word — so on an endpoint with no config rows, more than half its packages are unloadable without
+  // this. Fixture family, fixture package; the words are the engine's.
+  const tune989 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'tts', package_id: 'tunemine_gen_q8_0' })).body);
+  const bodyTune989 = body952(4) || {};
+  ok('T-989: a package whose family spec names a word that engine does not accept is loaded under that engine-s own word for the same session, and the body carries no spec word',
+    tune989.ok === true && bodyTune989.task === 'gen' && bodyTune989.package_id === 'tunemine_gen_q8_0',
+    { body: bodyTune989 });
+  ok('T-989: the answer names both words and which side each came from, so a reader never has to know the table to follow the call',
+    tune989.task_sent === 'gen' && tune989.task_mapped_from === 'music' && tune989.task_from === 'package_family_spec'
+    && JSON.stringify(tune989.spec_tasks) === JSON.stringify(['music', 'sfx'])
+    && /load verb accepts gen for the same session/.test(String(tune989.task_word_note)),
+    { answer: tune989 });
+  ok('T-989: the lane record carries the pair too — a refused load is diagnosable from the line, not only from the caller',
+    recs952().length === 5 && recs952()[4].task === 'gen' && recs952()[4].task_mapped_from === 'music'
+    && recs952()[4].package_id === 'tunemine_gen_q8_0',
+    { record: recs952()[3] });
+  const odd989 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
+    { fn: 'tts', package_id: 'tunemine_gen_q8_0', task: 'whistling' })).body);
+  const bodyOdd989 = body952(5) || {};
+  ok('T-989: a word in neither vocabulary is sent verbatim and unmapped — the engine-s own refusal naming its closed set stays the reader-s answer, and this plugin invents no mapping',
+    bodyOdd989.task === 'whistling' && odd989.task_mapped_from === undefined
+    && odd989.task_sent === 'whistling' && odd989.task_from === 'caller',
+    { body: bodyOdd989, answer: odd989 });
+
   CTX952.bag.release();
   CTX952.bag.release();
 

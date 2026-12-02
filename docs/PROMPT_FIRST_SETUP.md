@@ -144,7 +144,11 @@ recorded in `CHANGELOG.md` T-840:
    the unit's `ExecStart` — is the vanilla shape this guide recommends, and it carries no hand-written model rows.**
    With it `GET /v1/models` answers an empty list at boot: that door lists the models **registered** in that process
    (a config row, or a package loaded by id since the boot), and an empty answer is the engine answering, not a
-   broken engine. What lists the node's packages is the catalog door — `endpoint_library {fn, id}` answers the catalog
+   broken engine. That door is a **boot-and-load history, not a statement of what the node can do**: an entry it
+   gained from a package load stays in the list after the engine has unloaded that model and returned its memory,
+   and it is gone again after a restart of the unit. A model a person declares by hand in their own config sits in
+   the same list and keeps working — that is their choice, not a fault to chase, and the shape asked for here only
+   means this package never depends on that list being populated. What lists the node's packages is the catalog door — `endpoint_library {fn, id}` answers the catalog
    and every package installed under that root — and `load_model {package_id}` is what turns one of them into a model
    this lane can be given. Measured across four units on 2026-12-02, the day every hand-written row came out of this
    fleet's configs: each unit booted with `models: 0`, the catalog door answered 88 installed packages on one node
