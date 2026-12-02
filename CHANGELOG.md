@@ -117,6 +117,12 @@ checked rather than assumed:
 3. **Measured on four units the same day**, after every hand-written model row came out of this fleet-s configs (the operator-s ruling that opens `TODOS.md` items 221): each unit boots `models: 0` with `is_default: true` on its own root; the catalog door answers **88 installed packages on the GPU node and 25 on the CPU node**, with `configured_total: 0` and every mismatch list empty; one load per unit made that model appear in `/v1/models`, and a short transcription through the vanilla shape came back word-for-word against the same audio on the other node.
 4. **State:** SHIPPED. Guide text only — no code changed. `host` **2 909 pass, 0 fail** (the suite reads this guide).
 
+## A refused model load now says what session this side asked for (T-990)
+
+1. **Found by the live check after T-989 went live.** A load the engine turned down answered `{"ok":false,"error":"load failed: Kitten TTS only supports tts tasks"}` with **no session field at all** — the engine named the task it wanted, and nothing on the answer said which word we had sent. The lane record carried the pair; the caller-facing answer did not.
+2. **What changed.** The refusal branch of the model-op now carries `task_sent`, `task_from`, and `task_mapped_from` when a session was built, beside the engine's own sentence. Nothing else on the answer moved, and the `forbidden` / `aborted` branches are unchanged.
+3. **Measured.** `host` **2 913 → 2 914 pass, 0 fail**: one new pin on a fixture that answers the load door with the engine's own refusal body, reading the wire body back out of the suite's own refusal record. State: SHIPPED — host half, live on the operator's restart.
+
 ## A package load now speaks the engine's own task vocabulary — on a vanilla endpoint most of its packages were unloadable (T-989)
 
 1. **The fault, measured live 2026-12-02, the minute this fleet's configs stopped carrying model rows.** `load_model {package_id: minimax_music3_q8_0}` answered `load failed: unsupported task: music (expected vad, asr, diar, sep, gen, tts, clon, vc, s2s, align, vdes, spk, svc, midi, turn, wake, or cls)` in 289 ms; the same package with `task: "gen"` named by the caller loaded in **1.3 s**. T-952 fills the session from the package's family spec and sent that word verbatim — and the spec vocabulary is not the load verb's vocabulary.

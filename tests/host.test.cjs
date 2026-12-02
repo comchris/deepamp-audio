@@ -2484,13 +2484,35 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     recs952().length === 5 && recs952()[4].task === 'gen' && recs952()[4].task_mapped_from === 'music'
     && recs952()[4].package_id === 'tunemine_gen_q8_0',
     { record: recs952()[3] });
+  // The engine-s own refusal, shaped as the live fault answered it, so what is pinned includes what this
+  // plugin gives back when a load FAILS — measured 2026-12-02: a refused load carried no session field at all,
+  // while the engine-s sentence named only the task IT wanted. T-990.
+  const baseRun952 = CTX952.ctx.shell.run;
+  CTX952.bag.refusedLoads989 = [];
+  CTX952.ctx.shell.run = function (spec989) {
+    if (/-X POST '[^']*\/v1\/models\/load/.test(String(spec989.command || ''))
+      && /"package_id":"tunemine_gen_q8_0"/.test(String(spec989.stdin || ''))
+      && /"task":"whistling"/.test(String(spec989.stdin || ''))) {
+      // The body is read back out of this record, not out of the suite-s load-spec list: a call this wrapper
+      // answers without running still has to be inspectable.
+      CTX952.bag.refusedLoads989.push(String(spec989.stdin || ''));
+      return Promise.resolve({ exitCode: 22, aborted: false, stderr: { text: '' },
+        stdout: { text: JSON.stringify({ error: { message: 'unsupported task: whistling (expected vad, asr, diar, sep, gen, tts, clon)' } }) } });
+    }
+    return baseRun952.call(CTX952.ctx.shell, spec989);
+  };
   const odd989 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
     { fn: 'tts', package_id: 'tunemine_gen_q8_0', task: 'whistling' })).body);
-  const bodyOdd989 = body952(5) || {};
+  let bodyOdd989 = {};
+  try { bodyOdd989 = JSON.parse((CTX952.bag.refusedLoads989 || [])[0] || '{}'); } catch (e) { bodyOdd989 = {}; }
   ok('T-989: a word in neither vocabulary is sent verbatim and unmapped — the engine-s own refusal naming its closed set stays the reader-s answer, and this plugin invents no mapping',
     bodyOdd989.task === 'whistling' && odd989.task_mapped_from === undefined
     && odd989.task_sent === 'whistling' && odd989.task_from === 'caller',
     { body: bodyOdd989, answer: odd989 });
+  ok('T-990: and the refusal itself says what session this side asked for — an engine sentence naming the task it wanted is only readable next to the word that was sent',
+    odd989.ok === false && /unsupported task: whistling/.test(String(odd989.error))
+    && odd989.task_sent === 'whistling' && odd989.task_from === 'caller',
+    { answer: odd989 });
 
   CTX952.bag.release();
   CTX952.bag.release();
