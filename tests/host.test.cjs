@@ -2248,11 +2248,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const dispNorm998 = J998(await call(apiNorm998, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_tts2', text: 'a take with ordinary levels' }));
   await tick(120);
   const rowNorm998 = await rowOf998(apiNorm998, dispNorm998.job_id);
+  // T-998 contract change (2026-12-03): the floor moved from -60 dB to -80 dB after 30 real takes were measured —
+  // a separation stem at mean -81.3 / peak -63.9 dB sat inside the first cut, so the flag was calling very quiet
+  // audio "silence". The pin below is that stem's numbers, kept as the case the floor must NOT flag.
   ok('T-998: a take with ordinary levels carries its numbers and no flag — the measured good row (mean -20 dB) is nowhere near the floor',
     rowNorm998.silent_body === false && rowNorm998.body_levels && rowNorm998.body_levels.mean_db === -20.1
     && rowNorm998.body_levels.max_db === -8.6,
     { silent: rowNorm998.silent_body, levels: rowNorm998.body_levels });
   NORM998.bag.release();
+
+  const QUIET998 = makeCtx({ fastTimers: true, levelsSeed998: { mean: '-81.3', max: '-63.9' } });
+  mod.apply(QUIET998.ctx);
+  await tick(40);
+  const apiQ998 = QUIET998.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const dispQ998 = J998(await call(apiQ998, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_tts2', text: 'a take that is very quiet and still audio' }));
+  await tick(120);
+  const rowQ998 = await rowOf998(apiQ998, dispQ998.job_id);
+  ok('T-998 (floor re-cut): the quietest real take measured in the store — mean -81.3 dB, peak -63.9 dB — carries its numbers and is NOT called silence',
+    rowQ998.silent_body === false && rowQ998.body_levels && rowQ998.body_levels.mean_db === -81.3
+    && rowQ998.body_levels.max_db === -63.9,
+    { silent: rowQ998.silent_body, levels: rowQ998.body_levels });
+  QUIET998.bag.release();
 
   const NOLEV998 = makeCtx({ fastTimers: true });
   mod.apply(NOLEV998.ctx);
