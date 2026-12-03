@@ -125,6 +125,13 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## The loadable-by-package-id list answers whole up to the answer bound (T-1000)
+
+1. **The bound.** `endpoint_library`-s `loadable_by_package_id` carried at most 24 rows. A node of this fleet holds 25 packages, so the list cut one away — counted honestly (`loadable_by_package_id_count: 25`, `loadable_by_package_id_truncated: true`), but a reader who takes the list for the set misses one. Filed the same day it was measured, as `TODOS.md` part one item 227.
+2. **The ruling.** The operator-s word of 2026-12-03: **expand to 40 aswell**. 40 is this package-s own per-answer bound (`AGENTS.md` section 5 item 4), the same bound the availability half and the slot-read package rows already carry.
+3. **Measured.** Before, on a CPU node: `installed 25 / shown 24 / truncated true`. After, the same read: 25 of 25, `truncated: false`. The GPU node (88 installed) still cuts at 40 and still says so.
+4. **State:** SHIPPED — one constant in the host half, live on the operator-s restart. Pinned `host` **2 944 → 2 945 pass, 0 fail**: a source assertion on the bound. A behavioural pin for a cut *at* 40 would need 45 census rows **with** spec rows, and the spec table this suite shares is counted by other pins; the honesty of a cut answer (count, truncated, note) stays pinned on the T-870 fixture.
+
 ## The library join counts the slot the control names, not the lane-s copy (T-999)
 
 1. **The fault, from tracker item 138 (measured 2026-11-28, still true when this was read on 2026-12-03).** `endpoint_library` joined each slot-s **own package census** against **the lane-s cached model list** — the primary-s. So `configured_total`, `configured_dirs` and `installed_not_configured` were statements about a different machine: asked of a GPU slot with 56 configured rows it answered `configured_total: 6`, `configured_dirs: 0`, and every installed directory came out as configured-nowhere.

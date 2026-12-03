@@ -28297,6 +28297,14 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     G973.bag.release();
   }
 
+
+  // TODOS 227 (2026-12-03): the bound moved 24 -> 40, the bound this package states for an answer, so a node
+  // holding 25 packages answers whole. A cut above 40 is still a cut and still says so; the honesty of a cut
+  // answer (count, truncated, note) is pinned on the T-870 fixture.
+  ok('TODOS 227: the loadable-by-package-id bound is 40, so a node of this fleet holding 25 packages answers it whole',
+    /var LIBRARY_LOADABLE_MAX870 = 40;/.test(require('fs').readFileSync(LIB, 'utf8')),
+    { found: /var LIBRARY_LOADABLE_MAX870 = \d+;/.exec(require('fs').readFileSync(LIB, 'utf8')) });
+
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
