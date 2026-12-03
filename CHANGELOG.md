@@ -125,6 +125,14 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## A package row carries the usage words of the endpoint that holds it (T-1003)
+
+1. **What a person read.** In the model section the installed packages of this fleet stood in one bucket named `installed here · session not read` — a label about a read this side had not made, saying nothing about the models in it, and no grouping per usage was possible because no package row carried a usage word.
+2. **The ruling, 2026-12-03.** The operator-s words: **"why only 2 groups ? why not showing a group for every model's usage-type as provided by the endpoints ? and same sorting we use in the dropdowns of tts and sst section"**. So the words come from the endpoint: `category` and `tasks` are read off the record **that endpoint-s own served page** gives the family — version-matched, no copy kept here. A family that page does not name carries neither word: the absence is reported, never filled in from a package name.
+3. **One fact the engine already answers.** A package this plugin-s catalog has no entry for used to carry `family: ''`. The engine-s own census row names the family, and for such a package that row is the only answer there is; the join now falls back to it.
+4. **Measured.** After the operator-s restart, live on this fleet: 60 distinct packages per lane, **every row answering a category and its tasks** — 29 of them name a task the speech lane runs, 16 the transcription lane, 20 the task view. Before: no usage word on any row, one bucket of 60.
+5. **State:** SHIPPED (host half) — live on the operator-s restart of 2026-12-03. The panel half that files rows by these words, parks what a lane cannot run and names the read that fills a gap is the next card. Pinned: `host` **2 945 → 2 947 pass, 0 fail** — one pin for the words arriving, one for the absence staying an absence.
+
 ## The endpoint row stops cutting its package list at 24, and stops printing a count nobody asks for (T-1001)
 
 1. **What a person read.** On a CPU node of this fleet the endpoint row said `models: 25 pkg 0 cfg \u2014 24 of 25 listed`. Two parts of that line were this package-s own doing: the row bound (24) cut one package away from a node holding 25, and the config count (`0 cfg`) stated a fact about a vanilla unit that reads like a fault — a vanilla unit names no models in its config, so `0` is the expected answer to a question nobody was asking.

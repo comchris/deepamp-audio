@@ -1400,6 +1400,14 @@ function makeCtx(opts) {
             { id: 'gone_pkg', installed: false, size_bytes: 512, version_state: 'unknown', state: 'ok',
               package: { family: 'installme_asr', root: '/suite/models/Gone-GGUF', files: [] }, load_target: { model_path: '' } },
           ];
+          // T-1003 (TODOS 229): census rows for families the served page DOES name, and one it does not, so the
+          // usage words and the absence of them can both be told in a test.
+          if (opts.usageCensus962) {
+            [['usage_tts_pkg', 'qwen3_tts'], ['usage_gen_pkg', 'mira_tts'], ['usage_nospec_pkg', 'nospec962_family']].forEach(function (u962) {
+              rows967.push({ id: u962[0], installed: true, size_bytes: 512, version_state: 'up_to_date', state: 'ok',
+                package: { family: u962[1], root: '/suite/models/Usage' + u962[0], files: [] }, load_target: { model_path: '' } });
+            });
+          }
           // T-967: a census wider than the array cap, so the totals and the preview can be told apart in a test.
           // The fixture widened with the cap (24 -> 40, TODOS 227, 2026-12-03), so it is wider than the cap again.
           if (opts.wideCensus967) {
@@ -3062,6 +3070,26 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { endpoint_id: states980n.endpoint_id, note: states980n.scope_note });
   // T-967 (2026-11-30, from the operator-s question about the engine webui listing 81 installed while the plugin
   // showed a handful): the array cap is a preview, and a count taken from it measures the bound, not the engine.
+  // T-1003 (2026-12-03, TODOS 229): the usage words are the ENDPOINT's own, read off the page it serves for its
+  // build. A family that page does not name gets neither word — nothing is guessed from a package name.
+  const CUS962 = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true, usageCensus962: true,
+    modelsPayload: { object: 'list', data: [] } });
+  mod.apply(CUS962.ctx);
+  await tick(40);
+  const apiUs962 = apiOf953(CUS962);
+  const avUs962 = JSON.parse((await call(apiUs962, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  const byPkg962 = {};
+  (((avUs962 || {}).availability || {}).not_loaded || []).forEach(function (r962) { byPkg962[r962.package_id] = r962; });
+  ok('T-1003: a package row carries the category and tasks the endpoint-s own page gives its family',
+    byPkg962.usage_tts_pkg && byPkg962.usage_tts_pkg.category === 'tts'
+    && Array.isArray(byPkg962.usage_tts_pkg.tasks) && byPkg962.usage_tts_pkg.tasks.indexOf('tts') >= 0
+    && byPkg962.usage_gen_pkg && byPkg962.usage_gen_pkg.category === 'audio_generation',
+    { tts: byPkg962.usage_tts_pkg, gen: byPkg962.usage_gen_pkg });
+  ok('T-1003: a family that page does not name carries neither word — the absence is reported, never filled in',
+    byPkg962.usage_nospec_pkg && !('category' in byPkg962.usage_nospec_pkg) && !('tasks' in byPkg962.usage_nospec_pkg),
+    byPkg962.usage_nospec_pkg);
+  CUS962.bag.release();
+
   const C967 = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true, wideCensus967: true,
     modelsPayload: { object: 'list', data: [
       { id: 'holdme_model', family: 'installme_asr', loaded: true, configured: true, path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' },
