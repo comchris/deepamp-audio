@@ -234,7 +234,9 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    to be kept or re-copied on this side. A page carrying no map is read for its specs and says so
    (`sections.params: "none"`); nothing is invented for the missing half.** The read is bounded (one page per endpoint per ten minutes, a byte ceiling, the same transport and
    parser as the parameter read), and it is paid only by the catalog doors — `endpoint_library`, `models_audit`,
-   the pipeline view, a package load, a package install. **A dispatch pays it never**: a gate asks a record already
+   the pipeline view, a package load, a package install, and — since `CHANGELOG.md` T-1005 (2026-12-03) — the door
+   that lists what one named slot can run (`get_models?fn=&id=`), which pays it beside its own model read, never in
+   front of it. **A dispatch pays it never**, and neither does the lane-wide model list: a gate asks a record already
    held, a cold record is a no-answer and never a licence, and the refusal says which read is missing.
    `model_capabilities` answers a `capability_page` block naming the page read, its age and size, and how many specs
    were in it. A local copy is consulted **only** where `specs_dir` or `DEEPAMP_SPECS_DIR` declares one, as a

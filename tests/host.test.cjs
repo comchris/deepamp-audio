@@ -25,7 +25,10 @@ const STATE = `${SUITE_STORE}/state.json`;
 const SPEC_PAGE_986 = function (opts) {
   const fams = [
     { family: 'qwen3_tts', category: 'tts', tasks: ['tts'], display_name: 'Qwen3 TTS',
+      // T-1005: this package carries its OWN upstream label, the other one does not — the two halves of the
+      // label rule (the package-s where the record names it, the family-s where it does not) are both live here.
       packages: [{ id: 'qwen3_tts_1_7b_base_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+        display_name: 'Qwen3 TTS 1.7B Base Q8_0 GGUF',
         target_directory: 'Qwen3-TTS-12Hz-1.7B-Base-GGUF',
         files: ['Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf'] },
         { id: 'update_pkg', precision: 'q8_0', format: 'gguf',
@@ -1240,6 +1243,7 @@ function makeCtx(opts) {
           return { exitCode: 0, stdout: { text: JSON.stringify({
             family: 'qwen3_tts', category: 'tts', tasks: ['tts'], display_name: 'Qwen3 TTS',
             packages: [{ id: 'qwen3_tts_1_7b_base_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+              display_name: 'Qwen3 TTS 1.7B Base Q8_0 GGUF',
               target_directory: 'Qwen3-TTS-12Hz-1.7B-Base-GGUF',
               files: ['Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf'] },
               { id: 'update_pkg', precision: 'q8_0', format: 'gguf',
@@ -1953,16 +1957,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const warmRow645 = (warm645.models || []).filter(function (x) { return x.id === 'kitten-tts2'; })[0];
   ok('T-645 cold start, second half (T-986 contract change): a catalog door warmed the endpoint page, so the next get_models answers the family from the engine\'s own task list',
     warmRow645 && warmRow645.clone_optional === true, { kitten: warmRow645 });
-  ok('T-645 source: the warm is a background kick, not an await — the model list the panel waits for is never behind a 130-file read',
+  ok('T-645 source (re-cut as a T-1005 contract change): the lane-wide model list still pays no page read, and the per-slot door pays it beside its own model read — never in front of it',
     (function () {
       const src645c = require('fs').readFileSync(LIB, 'utf8');
       // (T-986 contract change 2026-12-01) the fallback catalog is a declared directory only, so the kick the
-      // model list pays is guarded by that declaration; the capability page is read by the catalog doors, never
-      // by the model list and never by a dispatch.
+      // model list pays is guarded by that declaration.
+      // (T-1005 contract change 2026-12-03) the door that lists what ONE slot can run is a catalog door and pays
+      // that endpoint-s own page read, in the same Promise.all as its own /v1/models read. The lane-wide list and
+      // every dispatch still pay it never (AGENTS 5.9). The ruling is CHANGELOG T-1005; the read costs are pinned
+      // in the T-1005 block (one page read when cold, none when held).
       const kick645 = (src645c.match(/if \(SPECS_DECLARED716 && \(!specsCache \|\| !specsCache\.by_family\)\) fetchSpecCatalog\(\)\.catch/) || [''])[0];
       return kick645 !== '' && !/capSpecRecord/.test(kick645)
         && !/await fetchSpecCatalog\(\)[\s\S]{0,120}fetchModels\(params\.get\('fn'\)/.test(src645c)
-        && !/await capSpecRecord\(capScopeUrl986/.test(src645c);
+        && !/await capSpecRecord\(capScopeUrl986/.test(src645c)
+        && /Promise\.all\(\[getJson\(url \+ '\/v1\/models', 15000\), capSpecRecord\(url\)\]\)/.test(src645c);
     })(), { note: 'get_models answers first; a page read belongs to the catalog doors' });
   CW645.bag.release();
 
@@ -2272,6 +2280,65 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && warm997.packages_not_loaded === 4 && /counts are complete/.test(String(warm997.packages_note || '')),
     { added: pkgRows997.length, not_loaded: warm997.packages_not_loaded, note: String(warm997.packages_note || '') });
   CSLOT997.bag.release();
+
+  // ---- T-1005 (2026-12-03, TODOS 229 open half): the usage words of a package row come from THAT slot-s own
+  // page record, whatever door was pressed first. The census snapshot a slot read leans on has no expiry of its
+  // own; the page record expires (CAP_TTL_MS 600 000, a failed one CAP_UNKNOWN_TTL_MS 30 000). Before this
+  // card a row went bare at exactly that moment, and the panel survived only because another door had answered
+  // first. The page read is also the one that carries the engine-s own label for a family and a package.
+  const C1005 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true, capabilityFail: { exitCode: 7 },
+    modelsPayload: { object: 'list', data: [] } });
+  mod.apply(C1005.ctx);
+  await tick(40);
+  const api1005 = C1005.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J1005 = function (r1005) { try { return JSON.parse(r1005.body); } catch (e1005) { return {}; } };
+  const pkgRow1005 = function (ans1005, id1005) {
+    return (ans1005.models || []).filter(function (r1005) { return r1005.id === id1005 && r1005.package_only; })[0] || {};
+  };
+  await call(api1005, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' });   // the census read; its own page read fails
+  const bare1005 = J1005(await call(api1005, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
+  const bareReads1005 = C1005.bag.capabilityCalls.length;
+  ok('T-1005: a page read that answered nothing is NAMED on the slot answer instead of leaving bare rows to look like a fact about the package',
+    bare1005.packages_state === 'complete' && /answered nothing/.test(String(bare1005.usage_words_note || ''))
+    && !pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0').category && !pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0').display_name,
+    { state: bare1005.packages_state, note: String(bare1005.usage_words_note || '').slice(0, 150), row: pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0') });
+  ok('T-1005: a failed read is kept for its short TTL and this door does not hammer the engine for it — the second press costs no new page read',
+    C1005.bag.capabilityCalls.length === bareReads1005, { reads: C1005.bag.capabilityCalls.length });
+  // The fault, measured: the record expires, the census snapshot stays usable. Clock patched, used, put back (T-590).
+  const realNow1005 = Date.now;
+  const baseNow1005 = realNow1005();
+  C1005.bag.opts.capabilityFail = null;                                   // the engine answers its page again
+  Date.now = function () { return baseNow1005 + 40000; };                 // past CAP_UNKNOWN_TTL_MS: the record is cold
+  let aged1005 = null, agedReads1005 = 0, avail1005 = null;
+  try {
+    aged1005 = J1005(await call(api1005, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
+    agedReads1005 = C1005.bag.capabilityCalls.length - bareReads1005;
+    avail1005 = J1005(await call(api1005, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' }));
+  } finally { Date.now = realNow1005; }
+  const availRow1005 = function (id1005) {
+    return ((avail1005.availability || {}).not_loaded || []).filter(function (r1005) { return r1005.package_id === id1005; })[0] || {};
+  };
+  ok('T-1005 (the fault): with that endpoint-s record expired the slot door pays its own page read — ONE, no more — and the row keeps its words with no other door pressed first (TODOS 229)',
+    agedReads1005 === 1 && aged1005.packages_state === 'complete' && !aged1005.usage_words_note
+    && pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0').category === 'tts'
+    && (pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0').tasks || []).join(',') === 'tts',
+    { reads: agedReads1005, state: aged1005.packages_state, row: pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0') });
+  ok('T-1005: a package row carries the engine-s own label — the package-s where its page names that package, the family-s where it does not',
+    pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0').display_name === 'Qwen3 TTS 1.7B Base Q8_0 GGUF'
+    && pkgRow1005(aged1005, 'nested_tts_q8_0').display_name === 'Nested TTS'
+    && availRow1005('qwen3_tts_1_7b_base_q8_0').display_name === 'Qwen3 TTS 1.7B Base Q8_0 GGUF',
+    { pkg: pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0'), fam: pkgRow1005(aged1005, 'nested_tts_q8_0'),
+      avail: availRow1005('qwen3_tts_1_7b_base_q8_0') });
+  ok('T-1005: a package whose family that page does not name carries no usage word and no label — the absence is the answer, never a name made up from an id',
+    !pkgRow1005(aged1005, 'rogue_shelf_pkg').category && !pkgRow1005(aged1005, 'rogue_shelf_pkg').tasks
+    && !pkgRow1005(aged1005, 'rogue_shelf_pkg').display_name, pkgRow1005(aged1005, 'rogue_shelf_pkg'));
+  const warmReads1005 = C1005.bag.capabilityCalls.length;
+  const warm1005 = J1005(await call(api1005, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
+  ok('T-1005: a held record costs this door no second page read, and the words stay on the row',
+    C1005.bag.capabilityCalls.length === warmReads1005
+    && pkgRow1005(warm1005, 'qwen3_tts_1_7b_base_q8_0').display_name === 'Qwen3 TTS 1.7B Base Q8_0 GGUF',
+    { extra_reads: C1005.bag.capabilityCalls.length - warmReads1005 });
+  C1005.bag.release();
 
   // ---- T-998 (2026-12-03): a speech row that holds pure digital silence says so (TODOS 215). The flag is
   // additive — the row keeps its status — and the floor is the measured pair, not a guess.
