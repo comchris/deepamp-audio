@@ -125,6 +125,13 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## A task row rides the lane whose endpoint can serve the model (T-995)
+
+1. **The fault.** `dispatch_task` placed every row on the speech lane. A separation / conversion / s2s model that only a transcription unit answers was therefore refused on the lane that cannot load it, while the node that has it sat on another lane of the same plugin.
+2. **What changed, and what was ruled.** The model is resolved against **both lanes' answers before a row exists**: speech known not to serve it and a transcription slot known to serve it → the row is created on the transcription lane with `lane_routed_to` and `route_reason: model_not_on_speech_lane`, and takes that lane's slots, host cap, pause state and ceiling. A pin is evaluated alone and never routed. **The tie-break the operator ruled 2026-12-03: both lanes hold it → the row stays on the task lane.** An answer neither lane is known to serve stays permissive, exactly as the capability bar does (`AGENTS.md` §5 item 9) — this card did not turn a permissive path into a refusal; the design's refusal half (naming the slots checked and the closest package ids) stays open on the tracker.
+3. **Measured.** `host` **2 924 → 2 927 pass, 0 fail**: routed row carries the lane word and the reason; a model both lanes hold stays put; a pinned dispatch carries no routing word. One `T-877` source marker was **re-cut with a dated `(T-995 contract change)` note** — the bar's `fn` argument is now the routed lane, its position before the id is spent is unchanged.
+4. **State:** SHIPPED — host half, live on the operator's restart.
+
 ## A job may name a package the node has installed without that process listing it — the runner loads it by package id (T-994)
 
 1. **The fault.** `ensureLoaded` built its load body from a catalog entry keyed by model name. On the vanilla unit shape (T-988) there is no such entry, so a job naming a package the node had sitting on its shelf was refused before a row existed — measured live 2026-12-02: `does not serve model qwen3_tts_1_7b_customvoice_q8_0 (answer from engine, 0 model(s))` on a node with 88 packages installed.

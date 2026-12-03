@@ -2127,6 +2127,46 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { bodies: coldBodies994, accepted: dispCold994.ok, error: String(dispCold994.error || '').slice(0, 160) });
   CCOLD994.bag.release();
 
+  // ---- T-995 (2026-12-03): a task row rides the lane whose endpoint can serve the model, when the speech lane
+  // is KNOWN not to (TODOS 203, design §4.3). Both hold it -> it stays where it was. A pin is never routed.
+  const CROUTE995 = makeCtx({ fastTimers: true, audit: true, modelsPayload: { object: 'list',
+    data: [{ id: 'both_sep995', loaded: false, task: 'sep', family: 'sortformer' }] } });
+  mod.apply(CROUTE995.ctx);
+  await tick(40);
+  const apiRt995 = CROUTE995.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J995 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+  await call(apiRt995, '/api/deepamp/get_models?fn=tts', 'GET');
+  await call(apiRt995, '/api/deepamp/get_models?fn=stt', 'GET');
+  const addStt995 = J995(await call(apiRt995, '/api/deepamp/endpoint_add', 'POST',
+    { fn: 'stt', url: 'http://10.0.0.30:8964', label: 'STT2', models: ['sepkit_sep995', 'both_sep995'] }));
+  const sttId995 = (addStt995.endpoint && addStt995.endpoint.id) || addStt995.id || '';
+  const dispRt995 = J995(await call(apiRt995, '/api/deepamp/dispatch_task', 'POST',
+    { task_kind: 'sep', model: 'sepkit_sep995', file_path: '/tmp/x.wav' }));
+  await tick(60);
+  const rowRt995raw = J995(await call(apiRt995, '/api/deepamp/job_status?job_id=' + encodeURIComponent(dispRt995.job_id), 'GET'));
+  const rowRt995 = rowRt995raw.job || rowRt995raw;
+  ok('T-995: a separation model the speech lane does not answer and a transcription slot does is placed on the transcription lane, and the row says so with its reason',
+    dispRt995.ok === true && rowRt995.fn === 'stt' && rowRt995.lane_routed_to === 'stt'
+    && rowRt995.route_reason === 'model_not_on_speech_lane',
+    { ok: dispRt995.ok, error: String(dispRt995.error || '').slice(0, 200), fn: rowRt995.fn, routed: rowRt995.lane_routed_to, reason: rowRt995.route_reason });
+  const dispBoth995 = J995(await call(apiRt995, '/api/deepamp/dispatch_task', 'POST',
+    { task_kind: 'sep', model: 'both_sep995', file_path: '/tmp/x.wav' }));
+  await tick(40);
+  const rowBoth995raw = J995(await call(apiRt995, '/api/deepamp/job_status?job_id=' + encodeURIComponent(dispBoth995.job_id), 'GET'));
+  const rowBoth995 = rowBoth995raw.job || rowBoth995raw;
+  ok('T-995: the tie-break the operator ruled — both lanes hold it, the row stays on the task lane, and nothing is stamped on it',
+    dispBoth995.ok === true && rowBoth995.fn === 'tts' && !rowBoth995.lane_routed_to,
+    { ok: dispBoth995.ok, fn: rowBoth995.fn, routed: rowBoth995.lane_routed_to });
+  const dispPin995 = J995(await call(apiRt995, '/api/deepamp/dispatch_task', 'POST',
+    { task_kind: 'sep', model: 'sepkit_sep995', file_path: '/tmp/x.wav', endpoint_id: sttId995 }));
+  await tick(40);
+  const rowPin995raw = J995(await call(apiRt995, '/api/deepamp/job_status?job_id=' + encodeURIComponent(dispPin995.job_id), 'GET'));
+  const rowPin995 = rowPin995raw.job || rowPin995raw;
+  ok('T-995: a pin is evaluated alone and never routed — the caller named the slot, so the row carries no routing word',
+    dispPin995.ok === true && !!sttId995 && !rowPin995.lane_routed_to,
+    { ok: dispPin995.ok, id: sttId995, routed: rowPin995.lane_routed_to });
+  CROUTE995.bag.release();
+
   const CALW = makeCtx({ fastTimers: true, audit: true, auditSizesAlwaysPending: true });
   mod.apply(CALW.ctx);
   await tick(40);
@@ -27389,7 +27429,9 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     //     the design rests on, so they are read off the file.
     const gateSrc777 = SRC777.slice(SRC777.indexOf('function capGateVerdict(info, fam, want, modelRecord) {'), SRC777.indexOf('  // Names only line up after normalising'));
     const capGateSrc777 = SRC777.slice(SRC777.indexOf('function capabilityGate(fn, verb, body, endpoint) {'), SRC777.indexOf('  // One place turns a verdict into what the dispatch sees'));
-    const taskGateStart777 = SRC777.indexOf("requiredOptionRefusal777('tts', placed.endpoint, fam777, body)");
+    // (T-995 contract change, 2026-12-03: the bar-s fn argument is now the lane the row was routed to, not the
+    // literal speech lane. What this marker locates — the gate standing before the id is spent — is unchanged.)
+    const taskGateStart777 = SRC777.indexOf("requiredOptionRefusal777(lane995, placed.endpoint, fam777, body)");
     const taskId777 = SRC777.indexOf('var id = nextId();', taskGateStart777);
     const taskGenGate777 = SRC777.lastIndexOf('if (tk === ', taskGateStart777);
     const v777Calls777 = (capGateSrc777.match(/capGateVerdict\(/g) || []);
