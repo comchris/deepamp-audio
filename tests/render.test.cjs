@@ -3791,7 +3791,7 @@ function voidViolations(runtime) {
     return flatKids(s).filter(function (e) { return e && e.type === 'optgroup'; }).map(function (g) {
       return {
         label: g.props.label,
-        options: flatKids(g).filter(function (o) { return o && o.type === 'option'; }).map(function (o) { return { value: o.props.value, label: ownTxt(o) }; }),
+        options: flatKids(g).filter(function (o) { return o && o.type === 'option'; }).map(function (o) { return { value: o.props.value, label: ownTxt(o), title: String(o.props.title || ''), disabled: !!o.props.disabled }; }),
       };
     });
   };
@@ -3918,8 +3918,9 @@ function voidViolations(runtime) {
     const ids = groups.map(function (g) { return g.options.map(function (o) { return o.value; }); }).flat();
     if (ids.join(',') !== 'bs_roformer') throw new Error('the separate kind offers: ' + ids.join(','));
     if (ids.indexOf('qwen3-tts') >= 0 || ids.indexOf('voxcpm2_6s') >= 0) throw new Error('a speech model leaked into the separate kind');
-    // The group is the host's own category for that token (categoryOf, index.js:4049).
-    if (groups.map(function (g) { return g.label; }).join(',') !== 'audio tools') throw new Error('optgroup labels: ' + groups.map(function (g) { return g.label; }).join(','));
+    // Re-cut 2026-12-03 (T-1004 contract change, the operator's word: "those sections all need adjusted for
+    // the new task-\"family\"-naming"). The heading is the task word the endpoint answers, not the shelf word.
+    if (groups.map(function (g) { return g.label; }).join(',') !== 'separate') throw new Error('optgroup labels: ' + groups.map(function (g) { return g.label; }).join(','));
     // The kind selector itself moved to the new kind, and the tool inputs are showing.
     const kindSel = t229Sel(tree, 'audio-play-kind');
     if (String(kindSel.props.value) !== 'sep') throw new Error('kind select value: ' + kindSel.props.value);
@@ -3932,14 +3933,19 @@ function voidViolations(runtime) {
     await openAllSections(m.run, m.comp);
     const tree = await t229Drive(m, 'gen');
     const groups = t229Groups(tree);
-    if (groups.map(function (g) { return g.label; }).join(',') !== 'audio generation') throw new Error('optgroup labels for gen: ' + groups.map(function (g) { return g.label; }).join(','));
+    // Re-cut with the same dated note: the heading names the task; the option line names the model.
+    if (groups.map(function (g) { return g.label.replace(/\s*\u00B7\s*.*$/, ''); }).join(',') !== 'generate (sfx / music)') throw new Error('optgroup labels for gen: ' + groups.map(function (g) { return g.label; }).join(','));
     if (groups[0].options.map(function (o) { return o.value; }).join(',') !== 'controlfoley,stable_audio_medium') throw new Error('gen options: ' + groups[0].options.map(function (o) { return o.value; }).join(','));
-    if (!groups[0].options.every(function (o) { return /task:gen/.test(o.label); })) throw new Error('an option does not name its task: ' + groups[0].options.map(function (o) { return o.label; }).join(' | '));
+    // The task word is said ONCE, on the heading; each line names its model by family and variant.
+    if (groups[0].options.some(function (o) { return /task:/.test(o.label); })) throw new Error('an option repeats the task word the heading already says: ' +
+      groups[0].options.map(function (o) { return o.label; }).join(' | '));
+    if (groups[0].options.some(function (o) { var head962 = String(o.value).split('_')[0]; return head962.length > 2 && o.label.indexOf(head962) < 0; })) throw new Error('an option does not name its model: ' + groups[0].options.map(function (o) { return o.label; }).join(' | '));
     // A render kind groups under speech synthesis and keeps the capability tags the T-40/T-41
     // dropdown already showed.
     const back = await t229Drive(m, 'clon');
     const g2 = t229Groups(back);
-    if (g2.map(function (g) { return g.label; }).join(',') !== 'speech synthesis') throw new Error('optgroup labels for clon: ' + g2.map(function (g) { return g.label; }).join(','));
+    // Re-cut with the same dated note: a clone job heads under its task word.
+    if (g2.map(function (g) { return g.label.replace(/\s*\u00B7\s*.*$/, ''); }).join(',') !== 'clone') throw new Error('optgroup labels for clon: ' + g2.map(function (g) { return g.label; }).join(','));
     if (g2[0].options.map(function (o) { return o.value; }).join(',') !== 'glm_tts_3702_clone,qwen3-tts') throw new Error('clon options: ' + g2[0].options.map(function (o) { return o.value; }).join(','));
     if (!/CLONE/.test(g2[0].options[0].label)) throw new Error('the capability tag was dropped from the option: ' + g2[0].options[0].label);
     const bad = voidViolations(m.run);
@@ -3967,6 +3973,72 @@ function voidViolations(runtime) {
     m.run.renderComponent(rec.fn, props, { fresh: true, effects: false });
     return m.run.rt.created.slice(mark);
   };
+
+  // T-1004 (2026-12-03, TODOS part one 141/142/151/218/229): the face the operator confirmed live — one word per
+  // job kind with the engine's task words folded onto it, one option per family with its packages beside it, and
+  // the node a model runs on said once, with what is not on the picked node greyed rather than hidden.
+  const T1002_TTS = [
+    { id: 'moss_ttsd_bf16_codec_f16', loaded: false, package_only: true, family: 'moss_ttsd', category: 'voice', tasks: ['tts', 'clone'], slots: ['tts|primary'] },
+    { id: 'moss_ttsd_q8_0_codec_f16', loaded: false, package_only: true, family: 'moss_ttsd', category: 'voice', tasks: ['tts', 'clone'], slots: ['tts|primary'] },
+    { id: 'stable_audio_medium', loaded: false, package_only: true, family: 'stable_audio', category: 'music', tasks: ['music'], slots: ['tts|primary'] },
+    { id: 'controlfoley_small', loaded: false, package_only: true, family: 'controlfoley', category: 'sfx', tasks: ['sfx'], slots: ['tts|e-1'] },
+  ];
+  await attempt('T-1004: the job kind list is the dispatchable kinds with the engine-s task words folded onto them, and the model line offers one option per family with its packages named beside it', async function () {
+    const m = t229Mount(T229_TTS, T229_TASK);
+    await openAllSections(m.run, m.comp);
+    const box = t229Box(m, 'tts', {
+      models: { tts: T1002_TTS, stt: [], task: [] },
+      selModel: { tts: 'moss_ttsd_bf16_codec_f16', stt: '', task: '' },
+    });
+    const kindSel = t229Sel(box, 'audio-play-kind');
+    if (!kindSel) throw new Error('no kind select in the box');
+    const kindLines = (Array.isArray(kindSel.props.children) ? kindSel.props.children : [kindSel.props.children])
+      .map(function (o) { return String((o.props || {}).value || '') + '=' + String((o.props || {}).children || ''); });
+    if (kindLines.length !== 7) throw new Error('kind options: ' + kindLines.join(', '));
+    if (kindLines.some(function (l) { return /^(music|sfx|edit|turn|vad|asr|diar|align|clone|design)=/.test(l); })) {
+      throw new Error('a task word is offered as a job kind: ' + kindLines.join(', '));
+    }
+    const voiceLine = kindLines.filter(function (l) { return l.indexOf('tts=') === 0; })[0] || '';
+    if (!/ 2$/.test(voiceLine)) throw new Error('the voice kind does not count both packages of the family: ' + voiceLine);
+    const genLine = kindLines.filter(function (l) { return l.indexOf('gen=') === 0; })[0] || '';
+    if (!/ 2$/.test(genLine)) throw new Error('the two generator sides are not folded onto one kind: ' + genLine);
+    const groups = t229Groups(box);
+    if (!groups || groups.length !== 1) throw new Error('groups for the voice kind: ' + (groups || []).map(function (g) { return g.label; }).join(' | '));
+    const opts = groups[0].options;
+    if (opts.length !== 1) throw new Error('one family stands as several options: ' + opts.map(function (o) { return o.label; }).join(' | '));
+    if (!/2 variants/.test(opts[0].label)) throw new Error('the family option does not say how many packages it stands for: ' + opts[0].label);
+    if (opts[0].title.indexOf('moss_ttsd') < 0 || !/q8_0_codec_f16/.test(opts[0].title) || !/bf16_codec_f16/.test(opts[0].title)) throw new Error('the hover does not name every package of the family: ' + opts[0].title);
+    if (!/installed, not loaded/.test(groups[0].label)) throw new Error('the heading does not carry the one state word: ' + groups[0].label);
+    if (opts.some(function (o) { return /installed, not loaded/.test(o.label); })) throw new Error('an option repeats the state word the heading already says');
+    // The order of the boxes is the order of the choices: kind, then model, then its package.
+    const row962 = box.filter(function (e962) {
+      if (e962.type !== 'div' || !Array.isArray(e962.props.children)) return false;
+      return e962.props.children.indexOf(kindSel) >= 0 && e962.props.children.indexOf(t229Sel(box, 'audio-play-model')) >= 0;
+    }).pop();
+    if (!row962) throw new Error('the kind and the model are not on one row');
+    const kids962 = row962.props.children;
+    if (!(kids962.indexOf(kindSel) < kids962.indexOf(t229Sel(box, 'audio-play-model')))) throw new Error('the model line comes before the job kind');
+    const variant = t229Sel(box, 'audio-play-modelvariant962');
+    if (!variant) throw new Error('no package picker beside the model line for a family that has two packages');
+    const vLines = (Array.isArray(variant.props.children) ? variant.props.children : [variant.props.children])
+      .map(function (o) { return String((o.props || {}).children || ''); });
+    if (vLines.length !== 2) throw new Error('the package picker: ' + vLines.join(' | '));
+    if (variant && kids962.indexOf(variant) >= 0 && !(kids962.indexOf(t229Sel(box, 'audio-play-model')) < kids962.indexOf(variant))) throw new Error('the package picker does not come after the model line');
+    const scoped = t229Box(m, 'gen', {
+      models: { tts: T1002_TTS, stt: [], task: [] },
+      selModel: { tts: 'stable_audio_medium', stt: '', task: 'stable_audio_medium' },
+      modelScope947: 'e-1',
+    });
+    const sg = t229Groups(scoped) || [];
+    const allOpts = sg.reduce(function (a, g) { return a.concat(g.options); }, []);
+    if (allOpts.length !== 2) throw new Error('the generator families: ' + allOpts.map(function (o) { return o.label; }).join(' | '));
+    const off = allOpts.filter(function (o) { return o.value === 'stable_audio_medium'; })[0];
+    const on = allOpts.filter(function (o) { return o.value === 'controlfoley_small'; })[0];
+    if (!off) throw new Error('the family that is not on the picked node left the list');
+    if (!off.disabled) throw new Error('the off-node family is not greyed: ' + off.label);
+    if (!/not on e-1/.test(off.label)) throw new Error('the off-node line does not name the node: ' + off.label);
+    if (on && on.disabled) throw new Error('the family that IS on the picked node was greyed too: ' + on.label);
+  });
 
   await attempt('T-229: the kind decides which inputs appear — text for voice/clone/design, prompt + knobs for generate, source for the file kinds, target choices for voice convert', async function () {
     const m = t229Mount(T229_TTS, T229_TASK);
@@ -4239,8 +4311,16 @@ function voidViolations(runtime) {
       const kids = e.props.children;
       return kids.indexOf(kindSel) >= 0 && kids.indexOf(modelSel) >= 0;
     }).pop();
-    if (!headRow) throw new Error('the kind/model head row is gone from the tool branch');
-    if (headRow.props.children.indexOf(laneEls[0]) >= 0) throw new Error('the lane control is still in the head row of the tool branch');
+    // Re-cut twice on 2026-12-03 (T-1004 contract change; the operator's words in order: "make the second
+    // dropdown the second row under the filter + model selector behind", then "filter -> model kind -> model ->
+    // quant … boxes should have the same order"). The row carries the kind, the model and its package; the node
+    // filter is the control above it. What this clause has always guarded: the lane control is not in that row —
+    // it belongs beside the Run button.
+    if (!headRow) throw new Error('the kind/model row is gone from the tool branch');
+    if (headRow.props.children.indexOf(laneEls[0]) >= 0) throw new Error('the lane control is still in the kind/model row of the tool branch');
+    if (headRow.props.children.some(function (k962) { return k962 && k962.type === 'select' && hasCls(k962, 'audio-play-modelscope'); })) {
+      throw new Error('the node filter moved into the kind/model row of the tool branch');
+    }
     const runRow454 = box.filter(function (e) {
       if (e.type !== 'div' || !Array.isArray(e.props.children)) return false;
       const kids = e.props.children;
@@ -4267,14 +4347,18 @@ function voidViolations(runtime) {
     // T-454 (user 2026-10-15): the render kind shares the ONE control with the tool kinds, and both now sit
     // beside the button that starts the job. The head row keeps kind + model and nothing else — the control is
     // shared by being MOVED, not by being duplicated, which is what T-242 was protecting.
-    const rHeadRow = renderBox.filter(function (e) {
-      if (e.type !== 'div' || !Array.isArray(e.props.children)) return false;
-      const kids = e.props.children;
-      return kids.indexOf(t229Sel(renderBox, 'audio-play-kind')) >= 0
-        && kids.indexOf(t229Sel(renderBox, 'audio-play-model')) >= 0;
+    // Re-cut with the same dated note, to the order the operator settled on: filter, kind, model, package.
+    const rModelRow962 = renderBox.filter(function (e962) {
+      if (e962.type !== 'div' || !Array.isArray(e962.props.children)) return false;
+      const kids962 = e962.props.children;
+      return kids962.indexOf(t229Sel(renderBox, 'audio-play-model')) >= 0
+        && kids962.indexOf(t229Sel(renderBox, 'audio-play-kind')) >= 0;
     }).pop();
-    if (!rHeadRow) throw new Error('the render kind lost its kind/model head row');
-    if (rHeadRow.props.children.indexOf(rLaneEls[0]) >= 0) throw new Error('the render lane control is still sitting in the head row');
+    if (!rModelRow962) throw new Error('the render kind lost its kind/model row');
+    if (rModelRow962.props.children.indexOf(rLaneEls[0]) >= 0) throw new Error('the render lane control is still sitting in the kind/model row');
+    if (rModelRow962.props.children.some(function (k962b) { return k962b && k962b.type === 'select' && hasCls(k962b, 'audio-play-modelscope'); })) {
+      throw new Error('the node filter moved into the render kind/model row');
+    }
     const rRunRow454 = renderBox.filter(function (e) {
       if (e.type !== 'div' || !Array.isArray(e.props.children)) return false;
       const kids = e.props.children;

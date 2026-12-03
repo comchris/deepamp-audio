@@ -348,6 +348,10 @@ let taskCatalog602 = null;
 // null means the mock has no such answer and the URL is answered like a plain primary read; a T-924 block sets it
 // to that slot's own rows, and the mock stamps `served_by` on them exactly as the host does.
 let slotCatalog924 = null;
+// T-1004 (2026-12-03): what the transcription lane answers to `get_models?fn=stt`. null keeps every older block's
+// answer byte for byte; a T-1004 block sets it to rows of its own and presses the section's node filter, which is
+// the act that re-reads that lane.
+let sttCatalog962 = null;
 // T-713 switches for the session-binding block below: the two routes that block reads are answered here and nowhere
 // else in this file. Both defaults are behaviour-neutral for every older block - no other block seeds a slot that
 // names a session, and an unanswered last_agent_message was already a no-op for the auto-speak poll (the fallback
@@ -422,6 +426,7 @@ function host(url, opts) {
       },
     };
   }
+  else if (/get_models/.test(u) && /[?&]fn=stt/.test(u) && sttCatalog962) body = { ok: true, models: sttCatalog962 };
   else if (/get_models/.test(u)) body = { models:
     // T-229: fn=task answers the tool half of the catalog (TASK_ALLOW, lib/index.js:4217)
     // so the tool kinds are selectable. The tts/stt answers keep their exact contents.
@@ -2450,14 +2455,17 @@ let shim_rt = null;
   const sumBounded967 = mk967({ ok: true, totals: { installed: 88, configured: 12, loaded: 1 }, packages: new Array(24).fill({ configured: true, loaded: false }), bounded: { dropped: 64 } })('tts', 'primary');
   const sumPlain967 = mk967({ ok: true, totals: { installed: 19, configured: 6, loaded: 0 }, packages: new Array(19).fill({ configured: true, loaded: false }) })('tts', 'primary');
   const sumOld967 = mk967({ ok: true, packages: [{ configured: true, loaded: false }, { configured: false, loaded: false }] })('tts', 'primary');
-  check('T-967: a cut census prints the engine-s count and says how much is listed - the preview length is never the number',
-    /^models: 88 pkg 12 cfg 1 loaded \u2014 24 of 88 listed$/.test(sumBounded967.text), sumBounded967.text);
-  check('T-967: a census that fits prints its own totals with no cut clause',
-    /^models: 19 pkg 6 cfg$/.test(sumPlain967.text), sumPlain967.text);
-  check('T-967: an answer that carries no totals falls back to the array it did carry (an older host answer still reads)',
-    /^models: 2 pkg 1 cfg$/.test(sumOld967.text), sumOld967.text);
+  // Re-cut 2026-12-03 (TODOS 229 contract change, the operator-s word: "shorten to 'models: 25 pkg, 24 listed'").
+  // The config count left the line; what the line still owes, exactly as T-967 ruled, is the engine-s count and,
+  // when the array was cut, how much of it is on screen.
+  check('T-967, re-cut by TODOS 229: a cut census prints the engine-s count and says how much is listed - the preview length is never the number',
+    /^models: 88 pkg, 24 listed \u00B7 1 loaded$/.test(sumBounded967.text), sumBounded967.text);
+  check('T-967, re-cut by TODOS 229: a census that fits prints its own totals with no cut clause',
+    /^models: 19 pkg$/.test(sumPlain967.text), sumPlain967.text);
+  check('T-967, re-cut by TODOS 229: an answer that carries no totals falls back to the array it did carry (an older host answer still reads)',
+    /^models: 2 pkg$/.test(sumOld967.text), sumOld967.text);
   check('T-967 source: the host counts the totals over the whole census and bounds only the array',
-    /totals967\.installed \+= 1/.test(SRC967LIB) && /if \(rows961\.length >= 24\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
+    /totals967\.installed \+= 1/.test(SRC967LIB) && /if \(rows961\.length >= 40\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
     && /totals: totals967,/.test(SRC967LIB),
     [ /totals967\.installed \+= 1/.test(SRC967LIB), /totals: totals967,/.test(SRC967LIB) ]);
   // T-971 (2026-11-30, the operator's ruling: "I think we should expose the settings like the others. marked as
@@ -5337,7 +5345,10 @@ let shim_rt = null;
           && /bs_roformer:/.test(seg476) && /mel_band_roformer:/.test(seg476)
           && /MUSIC separator/.test(seg476) && /VOICE separator/.test(seg476)
           && seg476.indexOf('bs_roformer or mel_band_roformer') > 0
-          && src476.indexOf('title: note476 || undefined') > 0
+          // Re-cut 2026-12-03 (T-1004 contract change, the operator's word: "explore \"picking the quant
+          // elsewhere\""). The hover now carries the note AND the packages a family entry stands for; the note
+          // still reaches the option, which is what this pin is for.
+          && /title: \(\(note476 \|\| ""\)/.test(src476)
           && src476.indexOf('function modelGuidance476') > 0;
       })(), { scanned: true });
     check('T-476: main_stem is READ off the row with the first stem as the fallback - the panel never claims a stem the host did not name',
@@ -6867,23 +6878,24 @@ let shim_rt = null;
       await flush();
     }
     const r924a = await t242_kind('gen');
-    const sr924 = r924a.filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-slotread'; })[0];
+    // Re-cut 2026-12-03 (T-1004 contract change, the operator's word: "why do we still have the 4th dropdown
+    // 'read another slot: ...' -> remove the dropdown accordingly"). The control is gone; the node filter above
+    // the model line is the choice, and it names the same node.
+    const sr924 = r924a.filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-modelscope'; })[0];
     const sr924Opts = sr924 ? r924a.filter(function (e) {
       return e.type === 'option' && typeof (e.props || {}).value === 'string' && /^e-\d+$/.test(String(e.props.value))
         // T-979 contract change (2026-12-01, the operator's word: "name the nodes by their lanes ... not e-... but
         // instead TTSn or STTn"): the line NAMES the slot by its lane word; the registry id stays in the value the
         // press sends, which the filter above still pins.
-        && /read TTS2/.test(String((e.props || {}).children || ''));
+        && /list only the models of TTS2/.test(String((e.props || {}).children || ''));
     }) : [];
     const kind924a = r924a.filter(function (e) { return e.type === 'select' && e.props.className === 'audio-play-kind'; })[0];
-    check('T-924: a kind this slot has no model for stays the kind on screen, and the control beside the model select names the other registered slot with what it declares',
+    check('T-924, re-cut by T-1004: a kind this node has no model for stays the kind on screen, and the node filter names the other registered node',
       !!kind924a && String(kind924a.props.value || '') === 'gen' && !!sr924 && sr924Opts.length === 1
-        // T-963 contract change: the section\u2019s one read answers every registered entry of both lanes, so this
-        // slot answers with the 45 the fixture holds for any entry it is asked about. The contract is the SHAPE of
-        // the line - the other slot named, with what it declares - not this fixture\u2019s number.
-        && /TTS2 declares \d+ models this list does not carry/.test(String(sr924Opts[0].props.children || '')),
-      { kind: String((kind924a || {}).props.value || ''), read_control: !!sr924, options: sr924Opts.map(function (o) { return String(o.props.children); }) });
-    // The press: one read of that slot, and the lane pin moves with it.
+        && /list only the models of TTS2/.test(String(sr924Opts[0].props.children || '')),
+      { kind: String((kind924a || {}).props.value || ''), scope_control: !!sr924, options: sr924Opts.map(function (o) { return String(o.props.children); }) });
+    // The press: one read of that node. The lane control is NOT moved by it (T-1004, the operator's word:
+    // "pin - no, keep at previous selection - with default auto, to allow scheduler to assign free node").
     const calls924Before = callsOf(/get_models/).length;
     if (sr924) sr924.props.onChange({ target: { value: 'e-1' } });
     await flush(); await flush();
@@ -6894,11 +6906,16 @@ let shim_rt = null;
       return e.type === 'option' && String((e.props || {}).value || '') === 'e1_musicgen';
     }).map(function (e) { return String((e.props || {}).children || ''); });
     const lane924b = laneSelectsIn(r924b)[0];
-    check('T-924: one press reads that slot through get_models with the id the host added (T-922), its rows are labelled with the slot they came from, and the lane pin moves to it in the same act',
+    check('T-924, re-cut by T-1004: one filter press reads that node through get_models with the id the host added (T-922), its rows land in the model line named by the node they run on, and the lane control keeps its own choice',
       calls924.some(function (c) { return /get_models\?fn=(task|tts)&id=e-1/.test(String(c)); })
         && !!model924b && String(model924b.props.value || '') === 'e1_musicgen'
-        && optLines924.length >= 1 && /read from e-1/.test(optLines924[0])
-        && !!lane924b && String(lane924b.props.value || '') === 'e-1',
+        // Re-cut 2026-12-03 (T-1004 contract change, the operator's word: "the list still shows 'read from
+        // SST1' -> but that is what we have the filter for"). The row still says where it runs — as the node
+        // word the scope control uses — instead of naming which read produced it.
+        && optLines924.length >= 1 && /on (TTS2|e-1)/.test(optLines924[0])
+        // T-1004 contract change, the operator's word quoted above: the filter reads a node; it does not pin
+        // the lane. The scheduler keeps its choice unless the person pins it themselves.
+        && !!lane924b && String(lane924b.props.value || '') === 'auto',
       { asked: calls924.map(function (c) { return String(c); }), selected: String((model924b || {}).props.value || ''), option: optLines924, lane: String((lane924b || {}).props.value || '') });
     // T-975 (2026-11-30, TODOS part one 157): the model-parameter read that a slot read triggers is asked of the
     // slot the model came from. Asked un-narrowed it is answered from the primary, which does not declare this
@@ -6917,8 +6934,10 @@ let shim_rt = null;
       await flush();
       return String(lastBody(/dispatch_task/) || '');
     })();
-    check('T-924: the run that follows goes to the slot the model came from — the pin rides the body, and the model named is the one that slot declares',
-      /"endpoint_id":"e-1"/.test(t924_body) && /"model":"e1_musicgen"/.test(t924_body) && /"task_kind":"gen"/.test(t924_body),
+    // Re-cut with the same dated note: the run names the model that node declares and carries NO endpoint pin,
+    // because the lane select stayed on auto — the placement decides which free node takes it.
+    check('T-924, re-cut by T-1004: the run that follows names the model that node declares and carries no endpoint pin, because the lane control stayed auto',
+      !/"endpoint_id"/.test(t924_body) && /"model":"e1_musicgen"/.test(t924_body) && /"task_kind":"gen"/.test(t924_body),
       t924_body.slice(0, 220));
     // Put the panel back the way this sub-block found it: the catalogs first, then the panel's OWN refresh control
     // so the lists it holds are the default ones again, then the lane pick and the kind. The blocks after this one
@@ -6934,6 +6953,58 @@ let shim_rt = null;
     await t242_kind(t924_kindBefore);
 
     regTts.length = 0; t242_regBefore.forEach(function (x) { regTts.push(x); });
+  }
+
+  // ========== T-1004 (2026-12-03): the transcription line reads the joined pool ==========
+  // The operator's words: "in STT section, if filter is set to list on all nodes: It currently shows only 1
+  // model -> i would expect to show all". The line used to be built from what the transcription lane answered for
+  // itself; an engine that starts empty and idle-unloads answers almost nothing there, so the line offered one
+  // model while the fleet held several. It is now built from the same joined pool every other list reads, gated to
+  // the tasks of its lane, and the node filter above it is what narrows it.
+  {
+    console.log('\n--- T-1004: the STT model line is built from the joined pool, not from one lane answer ---');
+    const sttBefore962 = sttCatalog962;
+    sttCatalog962 = [
+      { id: 'qwen3_asr_0_6b_q8_0', loaded: false, package_only: true, family: 'qwen3_asr', category: 'transcribe', tasks: ['asr'], slots: ['tts|primary'] },
+      { id: 'nemotron_3_diar_bf16', loaded: false, package_only: true, family: 'nemotron_3_diar', category: 'diarise', tasks: ['diar'], slots: ['tts|primary'] },
+    ];
+    {
+      const rr962 = render195();
+      const sc962 = rr962.filter(function (e) { return e.type === 'select' && /audio-play-modelscope/.test(String((e.props || {}).className || '')); }).pop();
+      if (sc962) sc962.props.onChange({ target: { value: 'primary' } });
+      await flush(); await flush(); await flush();
+    }
+    const r962 = render195();
+    const offered962 = function (id962) {
+      return r962.some(function (e) { return e.type === 'option' && String((e.props || {}).value || '') === id962; });
+    };
+    check('T-1004: a transcription model the pool carries is offered by the transcription line, not only what that lane answered for itself',
+      offered962('qwen3_asr_0_6b_q8_0') && offered962('nemotron_3_diar_bf16'),
+      r962.filter(function (e) { return e.type === 'option'; }).map(function (e) { return String((e.props || {}).value || ''); }).slice(0, 14));
+    const heads962 = r962.filter(function (e) { return e.type === 'optgroup'; })
+      .map(function (e) { return String(e.props.label || ''); })
+      .filter(function (l) { return /transcribe|diarise/.test(l); });
+    check('T-1004: and each is filed under its task word, with the state the list shares said on that heading',
+      heads962.some(function (l) { return /^transcribe\s+\u00B7\s+installed, not loaded$/.test(l); })
+        && heads962.some(function (l) { return /^diarise\s+\u00B7\s+installed, not loaded$/.test(l); }),
+      heads962);
+    check('T-1004: no control beside the model line reads a slot any more — the node filter above the list is that choice',
+      !r962.some(function (e) { return e.type === 'select' && e.props && /audio-play-slotread/.test(String(e.props.className || '')); }),
+      r962.filter(function (e) { return e.type === 'select' && e.props; }).map(function (e) { return String(e.props.className || ''); }));
+    // The line is built from the pool this section keeps, not from the one answer of its lane — the half the
+    // fixture cannot drive (what each node has installed) is read through `endpoint_library`, and no suite here
+    // answers that verb; the source clause below pins the wiring that decides it.
+    const src962 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'client.js'), 'utf8');
+    check('T-1004: and the transcription line is built from the lane pool gated to its tasks, never from one lane answer',
+      /poolForLane962\("stt", models\)/.test(src962) && /laneRunnable962\(m\d+, "stt"\)/.test(src962),
+      (src962.match(/var sttList962 = [^;]+;/) || ['(no such line)'])[0].slice(0, 140));
+    sttCatalog962 = sttBefore962;
+    {
+      const rr962b = render195();
+      const sc962b = rr962b.filter(function (e) { return e.type === 'select' && /audio-play-modelscope/.test(String((e.props || {}).className || '')); }).pop();
+      if (sc962b) sc962b.props.onChange({ target: { value: 'all' } });
+      await flush(); await flush();
+    }
   }
 
   // =============== T-243: the primary row prints the host's OWN model answer ===========
@@ -9943,7 +10014,12 @@ check('T-388 source: the navigation controls open the window with the same calls
         // T-978 RE-POINT (2026-12-01, TODOS.md part one item 158): 41 -> 42. The transcription section gets the
         // model-scope select the speech section has had since T-947; it sits on the row it belongs to and wears the
         // same 12px box as the selects beside it. The adopted-by-the-shared-box count is unchanged at 19.
-        return adopted510 === 19 && outside510 === 42
+        // T-1004 RE-POINT 2 (2026-12-03, the operator's word: "remove the dropdown accordingly"): the two
+        // slot-read selects left the panel, so the scan drops back to 41 uses of the shared box.
+        // T-1004 RE-POINT (2026-12-03, the operator's word: "explore \"picking the quant elsewhere\""): 42 -> 43.
+        // The package-variant control joins the row beside the model select and wears the same 12px box as the
+        // selects beside it. The adopted-by-the-shared-box count is unchanged at 19.
+        return adopted510 === 19 && outside510 === 41
           && src510.indexOf('var selectStyle510 = settingBox510') > 0
           && src510.indexOf('var numStyle510 = settingBox510') > 0
           // The two shared preset boxes are part of the same family, which is the point of the card: the load

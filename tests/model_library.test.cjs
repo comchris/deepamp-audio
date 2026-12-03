@@ -162,15 +162,20 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
   // group. The five roles are the ones a person picking a TTS model is actually asking about.
   const GROUP_RE = /^(all|clone only|voice \+ clone|built-in voice|voice samples|voice design|no voice role|speech synthesis|audio generation|audio tools|voice conversion|speech analysis|ungrouped) \(\d+\)$/;
   const groupsBefore = leafNodes(GROUP_RE).map(ownText).join(' | ');
-  check('T-378: the TTS lane groups by what the engine needs from you - clone only, voice + clone, built-in voice, '
-      + 'voice samples, voice design - each with its count, and the pipeline category is not the axis here',
-    /clone only \(1\)/.test(groupsBefore) && /voice \+ clone \(1\)/.test(groupsBefore)
-      && /built-in voice \(1\)/.test(groupsBefore) && /voice samples \(1\)/.test(groupsBefore)
-      && /voice design \(1\)/.test(groupsBefore) && /no voice role \(2\)/.test(groupsBefore)
-      && /all \(7\)/.test(groupsBefore) && !/speech synthesis/.test(groupsBefore), groupsBefore);
-  check('T-378: an entry the catalog has not described lands in a bucket that says the panel is not inventing a '
-      + 'role for it, and its tag stays its own token',
-    leafNodes(/^no voice role \(2\)$/).length === 1
+  // Re-cut 2026-12-03 (T-1002 contract change, the operator's word: "switch it so we have a unified naming and
+  // later change drop down boxes in the other sections accordingly"). The group axis is now the usage word the
+  // endpoint gives the family, in every lane. What T-378 ruled and this keeps: the role facts are on the row, in
+  // the host's own words (pinned two checks below), and one entry is in exactly one group.
+  const ROLES962 = /clone only|voice \+ clone|built-in voice|voice samples|voice design|no voice role/;
+  check('T-378, re-cut by TODOS 229: the TTS lane groups by the usage word the endpoint gives the family, and the voice-role words are not group chips',
+    /all \(7\)/.test(groupsBefore) && /speech synthesis \(\d\)/.test(groupsBefore) && !ROLES962.test(groupsBefore),
+    groupsBefore);
+  // Re-cut again the same day (T-1002 contract change, second pass, the operator's word: "those sections all need
+  // adjusted for the new task-"family"-naming"). The bucket is the task word the endpoint answers; an entry whose
+  // task word this panel has no label for is filed under that word verbatim — which is the same honesty, named by
+  // the engine rather than by this plugin.
+  check('T-378, re-cut by TODOS 229: an entry the catalog has not described is filed under the task word the endpoint answers, and its tag stays that token',
+    leafNodes(/^telepathy \(\d+\)$/).length === 1
       && cls('audio-play-lib-tag').some(function (t) { return t.props.children === 'telepathy'; }),
     [groupsBefore, cls('audio-play-lib-tag').map(function (t) { return t.props.children; })]);
   check('T-378: the role is named on the row itself, in the host\u2019s own words, so a cloning engine that is not '
@@ -196,8 +201,10 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
     && !/CLONE/.test(JSON.stringify(rowFor('m-bare').props.children))
     && !/DEFAULT VOICE/.test(JSON.stringify(rowFor('m-bare').props.children)),
     JSON.stringify(rowFor('m-bare').props.children).slice(0, 200));
-  check('T-914: and the row is not moved into a clone role it was never claimed to have — the group axis says what a single-voice render needs, and a cast says nothing about that',
-    leafNodes(/^no voice role \(2\)$/).length === 1
+  // Re-cut 2026-12-03 (T-1002 contract change): the group axis no longer speaks roles at all, so the guard is
+  // that no group chip and no row word claims a role this row was never given.
+  check('T-914, re-cut by TODOS 229: the row is not moved into a clone role it was never claimed to have - no group chip and no row word claims one',
+    !ROLES962.test(leafNodes(GROUP_RE).map(ownText).join(' | '))
       && !/voice samples|clone only|voice \+ clone|built-in voice|voice design/i.test(String(rowFor('m-bare').props.title || '')),
     [leafNodes(GROUP_RE).map(ownText).join(' | '), String(rowFor('m-bare').props.title || '').slice(0, 160)]);
   const search = cls('audio-play-lib-items')[0].props;   // the input lives in the items pane
@@ -212,14 +219,18 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
   input.props.onInput({ target: { value: '' } });
   await flush(); commit(); await flush();
 
-  // 5. a group click filters the list
-  const grp = nodeByText(/^voice samples \(1\)$/)[0];
-  if (!grp) throw new Error('the voice samples group node is missing');
+  // 5. a group click filters the list.
+  // Re-cut 2026-12-03 (T-1002 contract change, the operator's word: "switch it so we have a unified naming and
+  // later change drop down boxes in the other sections accordingly"). The click contract is unchanged; the group
+  // clicked is a usage word now, and the number on the chip is the number of rows the click shows.
+  const grp = nodeByText(/^voice \(\d+\)$/)[0];
+  if (!grp) throw new Error('the task group node is missing');
+  const grpCount962 = Number(/\((\d+)\)/.exec(ownText(grp))[1]);
   grp.props.onClick(); await flush(); commit(); await flush();
-  check('T-378: clicking a voice-role group shows only that role in the item list - the sample-driven clone stands '
-      + 'alone, which is the sorting the ruling asked for',
-    rows().length === 1 && JSON.stringify(rows()[0].props.children).indexOf('m-samples') >= 0,
-    rows().map(function (r) { return ownText(r); }));
+  check('T-378, re-cut by TODOS 229: clicking a task group shows only that group, and the count on the chip is the count of rows it shows',
+    grpCount962 > 0 && grpCount962 < 7 && rows().length === grpCount962
+      && JSON.stringify(rows().map(function (r) { return r.props.children; })).indexOf('m-samples') >= 0,
+    [ownText(grp), rows().map(function (r) { return JSON.stringify(r.props.children).slice(0, 60); })]);
   nodeByText(/^all \(7\)$/)[0].props.onClick(); await flush(); commit(); await flush();
 
   // 6. T-300 CONTRACT CHANGE (user feedback 2026-10-12, 18:47): "The 'view' selector can be removed ->
