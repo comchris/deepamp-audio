@@ -1401,8 +1401,9 @@ function makeCtx(opts) {
               package: { family: 'installme_asr', root: '/suite/models/Gone-GGUF', files: [] }, load_target: { model_path: '' } },
           ];
           // T-967: a census wider than the array cap, so the totals and the preview can be told apart in a test.
+          // The fixture widened with the cap (24 -> 40, TODOS 227, 2026-12-03), so it is wider than the cap again.
           if (opts.wideCensus967) {
-            for (var w967 = 0; w967 < 30; w967++) rows967.push({ id: 'wide_pkg_' + w967, installed: true, size_bytes: 128,
+            for (var w967 = 0; w967 < 50; w967++) rows967.push({ id: 'wide_pkg_' + w967, installed: true, size_bytes: 128,
               version_state: 'up_to_date', state: 'ok', package: { family: 'installme_asr', root: '/suite/models/Wide' + w967 + '-GGUF', files: [] },
               load_target: { model_path: '' } });
           }
@@ -3070,9 +3071,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const api967 = apiOf953(C967);
   const states967 = JSON.parse((await call(api967, '/api/deepamp/model_states?fn=tts')).body);
-  ok('T-967: the census totals are counted over every installed package while the array stays bounded at 24',
-    states967.ok === true && states967.totals && states967.totals.installed === 32 && states967.totals.loadable === 32
-    && states967.packages.length === 24 && states967.bounded && states967.bounded.dropped === 8
+  ok('T-967, re-cut by TODOS 227 (the array cap moved 24 -> 40 on the operator-s word of 2026-12-03): the census totals are counted over every installed package while the array stays bounded, at 40 now',
+    states967.ok === true && states967.totals && states967.totals.installed === 52 && states967.totals.loadable === 52
+    && states967.packages.length === 40 && states967.bounded && states967.bounded.dropped === 12
     && states967.totals.installed !== states967.packages.length,
     { totals: states967.totals, array: states967.packages.length, bounded: states967.bounded });
   ok('T-967: configured and loaded are totals too, counted over the whole census, not over the rows on screen',

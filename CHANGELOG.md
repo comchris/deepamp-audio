@@ -125,6 +125,13 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## The endpoint row stops cutting its package list at 24, and stops printing a count nobody asks for (T-1001)
+
+1. **What a person read.** On a CPU node of this fleet the endpoint row said `models: 25 pkg 0 cfg \u2014 24 of 25 listed`. Two parts of that line were this package-s own doing: the row bound (24) cut one package away from a node holding 25, and the config count (`0 cfg`) stated a fact about a vanilla unit that reads like a fault — a vanilla unit names no models in its config, so `0` is the expected answer to a question nobody was asking.
+2. **The ruling, 2026-12-03.** The operator-s words: **"can't we just drop the display of the 'cfg count' -> confusing -> not relevant to user"** and **"shorten to 'models: 25 pkg, 24 listed'"**. The bound moved with its sibling under the ruling already given on `TODOS.md` item 227 (24 → 40), so the cut clause appears only when the node is genuinely bigger than the bound.
+3. **Measured.** Before, live: 25 installed, 24 listed, cut flagged. After, host suite: a 52-package census answers `totals.installed 52`, an array of 40, `bounded.dropped 12` — the cut stays where a cut belongs, and the totals stay the engine-s count (T-967-s ruling, kept). The line is now `models: N pkg[, M listed][ \u00B7 K loaded]`.
+4. **State:** SHIPPED (host) — live on the operator-s next restart. The client-s line is built and green and waits for the operator-s look; the model section that lists the installed half is built with it. Both land as the next card. Pinned: `host` **2 945 pass, 0 fail** (two T-967 pins re-cut with a dated note, none dropped), `ui_state` **1 194 pass, 0 fail**.
+
 ## The loadable-by-package-id list answers whole up to the answer bound (T-1000)
 
 1. **The bound.** `endpoint_library`-s `loadable_by_package_id` carried at most 24 rows. A node of this fleet holds 25 packages, so the list cut one away — counted honestly (`loadable_by_package_id_count: 25`, `loadable_by_package_id_truncated: true`), but a reader who takes the list for the set misses one. Filed the same day it was measured, as `TODOS.md` part one item 227.
