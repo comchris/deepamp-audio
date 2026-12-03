@@ -125,6 +125,14 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## A speech row that holds digital silence says so (T-998)
+
+1. **The fault, measured.** One take (2026-12-02): status `ok`, 5.28 s, 226 604 bytes, duration and size perfectly plausible — and `ffmpeg -af volumedetect` on the file answers **mean_volume −91.0 dB, max_volume −91.0 dB**: every sample zero. A transcription of it returns 0 words. Nothing on the row distinguished it from a good take.
+2. **What changed.** At the moment the row's byte size is taken from the file, the same chain reads its levels: one local `volumedetect` pass over the file this plugin wrote, no engine request, no model operation. The row carries `body_levels` with both numbers, and when **mean and peak are both at or under the floor** it carries `silent_body`. The floor is measured, not guessed — the silent rows answered −91.0 / −91.0 on this very command, a good take of the same family answered mean −20.0 dB, so −60 dB on both sits between the shapes and far above the 16-bit noise floor. A read that answers nothing says so (`body_levels_note`) and invents no numbers.
+3. **Deliberate, and stated because it is a decision:** the flag is **additive — the status is untouched.** A silent row is a row that ran, and the person reading it needs both facts; a status change on this plugin's own reading would be a verdict this card did not measure. The panel note is part of the client half.
+4. **Measured.** `host` **2 931 → 2 936 pass, 0 fail**: the flag arrives with the two numbers that decided it; status stays `ok`; exactly one level leg per take; ordinary levels carry no flag; an unreadable read says it read nothing. One test seam was placed above the generic `-f null -` seam for filter specificity — the seam, not the assertion, moved.
+5. **State:** SHIPPED — host half, live on the operator's restart. The row note in the panel rides the client half, which awaits the operator-s look.
+
 ## A slot read answers what that slot holds and what it only has installed (T-997)
 
 1. **The fault.** `get_models {fn,id}` — the read the panel builds its picker from — carried one half of the truth: what that process registers. On the vanilla unit shape that is an empty list on a node holding 88 packages, so the picker had nothing to show and no word for the difference between "not here", "here and loaded", and "here and not loaded".

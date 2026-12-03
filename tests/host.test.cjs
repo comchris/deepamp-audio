@@ -720,6 +720,14 @@ function makeCtx(opts) {
           }
           return { exitCode: 0, stdout: { text: (opts.probeDur !== undefined ? opts.probeDur : '4.25') + '\n' }, stderr: { text: '' }, aborted: false };
         }
+        // T-998: the body-level read (`ffmpeg -i <f> -af volumedetect -f null -`) answers with the two lines
+        // ffmpeg really writes to stderr, so the parse is tested against the shape and not against a convenience
+        // string. The silent pair is the measured one from 2026-12-02 (mean and max both -91.0 dB). This seam sits
+        // ABOVE the generic `-f null -` one on purpose: a shaped answer for a named filter outranks an answer for
+        // any command that happens to discard its output.
+        if (opts.levelsSeed998 && /-af volumedetect/.test(spec.command)) {
+          return { exitCode: 0, stdout: { text: '' }, stderr: { text: '[Parsed_volumedetect_0 @ 0x7f] mean_volume: ' + opts.levelsSeed998.mean + ' dB\n[Parsed_volumedetect_0 @ 0x7f] max_volume: ' + opts.levelsSeed998.max + ' dB\n' }, aborted: false };
+        }
         if (/-f null -/.test(spec.command)) {
           // T-581 5.4 (2026-10-19): the silencedetect pass now has a shaped answer available. Without `silenceStderr`
           // this seam behaves exactly as it did before - ffmpeg reports a duration and no silence at all - so every
@@ -2201,6 +2209,56 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && warm997.packages_not_loaded === 4 && /counts are complete/.test(String(warm997.packages_note || '')),
     { added: pkgRows997.length, not_loaded: warm997.packages_not_loaded, note: String(warm997.packages_note || '') });
   CSLOT997.bag.release();
+
+  // ---- T-998 (2026-12-03): a speech row that holds pure digital silence says so (TODOS 215). The flag is
+  // additive — the row keeps its status — and the floor is the measured pair, not a guess.
+  const SIL998 = makeCtx({ fastTimers: true, levelsSeed998: { mean: '-91.0', max: '-91.0' } });
+  mod.apply(SIL998.ctx);
+  await tick(40);
+  const apiSil998 = SIL998.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J998 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+  const rowOf998 = async function (api998, jobId998) {
+    const raw998 = J998(await call(api998, '/api/deepamp/job_status?job_id=' + encodeURIComponent(jobId998), 'GET'));
+    return raw998.job || raw998;
+  };
+  const dispSil998 = J998(await call(apiSil998, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_tts2', text: 'a take whose body is every sample zero' }));
+  await tick(120);
+  const rowSil998 = await rowOf998(apiSil998, dispSil998.job_id);
+  ok('T-998: a take whose mean AND peak sit at or under the measured floor carries the silent-body flag with the two numbers that decided it',
+    rowSil998.silent_body === true && rowSil998.body_levels && rowSil998.body_levels.mean_db === -91
+    && rowSil998.body_levels.max_db === -91,
+    { silent: rowSil998.silent_body, levels: rowSil998.body_levels, status: rowSil998.status });
+  ok('T-998: and the status is untouched — the flag is an observation beside a row that did run, never a verdict that replaces it',
+    rowSil998.status === 'ok', { status: rowSil998.status, error: rowSil998.error });
+  ok('T-998: the read is one pass over the file the row already wrote — one volumedetect leg per take, no engine request',
+    SIL998.bag.shellCalls.filter(function (c998) { return /-af volumedetect/.test(String(c998)); }).length === 1,
+    { legs: SIL998.bag.shellCalls.filter(function (c998) { return /-af volumedetect/.test(String(c998)); }).length });
+  SIL998.bag.release();
+
+  const NORM998 = makeCtx({ fastTimers: true, levelsSeed998: { mean: '-20.1', max: '-8.6' } });
+  mod.apply(NORM998.ctx);
+  await tick(40);
+  const apiNorm998 = NORM998.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const dispNorm998 = J998(await call(apiNorm998, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_tts2', text: 'a take with ordinary levels' }));
+  await tick(120);
+  const rowNorm998 = await rowOf998(apiNorm998, dispNorm998.job_id);
+  ok('T-998: a take with ordinary levels carries its numbers and no flag — the measured good row (mean -20 dB) is nowhere near the floor',
+    rowNorm998.silent_body === false && rowNorm998.body_levels && rowNorm998.body_levels.mean_db === -20.1
+    && rowNorm998.body_levels.max_db === -8.6,
+    { silent: rowNorm998.silent_body, levels: rowNorm998.body_levels });
+  NORM998.bag.release();
+
+  const NOLEV998 = makeCtx({ fastTimers: true });
+  mod.apply(NOLEV998.ctx);
+  await tick(40);
+  const apiNo998 = NOLEV998.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const dispNo998 = J998(await call(apiNo998, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_tts2', text: 'a take whose levels this plugin could not read' }));
+  await tick(120);
+  const rowNo998 = await rowOf998(apiNo998, dispNo998.job_id);
+  ok('T-998: a level read that answers nothing says it could not read them, and invents no levels and no flag',
+    !rowNo998.body_levels && rowNo998.silent_body === false && /could not read|no mean and peak/.test(String(rowNo998.body_levels_note || '')),
+    { levels: rowNo998.body_levels, note: rowNo998.body_levels_note, silent: rowNo998.silent_body });
+  NOLEV998.bag.release();
 
   const CALW = makeCtx({ fastTimers: true, audit: true, auditSizesAlwaysPending: true });
   mod.apply(CALW.ctx);
