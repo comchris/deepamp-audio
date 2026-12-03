@@ -24,4 +24,6 @@ Playlist is for the rows this plugin has produced, and for playing them back.
 
 4. **Details.** `auto play` hands over in the order the lane made the rows, and a row that is still rendering is waited for rather than skipped. A crossfade needs a take long enough to fade: the floor is three fade-lengths, so at the default 2.5 s nothing under 7.5 s is faded, and a row whose prompt came from an `sfx` preset folder is never the side a fade moves. The rules behind that are `AGENTS.md` 11.8 and 11.18.
 
+5. **How many rows the list holds, and what that number is not.** The list bound is a **history** bound: it trims finished rows, and a row that is running or waiting is never trimmed — so a lane holding more waiting rows than the bound trims nothing, and a restored state file can carry more rows than the bound until the first new dispatch trims it. **It is not a queue limit:** nothing refuses a job because the list is long. Whether the queue itself wants a bound is an open question, and it would have to say which it does — refuse a job or park it — because a parked row is not a failure (`AGENTS.md` 5.7).
+
 **Also:** [../README.md](../README.md) for the verbs, [../AGENTS.md](../AGENTS.md) for the rules, [../CHANGELOG.md](../CHANGELOG.md) for what changed.
