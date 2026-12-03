@@ -2072,6 +2072,61 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { availability: avSkip993.availability });
   CAV993.bag.release();
 
+  // ---- T-994 (2026-12-03): a job naming a package the node has installed but that process does not list is
+  // accepted, and the runner loads it BY PACKAGE ID (design §4.2). The package side is filled by the same census
+  // read the picker already pays for; a cold cache is not a licence.
+  const CPKG994 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true, modelsPayload: { object: 'list', data: [] } });
+  mod.apply(CPKG994.ctx);
+  await tick(40);
+  const apiPkg994 = CPKG994.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J994 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+  const loadBodies994 = function () {
+    return CPKG994.bag.specs.filter(function (s994) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s994.command || '')); }).map(function (s994) {
+      try { return JSON.parse(String(s994.stdin || '')); } catch (e) { return null; }
+    }).filter(Boolean);
+  };
+  await call(apiPkg994, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' });   // the read a picker does; it warms the package side
+  const dispPkg994 = J994(await call(apiPkg994, '/api/deepamp/dispatch_tts', 'POST',
+    { fn: 'tts', model: 'qwen3_tts_1_7b_base_q8_0', text: 'a take on a package this unit has installed and never loaded' }));
+  await tick(60);
+  ok('T-994: a name that engine does not list but its node has installed is no longer refused for membership — the serve check consults the package listing that same read filled',
+    dispPkg994.ok === true && !!dispPkg994.job_id, { ok: dispPkg994.ok, error: String(dispPkg994.error || '').slice(0, 200) });
+  ok('T-994: and the load that goes out is a PACKAGE load — package_id on the body and no path, the engine resolving its own files, family and options',
+    loadBodies994().length >= 1 && loadBodies994()[0].package_id === 'qwen3_tts_1_7b_base_q8_0'
+    && loadBodies994()[0].id === 'qwen3_tts_1_7b_base_q8_0' && !('path' in loadBodies994()[0]),
+    { bodies: loadBodies994() });
+  const rowRaw994 = J994(await call(apiPkg994, '/api/deepamp/job_status?job_id=' + encodeURIComponent(dispPkg994.job_id), 'GET'));
+  const row994 = rowRaw994.job || rowRaw994;
+  ok('T-994: the row names the load it paid for and through which package, so a cold package shows up as a cost on the row instead of a mystery in the timings',
+    row994.loaded_for_dispatch === 'qwen3_tts_1_7b_base_q8_0' && row994.load_via === 'package_id',
+    { keys: Object.keys(row994).slice(0, 24), loaded_for_dispatch: row994.loaded_for_dispatch, load_via: row994.load_via });
+  const bodiesBefore994 = loadBodies994().length;
+  const dispNoPkg994 = J994(await call(apiPkg994, '/api/deepamp/dispatch_tts', 'POST',
+    { fn: 'tts', model: 'nosuch_pkg994', text: 'a name no package on this node answers' }));
+  await tick(60);
+  // The unknown-list rule itself is untouched and pinned elsewhere (T-243 / T-875 keep the refusal sentences);
+  // what THIS pin guards is that the fallback invents nothing: a name no installed package answers gets the
+  // load it always got, with no package_id stamped onto it by guesswork.
+  ok('T-994: the fallback invents nothing — a name no installed package answers is loaded the way it always was, with no package_id on the body and nothing stamped on the row',
+    loadBodies994().length > bodiesBefore994
+    && !loadBodies994().slice(bodiesBefore994).some(function (b994) { return 'package_id' in b994; }),
+    { bodies_after: loadBodies994().slice(bodiesBefore994), accepted: dispNoPkg994.ok });
+  CPKG994.bag.release();
+
+  const CCOLD994 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true, modelsPayload: { object: 'list', data: [] } });
+  mod.apply(CCOLD994.ctx);
+  await tick(40);
+  const apiCold994 = CCOLD994.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const dispCold994 = J994(await call(apiCold994, '/api/deepamp/dispatch_tts', 'POST',
+    { fn: 'tts', model: 'qwen3_tts_1_7b_base_q8_0', text: 'the same package, with no census read taken here yet' }));
+  const coldBodies994 = CCOLD994.bag.specs.filter(function (s994) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s994.command || '')); }).map(function (s994) {
+    try { return JSON.parse(String(s994.stdin || '')); } catch (e) { return null; }
+  }).filter(Boolean);
+  ok('T-994: an unread package listing is not a licence — with no census read taken here, the same package name is loaded exactly as before and no package_id is invented for it',
+    !coldBodies994.some(function (b994) { return 'package_id' in b994; }),
+    { bodies: coldBodies994, accepted: dispCold994.ok, error: String(dispCold994.error || '').slice(0, 160) });
+  CCOLD994.bag.release();
+
   const CALW = makeCtx({ fastTimers: true, audit: true, auditSizesAlwaysPending: true });
   mod.apply(CALW.ctx);
   await tick(40);
@@ -23081,12 +23136,19 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
   ok('T-625 source: the "already loaded" shortcut is only a free pass when the loaded entry already names the task this job wants - a loaded entry for a different task is not this job\'s session, and taking the cached answer is exactly how ap-0145 ran a conversion as a clone',
     /var loadedEntry = list\.find\(function \(m\) \{ return m\.id === model && m\.loaded; \}\);/.test(SRC625)
     && /if \(loadedEntry && \(!taskOverride \|\| String\(loadedEntry\.task \|\| ''\) === String\(taskOverride\)\)\)/.test(SRC625)
-    && /stdin: JSON\.stringify\(loadBodyFor\(fn, model, taskOverride\)\)/.test(SRC625),
+    // (T-994 contract change 2026-12-03) The call gained its package-fallback and session arguments; what this
+    // pin guards — the override is passed to the body builder at all — is unchanged, so the pattern widened to
+    // the call head instead of the old exact argument list. Nothing was dropped.
+    && /stdin: JSON\.stringify\(loadBodyFor\(fn, model, taskOverride/.test(SRC625),
     { cached_only_when_task_matches: true, load_body_gets_the_override: true });
-  ok('T-625 wiring: the tool lane hands its own task_kind to the load, and the SPEECH lane keeps the old call untouched (this card is about the tool lane; changing what a plain TTS render loads is a separate decision, not a side effect of this one)',
-    /ensureLoaded\('tts', endpoint, job\.model, ac, job\.task_kind\)/.test(SRC625)
-    && (SRC625.match(/ensureLoaded\(job\.fn, endpoint, job\.model, ac\)/g) || []).length === 2,
-    { tool_lane_passes_task: true, speech_lane_calls_unchanged: (SRC625.match(/ensureLoaded\(job\.fn, endpoint, job\.model, ac\)/g) || []).length });
+  // (T-994 contract change 2026-12-03) Both call shapes gained a trailing argument (the row, for the
+  // package-load stamp) and the speech lane now names its empty task slot explicitly as `undefined`. The fact
+  // this pin guards is exactly the one it always guarded: the tool lane passes its task_kind, the speech lane
+  // passes no task at all. Re-cut, not dropped.
+  ok('T-625 wiring: the tool lane hands its own task_kind to the load, and the SPEECH lane keeps passing no task at all (this card is about the tool lane; changing what a plain TTS render loads is a separate decision, not a side effect of this one)',
+    /ensureLoaded\('tts', endpoint, job\.model, ac, job\.task_kind/.test(SRC625)
+    && (SRC625.match(/ensureLoaded\(job\.fn, endpoint, job\.model, ac, undefined, job\)/g) || []).length === 2,
+    { tool_lane_passes_task: true, speech_lane_calls_unchanged: (SRC625.match(/ensureLoaded\(job\.fn, endpoint, job\.model, ac, undefined, job\)/g) || []).length });
   ok('T-625 evidence: an override is written down (ev load_task_override, with the wire task and the asked task) and a successful load records the task it asked for - the fix is only auditable if the log says which task a model was loaded as',
     /ev: 'load_task_override'/.test(SRC625) && /wire_task: String\(loadedEntry\.task \|\| ''\), asked: String\(taskOverride\)/.test(SRC625)
     && /st: 'ok', ms: lms, task: taskOverride \? String\(taskOverride\) : ''/.test(SRC625),
