@@ -176,7 +176,9 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 3. **Measured.** `host` **2 914 → 2 919 pass, 0 fail**: five new pins (empty engine answer plus four installed packages; the answer naming which half is which; a loaded package leaving the not-loaded half; registered-but-unloaded as its own state; `packages:false` paying no census call). Nothing dropped.
 4. **The cut says it is cut (same day).** `model_states` is bounded at 40, so a slot registering more models than that answered a list shorter than its own count with nothing marking the cut — the bounded-preview fault this package already warns about, sitting in a field this answer wrote itself. It now carries `model_states_total` and, when cut, `model_states_note` naming both numbers; the counts stay the whole answer. One pin: 45 registered, 40 listed, the note naming both.
 
-5. **State:** SHIPPED — host half, live on the operator's restart. The dispatch fallback and the panel face are the next cards (T-994 on).
+5. **The census answers a state word beside its rows, and on one unit of this fleet the word is not `complete` (same day, read live).** The two units of one node answered `state: "complete"` and `state: "running"` — **both with 491 rows and 88 of them installed**. The gate read `!== 'complete'`, so the second slot got no package half at all, and with it no package-id fallback (the T-994 cache is filled by that read). The gate is now one question: does the census carry rows, and is its word neither `pending` nor absent. The word is KEPT on every answer (`packages_state: "running"`, plus `packages_census_note` saying the census was still measuring) and the cache carries it, so every door reports the same word rather than the door that made the read. Two pins: the availability half on a `running` census, and the slot read listing those packages with the word beside them.
+
+6. **State:** SHIPPED — host half, live on the operator's restart. The dispatch fallback and the panel face are the next cards (T-994 on).
 
 ## A refused model load now says what session this side asked for (T-990)
 

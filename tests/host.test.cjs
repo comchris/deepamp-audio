@@ -1488,6 +1488,13 @@ function makeCtx(opts) {
             });
           }
           bodyC641 = JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: rowsC641 });
+          if (opts.auditSizesState994) {
+            // The engine answers its census state word beside the rows, and the two units of one node were
+            // measured answering different words (2026-12-03). The fixture needs to be able to say either.
+            var stBody994 = JSON.parse(bodyC641);
+            stBody994.state = opts.auditSizesState994;
+            bodyC641 = JSON.stringify(stBody994);
+          }
           if (opts.auditSizesLagOnStt643 && /:8962/.test(spec.command)) {
             // T-643 fixture: the stt engine's census is a snapshot taken before the tts engine wrote a package
             // into the SAME shared root, so that one engine reports one installed package fewer. This is what
@@ -2099,6 +2106,33 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { total: avCut993.availability.model_states_total, listed: avCut993.availability.model_states.length,
       note: avCut993.availability.model_states_note });
   CAV993.bag.release();
+
+  // T-993 (the census state word): one node, two units, two words — `complete` and `running` — both with the
+  // rows present. A census that has listed its packages answers the question even while it is still measuring;
+  // only a pending or absent census is a no-answer.
+  const CRUN993 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true,
+    auditSizesState994: 'running', modelsPayload: { object: 'list', data: [] } });
+  mod.apply(CRUN993.ctx);
+  await tick(40);
+  const apiRun993 = CRUN993.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const avRun993 = JSON.parse((await call(apiRun993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  ok('T-993: a census still measuring but already listing its packages answers the installed half — the state word is kept, not swallowed',
+    avRun993.ok === true && !!avRun993.availability
+    && avRun993.availability.packages_state === 'running'
+    && avRun993.availability.packages_installed === 4
+    && avRun993.availability.not_loaded_total === 4
+    && avRun993.availability.not_loaded.length === 4
+    && avRun993.availability.not_loaded.every(function (r993b) { return r993b.state === 'installed_not_loaded'; })
+    && /still measuring/.test(String(avRun993.availability.packages_census_note)),
+    { state: avRun993.availability.packages_state, not_loaded: avRun993.availability.not_loaded.length,
+      note: avRun993.availability.packages_census_note });
+  const gmRun993 = JSON.parse((await call(apiRun993, '/api/deepamp/get_models?fn=tts&id=primary', 'GET')).body);
+  ok('T-993: the same slot read lists those packages as rows the picker can see, with the census word beside them',
+    gmRun993.ok === true && gmRun993.packages_state === 'running'
+    && (gmRun993.models || []).filter(function (r993c) { return r993c.package_only; }).length === 4
+    && (gmRun993.models || []).every(function (r993d) { return !r993d.package_only || r993d.state === 'installed_not_loaded'; }),
+    { packages_state: gmRun993.packages_state, package_rows: (gmRun993.models || []).filter(function (r993e) { return r993e.package_only; }).length });
+  CRUN993.bag.release();
 
   // ---- T-994 (2026-12-03): a job naming a package the node has installed but that process does not list is
   // accepted, and the runner loads it BY PACKAGE ID (design §4.2). The package side is filled by the same census
