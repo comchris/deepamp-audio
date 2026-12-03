@@ -259,6 +259,17 @@ def main():
                     help="seconds to wait before such a re-dispatch")
     ap.add_argument("--ignore-busy", action="store_true", help="do not refuse a busy or paused lane")
     ap.add_argument("--out", default=DEFAULT_OUT, help="run root (default: this package's artifacts/model_matrix)")
+    ap.add_argument("--from-packages", action="store_true",
+                    help="plan the packages the slot HAS but does not LIST, beside the models it lists. Read from "
+                         "the availability half of the slot's own endpoint_models press (CHANGELOG T-993): on a "
+                         "vanilla unit the listed half is a boot-and-load history, and the package listing is what "
+                         "the node can do. Such a row names the package id, which is what T-994 loads by.")
+    ap.add_argument("--packages-only", action="store_true",
+                    help="with --from-packages: plan ONLY the packages the slot has but does not list")
+    ap.add_argument("--max-package-bytes", type=int, default=0,
+                    help="leave out of the PLAN any package bigger than this many bytes (0 = no cap, the default). "
+                         "This is a planning choice for a test run, not a plugin gate: the plugin sets no size "
+                         "block of its own, and the engine's memory guard is the limit there.")
     ap.add_argument("--go", action="store_true", help="actually dispatch (default is dry-run)")
     a = ap.parse_args()
 
@@ -389,8 +400,15 @@ def main():
                         eng[m["id"]] = m
             except Exception as ex:
                 eng_note = "engine /v1/models unreadable (%s); planned from the plugin's catalog names alone" % ex
+        # T-993 availability: what this node HAS, beside what this process was told about. The counts are printed
+        # per slot so a coverage pass starts from the same two numbers the plugin answers.
+        avail = pressed.get("availability") or {}
         slot_info[sid] = {
             "id": sid, "host": e.get("host", ""), "url": url,
+            "packages_installed": avail.get("packages_installed", 0),
+            "packages_state": avail.get("packages_state", "not_read"),
+            "not_loaded_total": avail.get("not_loaded_total", 0),
+            "registered": avail.get("models_registered", len(names)),
             "build_recorded": ep.get("build", ""), "build_at": ep.get("build_at", 0),
             "build_measured": engine_build(url),
             "catalog_at": ep.get("models_at", 0), "catalog_count": len(names),
@@ -405,6 +423,25 @@ def main():
             if a.fn == "tts" and obj.get("task") not in TTS_TASKS:
                 continue
             kept.append((mid, obj))
+        if a.from_packages:
+            # The package half of the slot's own answer: installed, not loaded, not in this process's list. A row
+            # naming such an id is loaded by package id (T-994); if this lane cannot carry the family's wire task
+            # the plugin refuses before a row exists, and that refusal is recorded in the report rather than
+            # guessed at here.
+            for pk in avail.get("not_loaded") or []:
+                pid = str(pk.get("package_id") or "")
+                if not pid or pid in skip or pid in names:
+                    continue
+                sz = int(pk.get("size_bytes") or 0)
+                if a.max_package_bytes and sz and sz > a.max_package_bytes:
+                    continue
+                kept.append((pid, {
+                    "family": str(pk.get("family") or ""), "task": "", "quant": "",
+                    "path": "", "loaded": False, "package_only": True, "size_bytes": sz,
+                    "_options": [], "_options_declared": False,
+                }))
+            if a.packages_only:
+                kept = [(m, o) for (m, o) in kept if o.get("package_only")]
         if a.limit:
             kept = kept[:a.limit]
         for mid, m in kept:
@@ -463,6 +500,7 @@ def main():
                 "loaded_on_engine": bool(m.get("loaded")),
                 "voice_route": route, "voice_modes": modes, "samples_only": samples_only,
                 "declared_options": declared, "options_declared": bool(m.get("_options_declared")),
+                "from_package_listing": bool(m.get("package_only")), "package_size_bytes": int(m.get("size_bytes") or 0),
                 "route_note": route_note, "note": "",
             }
             if voice and voice not in registered and route != "preset_speaker":
@@ -500,14 +538,20 @@ def main():
 
     print("matrix plan -> %s" % os.path.join(out_dir, "plan.json"))
     for s in meta["slots"]:
-        print("slot %s@%s catalog=%d build_recorded=%s build_measured=%s"
-              % (s["id"], s["host"], s["catalog_count"], s["build_recorded"] or "-", s["build_measured"] or "-"))
+        print("slot %s@%s registered=%d packages_installed=%s (state %s) not_loaded=%d build_recorded=%s build_measured=%s"
+              % (s["id"], s["host"], s.get("registered", s["catalog_count"]),
+                 s.get("packages_installed") if s.get("packages_installed") is not None else "-",
+                 s.get("packages_state") or "not_read", s.get("not_loaded_total", 0),
+                 s["build_recorded"] or "-", s["build_measured"] or "-"))
     print("job window: %d s, taken from %s" % (ceiling, ceiling_source))
     print("%-8s %-18s %-16s %-6s %-14s %-16s %s"
           % ("SLOT", "MODEL", "FAMILY", "QUANT", "VOICE", "VOICE ROUTE", "NOTE"))
     for r in plan:
         note = r["blocked"] or r["route_note"] or (
             "model already loaded on that engine" if r["loaded_on_engine"] else "")
+        if r.get("from_package_listing"):
+            sz = r.get("package_size_bytes") or 0
+            note = ("package load by id (%s installed on that node)" % ("%.2f GiB" % (sz / 1073741824.0) if sz else "size not measured")) + ((" - " + note) if note else "")
         print("%-8s %-18s %-16s %-6s %-14s %-16s %s" % (
             r["slot"], r["model"], r["family"], r["quant"] or "?", r["voice"] or "-",
             r.get("voice_route") or "-", note))
