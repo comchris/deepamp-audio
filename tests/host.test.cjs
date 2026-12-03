@@ -2084,6 +2084,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && /not read on this call/.test(String(avSkip993.availability.packages_note))
     && CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length === avSizesBefore993,
     { availability: avSkip993.availability });
+  // The state list is bounded (AGENTS.md section 5 item 4), so a slot with more registered models than the bound
+  // must say it was cut while keeping the counts complete. 45 registered models against the bound of 40.
+  CAV993.bag.opts.modelsPayload = { object: 'list', data: Array.from({ length: 45 }, function (_x993, i993) {
+    return { id: 'bounded_model_' + i993 + '_q8_0', loaded: i993 === 0, task: 'tts', mode: 'offline' };
+  }) };
+  const avCut993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  ok('T-993: a state list cut by its bound says it was cut and keeps the counts complete — 45 registered, 40 listed, the note names both',
+    avCut993.availability.models_registered === 45 && avCut993.availability.models_resident === 1
+    && avCut993.availability.model_states.length === 40
+    && avCut993.availability.model_states_total === 45
+    && /45 model\(s\) are registered on this slot and 40 are listed here/.test(String(avCut993.availability.model_states_note))
+    && avCut993.availability.not_loaded_total === 4,
+    { total: avCut993.availability.model_states_total, listed: avCut993.availability.model_states.length,
+      note: avCut993.availability.model_states_note });
   CAV993.bag.release();
 
   // ---- T-994 (2026-12-03): a job naming a package the node has installed but that process does not list is
