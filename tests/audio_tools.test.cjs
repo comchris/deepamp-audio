@@ -774,6 +774,36 @@ function makeToolCtx(lane, agents) {
       { listeners: guardFns9.length, scene: (guardAsk9 || {}).kind || null, convert: (guardConv9 || {}).kind || null, other_tool: (guardOther9 || {}).kind || null });
   }
 
+  // T-998 / T-994 / T-995 (the agent half): an agent reads a row through this door, so the fields the cluster
+  // added must survive the tool-s own bound. A silent row that reaches a session without its flag is the fault
+  // card 215 was filed on, arriving by a different route.
+  {
+    const laneTA = makeLane715(function (verb) {
+      if (verb === 'job_status') {
+        return { status: 200, json: { ok: true, job: {
+          id: 'ap-0289', status: 'ok', fn: 'tts', model: 'qwen3_tts_1_7b_base_q8_0', size_bytes: 215084,
+          silent_body: true, body_levels: { mean_db: -91.0, max_db: -91.0 }, body_levels_note: '',
+          loaded_for_dispatch: true, load_via: 'package_id', lane_routed_to: 'tts', route_reason: '',
+        } } };
+      }
+      return { status: 200, json: { ok: true, verb: verb } };
+    });
+    const CTA = makeToolCtx(laneTA);
+    CTA.bag.newAgent('ta');
+    mod.apply(CTA.ctx, allOn715);
+    const rowTA = await CTA.bag.byName('audio_status').execute({ what: 'job', job_id: 'ap-0289' }, {});
+    const jobTA = (rowTA && rowTA.job) || {};
+    ok('T-998: audio_status {what:"job"} carries the row-s own level numbers and the silence flag through the tool bound — a silent take does not reach a session as a clean ok',
+      jobTA.silent_body === true && !!jobTA.body_levels
+      && jobTA.body_levels.mean_db === -91.0 && jobTA.body_levels.max_db === -91.0
+      && jobTA.status === 'ok' && jobTA.size_bytes === 215084,
+      { silent: jobTA.silent_body, levels: jobTA.body_levels, status: jobTA.status });
+    ok('T-994 / T-995: the same read carries how the model was loaded and which lane the row rode',
+      jobTA.loaded_for_dispatch === true && jobTA.load_via === 'package_id'
+      && jobTA.lane_routed_to === 'tts' && 'route_reason' in jobTA,
+      { load_via: jobTA.load_via, routed_to: jobTA.lane_routed_to });
+  }
+
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
