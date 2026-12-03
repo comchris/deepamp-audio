@@ -1505,6 +1505,12 @@ function makeCtx(opts) {
         }
         // The config side of the join: the lane's own /v1/models answer, with the absolute paths the real
         // configs carry (T-641 item 12: paths under the engine's models root, never the UI's relative shape).
+        // T-999: one url in this fixture answers a DIFFERENT model list, so a pin can tell a per-slot read from
+        // the lane-wide copy: the numbers below are only reachable if the join asked the slot it was named.
+        if (opts.modelsByUrl999) {
+          const u999 = Object.keys(opts.modelsByUrl999).filter(function (x999) { return spec.command.indexOf(x999) >= 0 && /\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command); })[0];
+          if (u999) return { exitCode: 0, stdout: { text: JSON.stringify(opts.modelsByUrl999[u999]) }, stderr: { text: '' }, aborted: false };
+        }
         if (opts.audit && !opts.modelsPayload && /\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command)) {
           var rowsCfg644 = [
             { id: 'qwen3-tts', loaded: true, task: 'tts', quant: 'q8_0',
@@ -2259,6 +2265,46 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     !rowNo998.body_levels && rowNo998.silent_body === false && /could not read|no mean and peak/.test(String(rowNo998.body_levels_note || '')),
     { levels: rowNo998.body_levels, note: rowNo998.body_levels_note, silent: rowNo998.silent_body });
   NOLEV998.bag.release();
+
+  // ---- T-999 (2026-12-03): the config half of the library join is read from the slot the control names
+  // (TODOS 138: "the config side of the join is the wrong slot's ... so installed_not_configured_count is not a
+  // statement about that node but an artifact of joining its package census against another machine's catalog").
+  const JOIN999 = makeCtx({ audit: true, modelsByUrl999: {
+    'http://10.9.1.2:8963': { data: [
+      { id: 'e1_upd999', path: '/mnt/llama/audio.cpp/Update-GGUF/update-model-q8_0.gguf' },
+      { id: 'e1_xa999', path: '/mnt/llama/audio.cpp/DirX-999/x-a.gguf' },
+      { id: 'e1_xb999', path: '/mnt/llama/audio.cpp/DirX-999/x-b.gguf' },
+    ] },
+  } });
+  mod.apply(JOIN999.ctx);
+  await tick(40);
+  const apiJ999 = JOIN999.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J999 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+  await call(apiJ999, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.9.1.1:8963', route: 'speech' });
+  const addJ999 = J999(await call(apiJ999, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://10.9.1.2:8963' }));
+  const idJ999 = (addJ999.endpoint && addJ999.endpoint.id) || addJ999.id;
+  const libPrim999 = J999(await call(apiJ999, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET'));
+  const libE999 = J999(await call(apiJ999, '/api/deepamp/endpoint_library?fn=tts&id=' + encodeURIComponent(idJ999), 'GET'));
+  ok('T-999: each slot-s library answer counts ITS OWN model list — 4 rows on the primary, 3 on the entry that answers 3',
+    libPrim999.configured_total === 4 && libE999.configured_total === 3
+    && libPrim999.configured_dirs === 4 && libE999.configured_dirs === 2,
+    { prim: [libPrim999.configured_total, libPrim999.configured_dirs], e: [libE999.configured_total, libE999.configured_dirs], id: idJ999 });
+  ok('T-999: the wrong-slot artifact is gone — a package directory the entry DOES configure is no longer reported there as installed-but-unconfigured, and the primary that does not configure it still reports it',
+    !(libE999.installed_not_configured || []).some(function (d999) { return d999.dir === 'Update-GGUF'; })
+    && (libPrim999.installed_not_configured || []).some(function (d999) { return d999.dir === 'Update-GGUF'; }),
+    { e: (libE999.installed_not_configured || []).map(function (d999) { return d999.dir; }),
+      prim: (libPrim999.installed_not_configured || []).map(function (d999) { return d999.dir; }) });
+  ok('T-999: and the answer names which list it leaned on, so a number about a slot says what it was read from',
+    libE999.configured_from_own_read === true && /own|itself/.test(String(libE999.configured_source || '')),
+    { src: libE999.configured_source, own: libE999.configured_from_own_read });
+  const mdlCurls999 = function () {
+    return JOIN999.bag.shellCalls.filter(function (c999) { return /10\.9\.1\.2:8963\/v1\/models/.test(String(c999)); }).length;
+  };
+  const before999 = mdlCurls999();
+  await call(apiJ999, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: idJ999 });
+  ok('T-999: a press that has already read the slot-s list hands the rows over — endpoint_models still pays exactly ONE GET of that list, census and root aside',
+    mdlCurls999() - before999 === 1, { extra_gets: mdlCurls999() - before999 });
+  JOIN999.bag.release();
 
   const CALW = makeCtx({ fastTimers: true, audit: true, auditSizesAlwaysPending: true });
   mod.apply(CALW.ctx);
