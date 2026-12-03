@@ -125,6 +125,12 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## Closed: the read that decides what a node can do is the package listing, not the registered-model list (was tracker item 225)
+
+1. **The question, in the operator-s words (2026-12-02):** "what if user set a custom model alongside it ... can't we just ignore it and use the package listing ?" Measured through four states of one vanilla unit: `models: []` after a restart, two package ids after two package loads, those same two entries beside `loaded_models: []` once the 30-minute idle unload had returned the memory, `[]` again after a second restart — while the package census answered **88 installed / 70 directories / 88 `loadable_by_package_id`** through all four. The registered door is a boot-and-load history; a hand-declared model simply adds a row to it.
+2. **What closed it, in three parts.** The listing, both halves with a state word per row: `CHANGELOG.md` T-993 (`endpoint_models`) and T-997 (`get_models {fn,id}`). The load in front of a dispatch: T-994, by exact package id, with the row naming `loaded_for_dispatch` / `load_via`. And no size gate from this side — the operator-s ruling of the same evening, "no block from our side on size!": the engine-s own memory guard is the only limit, and its refusal is carried unchanged.
+3. **What this does not close, named so it is not lost:** the refusal naming the slots checked and the closest package ids when **no** endpoint answers a model (tracker item 203, open by ruling — an unknown answer stays permissive today), and the panel-s state marks (item 218, built, awaiting the operator-s look).
+
 ## A speech row that holds digital silence says so (T-998)
 
 1. **The fault, measured.** One take (2026-12-02): status `ok`, 5.28 s, 226 604 bytes, duration and size perfectly plausible — and `ffmpeg -af volumedetect` on the file answers **mean_volume −91.0 dB, max_volume −91.0 dB**: every sample zero. A transcription of it returns 0 words. Nothing on the row distinguished it from a good take.
