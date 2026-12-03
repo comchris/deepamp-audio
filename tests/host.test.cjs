@@ -2167,6 +2167,41 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { ok: dispPin995.ok, id: sttId995, routed: rowPin995.lane_routed_to });
   CROUTE995.bag.release();
 
+  // ---- T-997 (2026-12-03): a slot read answers both halves and every row carries one state word, so the
+  // picker can be built from ONE read (TODOS 218 / 225, design §4.4). The package half comes from the census a
+  // door already paid for — this route starts none, so the panel's first paint is never held behind a measuring job.
+  const CSLOT997 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true, modelsPayload: { object: 'list',
+    data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts' }, { id: 'nested_tts_q8_0', loaded: false, task: 'tts' }] } });
+  mod.apply(CSLOT997.ctx);
+  await tick(40);
+  const apiSlot997 = CSLOT997.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J997 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+  const cold997 = J997(await call(apiSlot997, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
+  ok('T-997: with no census read taken here the slot read says so and adds nothing — an unread listing is not shown as an empty shelf',
+    cold997.ok === true && cold997.packages_state === 'not_read'
+    && !(cold997.models || []).some(function (r997) { return r997.package_only; })
+    && /has not been read here yet/.test(String(cold997.packages_note || '')),
+    { packages_state: cold997.packages_state, note: String(cold997.packages_note || '').slice(0, 140) });
+  await call(apiSlot997, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' });   // the read that pays the census
+  const warm997 = J997(await call(apiSlot997, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
+  const rowOf997 = function (id997) { return (warm997.models || []).filter(function (r997) { return r997.id === id997; })[0] || {}; };
+  const pkgRows997 = (warm997.models || []).filter(function (r997) { return r997.package_only; });
+  ok('T-997: once a door has read the census, the same slot read carries the packages it has installed and is not holding, each with its state word and the family the engine named',
+    warm997.packages_state === 'complete' && warm997.packages_installed === 4
+    && pkgRows997.length === 2 && pkgRows997.every(function (r997) { return r997.state === 'installed_not_loaded' && !!r997.package_id === false && !!r997.id; })
+    && pkgRows997.map(function (r997) { return r997.id; }).sort().join(',') === 'rogue_shelf_pkg,update_pkg',
+    { packages: pkgRows997, installed: warm997.packages_installed, note: warm997.packages_note });
+  ok('T-997: a model row states whether that engine holds it now — resident against registered — which is the difference the picker has to show and the row has to act on',
+    rowOf997('qwen3_tts_1_7b_base_q8_0').state === 'resident'
+    && rowOf997('nested_tts_q8_0').state === 'registered'
+    && rowOf997('qwen3_tts_1_7b_base_q8_0').served_by === 'primary',
+    { resident: rowOf997('qwen3_tts_1_7b_base_q8_0'), registered: rowOf997('nested_tts_q8_0') });
+  ok('T-997: a package the engine already lists is not offered twice — the package half holds only what the model half does not name, and the counts say what was left out',
+    !pkgRows997.some(function (r997) { return r997.id === 'nested_tts_q8_0' || r997.id === 'qwen3_tts_1_7b_base_q8_0'; })
+    && warm997.packages_not_loaded === 4 && /counts are complete/.test(String(warm997.packages_note || '')),
+    { added: pkgRows997.length, not_loaded: warm997.packages_not_loaded, note: String(warm997.packages_note || '') });
+  CSLOT997.bag.release();
+
   const CALW = makeCtx({ fastTimers: true, audit: true, auditSizesAlwaysPending: true });
   mod.apply(CALW.ctx);
   await tick(40);

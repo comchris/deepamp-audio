@@ -125,6 +125,13 @@ Closed 2026-12-02 out of `TODOS.md` item 168 (filed 2026-11-30). The question wa
 
 Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2026-11-25, not an open card. The checkout was 12 commits behind, both units `active` with `NRestarts=0`; the update was built in the background on that node, **both** units of that node were restarted (the rule that an update is not done until every unit of a node runs the new binary, `AGENTS.md` §5 item 15), and the slots were re-read after. No open half remained.
 
+## A slot read answers what that slot holds and what it only has installed (T-997)
+
+1. **The fault.** `get_models {fn,id}` — the read the panel builds its picker from — carried one half of the truth: what that process registers. On the vanilla unit shape that is an empty list on a node holding 88 packages, so the picker had nothing to show and no word for the difference between "not here", "here and loaded", and "here and not loaded".
+2. **What changed.** Every model row carries one state word (`resident` / `registered`), and the packages that node has installed without that process holding them arrive as `package_only` rows with the family and size the engine named. `packages_state` says whether the listing was read at all: **an unread listing is said, never shown as an empty shelf.** The census is consulted from the cache a door already paid for — this route starts no measuring job, so the panel's first paint is never held behind one (the T-645 rule).
+3. **Measured.** `host` **2 927 → 2 931 pass, 0 fail**: unread listing says so and adds nothing; after a door has read it the packages arrive with their state word; a package the engine already lists is not offered twice; resident against registered on the row.
+4. **State:** SHIPPED — host half, live on the operator's restart. The picker that reads it is the paired client card, and it waits for the operator's look before it is committed (`AGENTS.md` §8 item 14).
+
 ## A task row rides the lane whose endpoint can serve the model (T-995)
 
 1. **The fault.** `dispatch_task` placed every row on the speech lane. A separation / conversion / s2s model that only a transcription unit answers was therefore refused on the lane that cannot load it, while the node that has it sat on another lane of the same plugin.
