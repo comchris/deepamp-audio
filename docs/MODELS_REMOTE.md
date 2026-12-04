@@ -315,8 +315,7 @@ read for unit state only. Engine `v0.9.7` (`b913f2e`).
    (`loadable_by_package_id_truncated: false`; the bound is 40, `TODOS.md` part one item 227).
 2. **Two doors, two words for `configured`, and they do not agree.** `model_states?fn=&endpoint_id=` answers
    `totals.configured 0` on both slots while `models_audit` answers `configured_total 14` on the speech slot and **5** on
-   the transcription slot. They are not the same question: the first asks, per installed package, whether a config entry
-   names it, and answers no for all 25; the second counts that unit-s own config `models` entries whatever they name.
+   the transcription slot. They are not the same question, and the audit names where its own number came from: `configured_from_own_read: true`, `configured_source: "this slot-s own /v1/models read"`. The first asks, per installed package, whether a config entry names it and answers no for all 25; the second counts the models that engine currently answers — the same 14 and 5 that `model_states` reports as `engine_models`. **The config half matters here: this node-s two server JSONs carry `models: []`** (vanilla since 2026-12-02, with the pre-change copies kept beside them), `max_loaded_models 1` and `idle_unload_ms 1800000` — so nothing on that node is config-named, and every model this lane dispatched on it arrived through `load_model {package_id}`.
    `model_states` also carries `engine_models` — **14** on the speech slot, **5** on the transcription slot — and that is
    the answer a pinned dispatch is checked against (`TODOS.md` part one item 241).
 3. **`engine_models` moved with the loads, which is the mechanism item 241 was hunting.** Before this pass the speech slot
