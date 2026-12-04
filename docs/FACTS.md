@@ -1234,6 +1234,8 @@ line and no restart are needed** — the read runs on demand. Read through `endp
 `catalog_packages 0 → 479`, `installed_dirs_without_catalog_entry 88 → 0`,
 `loadable_by_package_id_count 0 → 88`, `installed_not_configured_count 0 → 70`.
 
+**Re-read 2026-12-04 on the page read alone, with no local copy on this side, on an engine at v0.9.7 (b913f2e).** `models_audit` answers `catalog_packages 500` with **158 family specs on the page each endpoint serves for itself**, `installed_count 25` (91.1 GB), `installed_dir_count 22`, `installed_dirs_without_catalog_entry 0`, and `configured_total 16` on the speech slot of the CPU node beside `configured_total 6` on its transcription slot — the two slots of one node read one shared models root and configure different sets of it. **What that means for a dispatch, measured the same afternoon:** the model list a slot exposes is its **configured** set, not the installed set, so a package the node HAS and the slot does not configure is invisible to a pinned dispatch and the capability bar refuses it correctly — the refusal names the age of the read it came from — and the way to make it dispatchable is `load_model {package_id}`, which the lane cannot take while a job holds that slot. A generator family installed on that node was refused this way before any row existed.
+
 **Two things that look like faults and are not.** (1) A **cold probe is not a broken probe**: the read runs
 only when a door asks for it, and `endpoint_library` reports the *last* probe state — on a host that has never
 asked, it says 0 files while the directory is fine. A door that awaits the read (`pipelinesView`) answers it.
