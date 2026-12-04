@@ -259,10 +259,15 @@ carry them.** The node-s own spec directory is the authority for
    {fn,id}`. All three worked against a local CPU server on this host. The registry id it got was a new one
    from the global sequence, and it was enabled by default — **an enabled slot takes placements**, so a test
    slot is removed or paused as soon as the test is over, and the registry is re-read to show it is gone.
-   `route` on that verb defaults to `speech`; the other answer is `tasks` — `speech` is the single-voice render
-   path (`/v1/audio/speech`) and `tasks` is the tool-job path (`/v1/tasks/run`), so a slot that is to serve
-   generated takes, cloning or transcription on an engine that answers there is added with `route: "tasks"`.
-   Read which route that engine answers on; do not read it off a version number.
+   `route` on that verb defaults to `speech`; the other answer is `tasks` — the panel names them **`speech route`**
+   and **`tasks route`**, and they are the two paths a **render** is posted on: `speech` is `/v1/audio/speech`,
+   `tasks` is `/v1/tasks/run`. **It gates that dispatch only.** A transcription slot is not moved by the choice:
+   the transcription lane posts `/v1/audio/transcriptions/details` first and `/v1/audio/transcriptions` after it,
+   and a diarisation goes to `/v1/batches/transcriptions` or `/v1/tasks/run` whatever the entry says (the row
+   records which one). So a slot meant to serve generated takes or cloning on an engine that answers on the task
+   route is added with `route: "tasks"`, and a transcription slot needs no such decision. Read which route that
+   engine answers on — do not read it off a version number, and do not append `/speech` or `/tasks` to an address:
+   measured 2026-12-04 on every slot of this fleet, the engine answers `unknown endpoint` to both (`docs/FACTS.md`).
    **A promote drops that slot's catalog read.** `endpoint_promote {fn,id}` moves the entry to the primary lane
    and discards the model list read against `e-<n>`, so the procedure **ends** with `POST endpoint_models
    {fn:"tts", id:"primary"}` and the same for `stt` — the list every later step reads is `primary`.
