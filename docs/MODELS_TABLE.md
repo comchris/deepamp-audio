@@ -196,7 +196,7 @@ One input, one engine host, one plugin route: `work/chunk_20s_441k.wav`, 20.00 s
     `busy_timeout_ms`, then restart the engine unit. A file on the shelf is invisible until step two. After a
     restart, re-probe `POST endpoint_models {fn,id}` before trusting a pinned dispatch — a pin evaluated
     against a cached model list refused a model the engine already served.
-11. **Never route separation to the Vulkan lane** (`gpu1`, `ErrorDeviceLost` history).
+11. **Never route separation to the Vulkan lane** (`gpu1`, `ErrorDeviceLost` history). **Re-read 2026-12-04 (Berlin): that history is why the guidance stands, and what the day-s legs did not cover — the node-s speech unit was started again and three small speech packages were measured on it (0.51x and 0.60x realtime, plus one refused for a missing shared library), one model at a time with the model unloaded between each, and nothing was separated there. The device-lost sentence appears in the refusals that slot answered at 10:03 UTC that morning and in none of the legs after its unit was started.**
 
 ## Re-read 2026-11-14 (Berlin) — what the live catalogs answer today
 
