@@ -329,7 +329,8 @@ and the 2026-09-20 rows stay as they are, and `tests/host.test.cjs` keeps readin
 3. **A second ASR package beside the large one:** `qwen3_asr_1_7b_q8_0` transcribed the same take in 45.2 s to 56 words at
    the **same 0.937** the large package answered for it. The smaller 0.6b package was not reached: its load was refused
    while the lane was busy and the pin then refused the dispatch, which is tracker item 241 rather than a model fact.
-4. **What a busy lane does to a load, measured three times in one batch:** `load_model` answered `endpoint busy — a job is
+4. **The walls on that node today, read on it (its two server JSONs and `systemctl cat` of both units).** `models: []` on both units — **no per-model `busy_timeout_ms` is configured anywhere on that node today**, and neither unit names a timeout flag on its `ExecStart`; what is set is `max_loaded_models 1`, `idle_unload_ms 1800000`, `threads 4`, `lazy_load true`, `ui_management true`. The per-model numbers listed in item 8 of the 2026-10-13 list above (`bs_roformer` 3 600 000, `mel_band_roformer` 7 200 000, `htdemucs` 900 000) were read out of those JSONs on 2026-10-16 and **are not what that node runs now** — the pre-change copies of those configs sit beside them on the node, dated 2026-12-02. What still bounds a run here is this plugin-s own request wall (read today at 5 400 s) and the node-s throughput.
+5. **What a busy lane does to a load, measured three times in one batch:** `load_model` answered `endpoint busy — a job is
    running; the queue holds the rest` and the dispatch that followed was refused because the load never happened. A load is
    not queued the way a dispatch is, so a batch that loads must wait for the lane before it asks.
 
