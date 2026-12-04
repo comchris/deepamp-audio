@@ -164,6 +164,15 @@ The order this suggests for a Vulkan node, in one line each:
    measured peak.
 5. Either way, restart the engine's service before drawing a conclusion from the next row.
 
+
+### Re-read 2026-12-04 — the card is shared, and the free figure is the one to plan against
+
+Read on the node, not from this side: its two Vulkan units run an engine `git describe` calls **v0.9.7** (`b913f2e4`, stamped 2026-11-30), so every number in §2, §4 and §5 was measured one version earlier, at v0.9.6, and is re-measurable rather than current. The card read at the same minute: `mem_info_vram_total` **8.57 GB**, `mem_info_vram_used` **7.44 GB** — **while neither engine on that node held a model**. Something else was holding 87 % of the card before any audio work started, which is the state a Vulkan node is commonly in on this fleet.
+
+So step 1 of the order above needs the line this file did not carry: **on a shared card, plan against free VRAM, not total VRAM.** A package that fits the card does not fit the card that is left. Read `mem_info_vram_used` beside the total, and read it at the moment the run would start.
+
+The failure signature reproduced, and §3 consequence 1 confirmed from the other side: a bounded run of seven small packages on that slot put **four `http.error vk::Queue::submit: ErrorDeviceLost` lines into the engine-s own log** (read on the node), the loss landing mid-run — the package that had rendered fine minutes earlier failed with that same line afterwards, while `/health` answered `http 200` on both units throughout and the tts slot kept listing the packages its process had loaded by id. `journalctl -k` answered nothing over ssh, as §3 consequence 2 says it can. **What was not re-measured:** the memory-logger totals, the switch table and §5-s configuration matrix — those stay v0.9.6 numbers until someone runs them again.
+
 ## 6. Where the rest lives
 
 The engine's own words are in its source (`app/server/parallel_runtime.cpp`, the backend notice) and in its
