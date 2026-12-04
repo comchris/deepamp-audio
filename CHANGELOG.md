@@ -169,6 +169,14 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 6. **The two open calls, answered 2026-12-04 (operator, verbatim): "1 looks good" and "we will later add other endpoint options beside speech".** The route select stays on every row, transcription rows included, because the select is where those later options will arrive; the host keeps stamping `endpoint_route`, which the face now reads as what it is.
 7. **State: SHIPPED (client half + guide half)** — confirmed by the operator in the panel on 2026-12-04. `TODOS.md` item 238 closed into this card. Pre-change copy `scratch/client.js.before_T1007_route_paths`; green-checkpoint copies in `scratch/`. Card id read from this file-s newest card (T-1005).
 
+## The two music separators, on one 10-second clip (2026-12-04)
+
+1. **The question carried since 2026-12-01:** mel_band_roformer_f16 and bs_roformer_q8_0 do the same job — the karaoke-grade vocal removal — and which one is worth a slot had never been settled on identical material. Both legs ran the same 10.0 s generated music take on the CPU speech slot the same afternoon.
+2. **The cost.** mel_band_roformer_f16: 408.2 s of generation, **40.8x realtime**, load 4.5 s (ap-0437). bs_roformer_q8_0: **1 038.4 s, 103.8x realtime**, load 5.0 s (ap-0439). **2.5x the cost for the same outcome.**
+3. **The outcome, both times.** Each reported speech_s 0 — there is no voice in a generated house track — and each wrote a vocal stem that is **silence**: integrated -70.0 / -67.1 LUFS, peak -63.0 / -56.9 dBFS, **0.00 s of sound above -50 dB anywhere in either file**. Each handed the music stem back as the source carried across: -10.4 LUFS, **true peak +0.6 dBFS**, 8.37 s of sound in 10.0 s — a level inherited from the source, which arrived already at full scale.
+4. **What was compared and what was not.** Loudness, sound fraction and cost were measured. The listening comparison this line also asked for was not made and is not claimed. The reading: on material with no voice in it the cheaper of the two is the cheaper one; on material with a voice in it this leg cannot say which is better.
+5. **State: CLOSED**, TODOS.md item 180 cleared into this card. Matrix rows mel_band_roformer / f16 and bs-roformer / q8_0 carry both legs and the head-to-head (20261204_152x utc).
+
 ## Four small packages, and where this lane has no door for them (2026-12-04)
 
 1. **The ask, verbatim (2026-12-01):** “needs a test if working for us” — `smart_turn_v3_2_f32`, `firered_vad_f32`, `pulsevad_81k_f32`, `voice_isolator_offline_f32`. The question was never whether the models work; it is whether this lane has a door that reaches them.
