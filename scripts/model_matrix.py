@@ -403,6 +403,15 @@ def main():
         # T-993 availability: what this node HAS, beside what this process was told about. The counts are printed
         # per slot so a coverage pass starts from the same two numbers the plugin answers.
         avail = pressed.get("availability") or {}
+        # Measured 2026-12-04: the availability half of endpoint_models lists 40 of the 88 installed packages
+        # ("counts are complete"), and endpoint_library {fn,id} answers the whole installed list. A coverage pass
+        # plans from the complete list so a node is not silently planned as its first 40.
+        lib_rows = []
+        if a.from_packages:
+            try:
+                lib_rows = [p for p in (api.get("/endpoint_library?fn=%s&id=%s" % (a.fn, sid), timeout=120).get("installed") or []) if isinstance(p, dict)]
+            except Exception:
+                lib_rows = []
         slot_info[sid] = {
             "id": sid, "host": e.get("host", ""), "url": url,
             "packages_installed": avail.get("packages_installed", 0),
@@ -435,6 +444,20 @@ def main():
                 sz = int(pk.get("size_bytes") or 0)
                 if a.max_package_bytes and sz and sz > a.max_package_bytes:
                     continue
+                kept.append((pid, {
+                    "family": str(pk.get("family") or ""), "task": "", "quant": "",
+                    "path": "", "loaded": False, "package_only": True, "size_bytes": sz,
+                    "_options": [], "_options_declared": False,
+                }))
+            seen = set(pid for (pid, _) in kept)
+            for pk in lib_rows:
+                pid = str(pk.get("id") or "")
+                if not pid or pid in skip or pid in seen:
+                    continue
+                sz = int(pk.get("size_bytes") or 0)
+                if a.max_package_bytes and sz and sz > a.max_package_bytes:
+                    continue
+                seen.add(pid)
                 kept.append((pid, {
                     "family": str(pk.get("family") or ""), "task": "", "quant": "",
                     "path": "", "loaded": False, "package_only": True, "size_bytes": sz,
