@@ -1179,7 +1179,17 @@ recommends for our case and the answer is written down in two places. Card: `CHA
 `/v1/ui/models/install`, `/v1/ui/models/install-status`, `/v1/ui/models/install/stop`,
 `/v1/ui/models/package-sizes`, `/v1/ui/path-status`, `/v1/ui/upload`, `/v1/ui/voice-preview`. **There is no
 specs route and no capabilities route.** Paths that answer 404 and get asked for: `/v1/ui/specs`,
-`/v1/model_specs`, `/v1/capabilities`, `/configs/model_params.json`, `/model_params.json`.
+`/v1/model_specs`, `/v1/capabilities`, `/configs/model_params.json`, `/model_params.json` — and, measured 2026-12-04 on
+all four slots of both nodes, **`/speech` and `/tasks`**, which are words this package's own endpoint row writes onto
+the base address. On every slot `GET` and `POST /speech` answer `{"error":{"message":"unknown endpoint: /speech",
+"type":"not_found"}}` (likewise `/tasks`), while `/v1/audio/speech`, `/v1/audio/transcriptions`,
+`/v1/audio/transcriptions/details`, `/v1/batches/transcriptions` and `/v1/tasks/run` all reach handlers on the same
+slots — the batch route answers its own `must use multipart/form-data` refusal, which is a handler talking. The
+transcription lane posts `/v1/audio/transcriptions/details` first and falls back to `/v1/audio/transcriptions`; a diar
+run goes to `/v1/batches/transcriptions` or `/v1/tasks/run` and the row records which in `diar_lane`. `route` gates the
+**speech** dispatch only (`endpoint.route === 'tasks'` selects `/v1/tasks/run` for a render and drops the staged-sample
+transport with it); on an `stt` endpoint it changes no call this plugin makes. The open half is `TODOS.md` part one
+item 238.
 
 **The model-s spec-s option table IS served per model.** `app/server/server_protocol.cpp`
 `model_request_params_json()`, in the engine-s own words: *"The `options.request` rows of the model-s spec, as
