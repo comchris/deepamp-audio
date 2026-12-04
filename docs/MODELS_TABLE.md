@@ -305,3 +305,31 @@ whose row states were written before their rows ended), `scratch/findings_202611
    still refusing it, and the row that asked with the engine's own spelling was aborted by a harness restart before it
    produced a take (`ap-1641`), so that half is measured up to acceptance and not to audio.
 
+## Separation and the cost of a take, re-read 2026-12-04 (Berlin)
+
+A CPU-node pass on the engine build that node runs today (`git describe` **v0.9.7**, `b913f2e`, read on the node) with one
+320-character known-good dialogue sample (55 words), every ok take re-read through that node-s large ASR package, and the
+numbers folded into `docs/MODELS_TEST_MATRIX.csv`. **Nothing above this line was edited:** the 2026-10-13 separation list
+and the 2026-09-20 rows stay as they are, and `tests/host.test.cjs` keeps reading them as fixtures.
+
+1. **`mel_band_roformer_f16` on a CPU engine through `dispatch_task {task_kind:'sep'}`:** 25.12 s of audio in **754 s of
+   generation** (30.0x realtime, load 0.5 s), two stems `vocals` and `instrumental`. The first leg was refused at the
+   source-s own rate — `RoFormer prepare() sample rate mismatch: expected 44100, got 24000` — and the model ran only after
+   this side-s resample row carried the source to 44 100 Hz. Item 6 of the 2026-10-13 list therefore stands, and it fired
+   one step earlier than the 48 kHz case it names. **Item 4-s default is a 2026-10-13 read against an older build on the
+   other node**: it names a q8 build that node-s census does not carry today, and items 1 and 2 of that list are durations
+   three orders of magnitude under what the f16 build costs on a CPU engine now. Check node, build and quant before
+   acting on it.
+2. **Generation cost per package on one sample, same node** (seconds of generation per second of audio): `pocket_tts_small`
+   f32 **0.27x**, `pocket_tts` q8_0 **0.73x** on the engine-s built-in voice and **1.09x** on a registered clone voice,
+   `qwen3_tts` voicedesign **4.5x**, `qwen3_tts` base **6.7x**, `moss_ttsd` q8_0 **12.2x**, `moss_ttsd` bf16 **20.9x**.
+   The bf16 build of the dialogue family ran against this sample for the first time: 19.76 s of audio in 412 s, load 0.3 s,
+   and its re-read came out **0.010 below** the q8 build-s re-read (0.927 against 0.937) — on this material the build that
+   costs 20.28 GB of the shelf bought no measurable gain in what the transcription lane heard.
+3. **A second ASR package beside the large one:** `qwen3_asr_1_7b_q8_0` transcribed the same take in 45.2 s to 56 words at
+   the **same 0.937** the large package answered for it. The smaller 0.6b package was not reached: its load was refused
+   while the lane was busy and the pin then refused the dispatch, which is tracker item 241 rather than a model fact.
+4. **What a busy lane does to a load, measured three times in one batch:** `load_model` answered `endpoint busy — a job is
+   running; the queue holds the rest` and the dispatch that followed was refused because the load never happened. A load is
+   not queued the way a dispatch is, so a batch that loads must wait for the lane before it asks.
+
