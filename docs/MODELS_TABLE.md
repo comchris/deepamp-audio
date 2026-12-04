@@ -133,6 +133,15 @@ perf log (`perf_stats`) words + ms fields.
 - Mos-ttsd (:8960) is a SEPARATE system (batch production, pre-registered voices,
   clone_voice is manual scp+reload) — not part of this table.
 
+### The method the 2026-12-03/04 two-node pass used, written down because it is what made the numbers comparable
+
+- **One text for every take.** Each speech take dispatched the same 120-character dialogue line taken from the checked-in sample scene (`examples/scene_sample_strek_two_speakers.json`); the generated takes used the package-s own dated starter presets. Nothing was invented for the run, so a verdict compares models rather than sentences.
+- **Every take was read back.** Each one was transcribed on its own node-s transcription slot with that node-s smallest transcription package and word-matched against the source text over normalized word lists. The reading side was then crosschecked the other way: two registered voice samples — whose reference text this plugin already holds — were transcribed on both slots by four packages, and the finished multi-voice scene was re-transcribed by the large transcription package.
+- **Loudness is part of the verdict.** ffmpeg `volumedetect` peak and mean plus `ffprobe` duration are recorded beside the word match on the rows this pass measured. The healthy field on the speech legs sits at **peak -4.6 … -11.4 dBFS, mean -18 … -31.8 dBFS**. A take can transcribe at word match 1.00 and still be the bad take: the outlier this pass caught arrived at **peak -0.1 dBFS with mean -10.7 dBFS**, and the music preset arrived at **peak -0.0 dBFS on both nodes**.
+- **Length is part of the measure.** The same package on the same node scored **0.57 word match on its own 40-character starter line** (a 2.08 s take, read by the small transcription package) and **1.00 on the 120-character dialogue**. A short take is not a measurable take: judge one by a small transcription package only at a length that package can actually read.
+- **Load numbers from this pass are not comparable with the older rows.** Every package load in it answered 0.3–1.0 s, because the engine keeps one model resident and idle-unloads after thirty minutes — the older rows in this table were measured cold. Compare the generation numbers, not the load numbers.
+- **Four refusals this pass recorded are the engine-s, not this plugin-s**, and they are recorded in the matrix rows in the engine-s own words: a missing shared library on one node, a generation ceiling reached before the end-of-chunk token (with no `max_tokens` entry in that family-s record to raise it through this plugin), a family that needs a speaker reference the request did not carry, and a family whose built-in voices must be named.
+
 ## Quant default guidance (2026-10-02, upstream docs/reports/gguf_q8_performance.md)
 
 Measured on CUDA; our fleet is CPU-only, so the VRAM columns do not transfer and the speed
