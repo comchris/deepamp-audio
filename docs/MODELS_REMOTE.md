@@ -302,3 +302,31 @@ as `f16` where both `fun_asr_nano_2512_f16` and `fun_asr_nano_2512_q8_0` are ins
 (the records re-read) gains this pass; the ids a record names are written as the engine spells them, and a record that names a
 quant the node does not hold is dated, not corrected away.
 
+## Re-read 2026-12-04 (Berlin) — one node-s census, and two doors that answer `configured` differently
+
+Read on the node this pass ran on. The other node-s units are stopped by the operator-s ruling of the same day and were
+read for unit state only. Engine `v0.9.7` (`b913f2e`).
+
+1. **The census, from the engine-s own package doors** (`models_audit`, whose source is `GET /v1/ui/models-root` beside
+   the package-size read, per endpoint): **25 installed packages on each of that node-s two slots, 91.14 GB**, one models
+   root shared by both lanes (`same_store_on_both_lanes: true`), `library_state: complete`, `census_divergence: []`.
+   The engine-s catalog names **500 packages** and the page it serves carries **158 specs** — the installed set is 25 of
+   those. `loadable_by_package_id` answers **10** on the speech slot and **20** on the transcription slot, neither cut
+   (`loadable_by_package_id_truncated: false`; the bound is 40, `TODOS.md` part one item 227).
+2. **Two doors, two words for `configured`, and they do not agree.** `model_states?fn=&endpoint_id=` answers
+   `totals.configured 0` on both slots while `models_audit` answers `configured_total 14` on the speech slot and **5** on
+   the transcription slot. They are not the same question: the first asks, per installed package, whether a config entry
+   names it, and answers no for all 25; the second counts that unit-s own config `models` entries whatever they name.
+   `model_states` also carries `engine_models` — **14** on the speech slot, **5** on the transcription slot — and that is
+   the answer a pinned dispatch is checked against (`TODOS.md` part one item 241).
+3. **`engine_models` moved with the loads, which is the mechanism item 241 was hunting.** Before this pass the speech slot
+   answered **1**; after loading twelve packages through `load_model {package_id}` it answers **14**, and those 14 are
+   exactly the packages the pass loaded, while `model_states` still says `configured: false` for every one of them. The
+   list the bar consults is a **load history the engine keeps**, not its config and not its census. The audit-s own
+   `census_snapshot_note` is the other half of the same fact: an engine re-scans its package census only after a restart
+   or its own completed install, so a package another node wrote into a shared root appears late on the engine that did
+   not write it.
+4. **What was not read on this date, stated so it is not inferred:** the other node-s census — its units are stopped — and
+   no claim is made here about its installed count. The fleet-wide "39 installed packages across the four slots" figure
+   earlier in this file is a dated read of an earlier fleet; for this node the current figure is **25 on each slot**.
+
