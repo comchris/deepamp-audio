@@ -333,4 +333,9 @@ and the 2026-09-20 rows stay as they are, and `tests/host.test.cjs` keeps readin
 5. **What a busy lane does to a load, measured three times in one batch:** `load_model` answered `endpoint busy — a job is
    running; the queue holds the rest` and the dispatch that followed was refused because the load never happened. A load is
    not queued the way a dispatch is, so a batch that loads must wait for the lane before it asks.
+6. **The per-machine cap parks a row on the OTHER lane of the same node.** A transcription row aimed at that node-s
+   transcription slot was queued with `park_reason: machine`, `machine_wait {host: <the node>, job_id: ap-0398}` — behind a
+   **separation** job on that node-s speech slot — while its own slot sat idle. With `limit_one_per_host` on, one machine
+   of this fleet runs one plugin job at a time across all its lanes, so a free slot is not a free machine and a batch that
+   plans two lanes on one node plans a queue, not a pair of runs.
 
