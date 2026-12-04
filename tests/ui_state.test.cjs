@@ -2357,6 +2357,26 @@ let shim_rt = null;
     laneOpts2.length === 2 && /auto/.test(laneOpts2[0]) && /TTS1: cpu1\.test/.test(laneOpts2[0]) && /TTS2: cpu2\.test/.test(laneOpts2[0]) && /STT2: cpu2\.test/.test(laneOpts2[1]),
     laneOpts2);
 
+
+  // T-1007 (2026-12-04, TODOS 238, at the operator-s word: "update/create a card for b and c (refining endpoints
+  // should already have a todo) for v 0.1.2"). The row prints the address PLUS the route its own lane posts:
+  // a render posts /v1/audio/speech or /v1/tasks/run, a transcription posts /v1/audio/transcriptions. The two lane
+  // words the row used to print (`/speech`, `/tasks`) are not routes the engine serves — it answers
+  // `unknown endpoint` to both — and the transcription lane never touched either.
+  check('T-1007: the render row prints the route a render posts on (/v1/audio/speech), not the lane word /speech',
+    /cpu2\.test:8963\/v1\/audio\/speech/.test(ttsRowTxt) && !/:8963\/speech\b/.test(ttsRowTxt) && !/:8963\/tasks\b/.test(ttsRowTxt), ttsRowTxt);
+  check('T-1007: the transcription row prints the route the transcription lane posts on (/v1/audio/transcriptions), which is neither /speech nor /v1/audio/speech',
+    /cpu2\.test:8962\/v1\/audio\/transcriptions/.test(sttRowTxt) && !/:8962\/speech\b/.test(sttRowTxt), sttRowTxt);
+  regTts.push({ id: 'e-3', fn: 'tts', url: 'http://cpu2.test:8965', route: 'tasks', host: 'cpu2.test', enabled: true, batch_allowed: true, paused: false, models: ['m9'], loaded_models: [] });
+  toggleEpSection(); toggleEpSection(); await flush();
+  const t1007Rows = epRowsIn(render195()).map(ownText);
+  const t1007Tasks = t1007Rows.filter(function (t) { return /cpu2\.test:8965/.test(t); })[0] || '';
+  const t1007Speech = t1007Rows.filter(function (t) { return /cpu2\.test:8963/.test(t); })[0] || '';
+  check('T-1007: a render slot registered on the tasks route prints /v1/tasks/run, and the row beside it still prints /v1/audio/speech — the select changes the path the row names',
+    /cpu2\.test:8965\/v1\/tasks\/run/.test(t1007Tasks) && !/:8965\/tasks\b/.test(t1007Tasks)
+      && /cpu2\.test:8963\/v1\/audio\/speech/.test(t1007Speech), [t1007Tasks, t1007Speech]);
+  regTts.pop();
+  toggleEpSection(); toggleEpSection(); await flush();
   // (d) per-endpoint controls: exact route + exact body, then a re-read of the registry.
   // T-300 U-7 CONTRACT CHANGE (user request 2026-10-12: "enabled and disabled + batch allowed should
   // be 2 buttons, pause is not needed"): the row has no pause/resume control any more, so the two
@@ -2657,15 +2677,19 @@ let shim_rt = null;
   check('T-195: add endpoint -> POST endpoint_add {fn,url,route} with the url TRIMMED and nothing else (no client-side validation)',
     lastBody(/endpoint_add/) === '{"fn":"tts","url":"http://cpu2.test:8964","route":"speech"}', lastBody(/endpoint_add/));
   // T-925 (2026-11-26, the fresh-install report item 10 third bullet, the operator: "endpoint_add route default
-  // unexplained"). The document half was built by T-911; this pins the half at the control: the route select says
-  // what each value is and that an endpoint naming nothing gets speech.
+  // unexplained") built this pin. T-1007 (2026-12-04, TODOS 238, at the operator-s word: "update/create a card for
+  // b and c (refining endpoints should already have a todo) for v 0.1.2") re-cut it — the control now names the two
+  // ROUTES and the hover names the two engine paths they post on, so the same contract is pinned in the words the
+  // user reads. The select is found by its option pair rather than by a sentence in its hover: a re-wording can no
+  // longer hide the control from this pin.
   const routeSel925 = r9.filter(function (e) {
-    return e.type === 'select' && /which API this endpoint serves/.test(String((e.props || {}).title || ''));
+    return e.type === 'select' && /speech route/.test(JSON.stringify(e)) && /tasks route/.test(JSON.stringify(e));
   }).pop();
   const routeTip925 = String(((routeSel925 || {}).props || {}).title || '');
-  check('T-925: the add-endpoint route control names both routes and says that naming nothing gets speech',
-    /speech is the single-voice render path/.test(routeTip925) && /tasks is the engine-s tool-job path/.test(routeTip925)
-      && /what an endpoint that names nothing gets/.test(routeTip925) && /not off its version/.test(routeTip925),
+  check('T-925 (T-1007 contract change): the add-endpoint route control names both routes, both paths they post on, and that naming nothing gets speech',
+    /speech route posts \/v1\/audio\/speech/.test(routeTip925) && /tasks route posts \/v1\/tasks\/run/.test(routeTip925)
+      && /naming nothing gets speech/i.test(routeTip925) && /not off its version/.test(routeTip925)
+      && !!routeSel925 && /speech route/.test(JSON.stringify(routeSel925)) && /tasks route/.test(JSON.stringify(routeSel925)),
     routeTip925 || 'no route control on the add form');
   check('T-195: a registered endpoint shows up as the next slot (TTS3) on the next read',
     epRowsIn(render195()).map(ownText).some(function (t) { return /TTS3/.test(t) && /cpu2\.test:8964/.test(t); }),
@@ -2770,8 +2794,11 @@ let shim_rt = null;
   check('T-306 CONTRACT CHANGE: no row carries a machine chip any more',
     r17.filter(function (e) { return e.props && e.props.className === 'audio-play-ep-badge'; }).length === 0,
     r17.filter(function (e) { return e.props && e.props.className === 'audio-play-ep-badge'; }).map(ownText));
+  // T-1007 contract change (2026-12-04, TODOS 238, the operator: "is the URL we display actually the one in use
+  // by the endpoints"): the popup names the path the row posts on, not the lane word. What this pin is FOR is
+  // unchanged — a placed row gains the endpoint line.
   const provRow = r17.filter(function (e) {
-    return e.type === 'div' && /endpoint: e-1 http:\/\/cpu2\.test:8963 \(route speech\)/.test(String(e.props.title || ''));
+    return e.type === 'div' && /endpoint: e-1 http:\/\/cpu2\.test:8963 \(posts on \/v1\/audio\/speech\)/.test(String(e.props.title || ''));
   });
   check('T-195: the hover popup gains the endpoint line for a placed row',
     provRow.length === 1, provRow.length);
@@ -3869,6 +3896,12 @@ let shim_rt = null;
     && t204_labels.filter(function (l) { return l === 'TTS2'; }).length === 1
     && t204_labels.filter(function (l) { return l === 'STT1'; }).length === 1
     && t204_labels.filter(function (l) { return l === 'STT2'; }).length === 1, t204_labels);
+  // T-1007 (2026-12-04, TODOS 238): every row of the section prints the path its own lane posts on. The first
+  // endpoint of each fn is no special case — it is the same reading as a registered row.
+  check('T-1007: all four endpoint rows print the route their lane posts on, the first endpoint included',
+    t204_rowList.filter(function (e) { return /^TTS/.test(ownText(e)); }).every(function (e) { return /\/v1\/audio\/speech/.test(ownText(e)); })
+      && t204_rowList.filter(function (e) { return /^STT/.test(ownText(e)); }).every(function (e) { return /\/v1\/audio\/transcriptions/.test(ownText(e)); }),
+    t204_rowList.map(ownText));
   // T-235 contract change: T-204 forbade the word "primary" anywhere in the section because the
   // user did not want nodes PRESENTED as primary-and-fallback (the 42px indent was that idea).
   // The user then asked for the opposite of the label half: "if we have a 'primary' node per
@@ -4342,7 +4375,8 @@ let shim_rt = null;
     t204_byClass(t210_r, 'audio-play-ep-unassigned').length === 0 && t204_byClass(t210_r, 'audio-play-ep-badge').length === 0,
     [t204_byClass(t210_r, 'audio-play-ep-unassigned').map(ownText), t204_byClass(t210_r, 'audio-play-ep-badge').map(ownText)]);
   const t210_titles = t204_titles(t210_r);
-  const t210_primaryTitle = t210_titles.filter(function (t) { return /endpoint: primary http:\/\/cpu1\.test:8963 \(route speech\)/.test(t); });
+  // T-1007 contract change, same wording move as the pin above: the popup names the posted path.
+  const t210_primaryTitle = t210_titles.filter(function (t) { return /endpoint: primary http:\/\/cpu1\.test:8963 \(posts on \/v1\/audio\/speech\)/.test(t); });
   check('T-210: the primary row hover popup names its endpoint URL (it named nothing before) AND its slot',
     t210_primaryTitle.length === 1 && /slot: TTS1/.test(t210_primaryTitle[0]), t210_primaryTitle);
   const t210_unTitle = t210_titles.filter(function (t) { return /node: unassigned/.test(t); });

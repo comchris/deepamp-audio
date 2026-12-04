@@ -4982,6 +4982,42 @@ function voidViolations(runtime) {
       throw new Error('the wordless-row classifier is not defined once and used in exactly its two places (chip, hover): ' + JSON.stringify({ uses: uses611, defs: defs611 }));
   });
 
+
+  // T-1007 (2026-12-04, TODOS 238, at the operator-s word: "update/create a card for b and c (refining endpoints
+  // should already have a todo) for v 0.1.2"). A diar answer is produced on one of two engine routes and the
+  // numbers it produced belong to that route; the host records which one on the row. The row names it in words
+  // a person reads, and a row that recorded nothing is not given a claim.
+  await attempt('T-1007: a row names the route it posts on — a diar row names its diar half-s route, a placed transcription row names the detailed read, a render row does not carry that note, and a row that recorded nothing says nothing', function () {
+    const noop1007 = function () {};
+    const tree1007 = function (row1007) {
+      const mark1007 = shim.rt.created.length;
+      shim.renderComponent(fnByName.PlaylistPane, {
+        playlist: [row1007], limit: 20, queues: null, play: noop1007, deleteJob: noop1007, cancel: noop1007,
+        saveDesign: noop1007, playSrc: noop1007, playStem: noop1007, viewDiar: noop1007, retry: noop1007, reuseText: noop1007,
+      }, { fresh: true, effects: false });
+      return shim.rt.created.slice(mark1007);
+    };
+    const hovers1007 = function (tree) { return tree.map(function (e) { return String((e.props || {}).title || ''); }); };
+    const base1007 = { id: 'd1007', fn: 'stt', kind: 'diar', status: 'ok', model: 'diar_model', output_path: '/x/ap-0907.wav', route_url: '/deepamp/d1007', duration: 12 };
+    const batchLine = hovers1007(tree1007(Object.assign({}, base1007, { diar_lane: 'batches' })));
+    if (!batchLine.some(function (t) { return /diar ran on: the engine-s batch route/.test(t); }))
+      throw new Error('a diar row on the batch route did not name it: ' + JSON.stringify(batchLine.filter(function (t) { return /diar/.test(t); })));
+    const taskLine = hovers1007(tree1007(Object.assign({}, base1007, { id: 'd1008', diar_lane: 'tasks_run' })));
+    if (!taskLine.some(function (t) { return /diar ran on: the engine-s task route/.test(t); }))
+      throw new Error('a diar row on the task route did not name it: ' + JSON.stringify(taskLine.filter(function (t) { return /diar/.test(t); })));
+    const sasrLine = hovers1007(tree1007(Object.assign({}, base1007, { id: 'd1009', kind: 'sasr', speaker_asr: { diar_model: 'a_diar', asr_model: 'an_asr', stage: 'asr' }, diar_lane: 'tasks_run' })));
+    if (!sasrLine.some(function (t) { return /chain: a_diar -> an_asr/.test(t) && /diar ran on: the engine-s task route/.test(t); }))
+      throw new Error('the speaker-tagged chain row does not carry its two models and its diar route on one line: ' + JSON.stringify(sasrLine.filter(function (t) { return /chain:/.test(t); })));
+    const sttPlaced = hovers1007(tree1007(Object.assign({}, base1007, { id: 'd1011', kind: 'stt', endpoint_id: 'e-9', endpoint_url: 'http://host.test:8962', endpoint_route: 'speech' })));
+    if (!sttPlaced.some(function (t) { return /endpoint: e-9 http:\/\/host\.test:8962 \(posts on \/v1\/audio\/transcriptions\) \(its detailed read first\)/.test(t); }))
+      throw new Error('a placed transcription row did not name the route it posts on, or left out the detailed read: ' + JSON.stringify(sttPlaced.filter(function (t) { return /posts on/.test(t); })));
+    const ttsPlaced = hovers1007(tree1007({ id: 'd1012', fn: 'tts', kind: 'tts', status: 'ok', output_path: '/x/ap-0912.wav', route_url: '/deepamp/d1012', duration: 3, endpoint_id: 'e-8', endpoint_url: 'http://host.test:8963', endpoint_route: 'speech' }));
+    if (!ttsPlaced.some(function (t) { return /\(posts on \/v1\/audio\/speech\)/.test(t) && !/detailed read/.test(t); }))
+      throw new Error('a placed render row did not name its posted route, or carried the transcription note: ' + JSON.stringify(ttsPlaced.filter(function (t) { return /posts on/.test(t); })));
+    const silentLine = hovers1007(tree1007(Object.assign({}, base1007, { id: 'd1010' })));
+    if (silentLine.some(function (t) { return /diar ran on:/.test(t); }))
+      throw new Error('a diar row that recorded no lane was given one anyway: ' + JSON.stringify(silentLine.filter(function (t) { return /diar ran on:/.test(t); })));
+  });
   // T-928 (`TODOS.md` part one item 71, the operator-s word of 2026-11-26: "Retire it") renamed this attempt.
   // T-626 built the row that showed a build a person had recorded; T-741 taught the engine to answer for
   // itself, and one row carrying two build claims is what the operator ruled retired. The fixture still
