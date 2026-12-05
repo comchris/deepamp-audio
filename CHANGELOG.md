@@ -177,6 +177,17 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Measured.** `host` **2 954 pass, 0 fail** with the new pin, `ui_state` 1 201 / 0, `tooltips` 13 / 0, `verb_contract` 27 / 0; full fleet green (26 suites, exit 0, 2026-12-05).
 5. **State: SHIPPED (host half).** The face on a real chain row is **not confirmed in the panel** — the operator's word was to commit on T-1007's confirmation, so that half stays open and is named here rather than claimed. `TODOS.md` item 239 closed into this card with its open half reduced to the panel look. Pre-change copy `scratch/lib_index.js.before_T1008_diar_lane`; card snapshots in `scratch/`. Card id read from this file-s newest T-card (T-1007).
 
+## The first-setup tiers answered, and three RECORD items filed out of the open index (T-1013)
+
+1. **Instruction** (operator, 2026-12-06): keep sorting the part-one items that name no version target.
+2. **160 — the first-setup tiers the operator asked for, and what blocks them.** Asked 2026-11-29. **State: CLOSED (no card id to move to) — answered:** the tiers stay worth installing, and the answer is recorded on the line itself. Filed here so the number stops reading as open work.
+3. **Three items whose own state word is RECORD, moved out of the open-work index.** Each says plainly that nothing was built and no code changed, so there is no work to schedule:
+   - **111** — cross-reference our implementation against the harness architecture document and keep only the mismatches. **RECORD**: nothing was reported upstream and no code was changed.
+   - **117** — the route surface has no request policy of its own, and the harness already has one to call. **RECORD**: a decision, not a defect; it re-opens where the port leaves a gap.
+   - **175** — the 2026-12-01 clearing pass that moved twenty-five closed items out of part one, and the rule it established. **RECORD**: a record of a pass, not work.
+4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
+5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
+
 ## One more part-one item terminal, and one recorded as half-done rather than closed (T-1012)
 
 1. **Instruction** (operator, 2026-12-06): keep sorting the part-one items that name no version target.
