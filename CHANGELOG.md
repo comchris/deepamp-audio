@@ -177,6 +177,13 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Measured.** `host` **2 954 pass, 0 fail** with the new pin, `ui_state` 1 201 / 0, `tooltips` 13 / 0, `verb_contract` 27 / 0; full fleet green (26 suites, exit 0, 2026-12-05).
 5. **State: SHIPPED (host half).** The face on a real chain row is **not confirmed in the panel** — the operator's word was to commit on T-1007's confirmation, so that half stays open and is named here rather than claimed. `TODOS.md` item 239 closed into this card with its open half reduced to the panel look. Pre-change copy `scratch/lib_index.js.before_T1008_diar_lane`; card snapshots in `scratch/`. Card id read from this file-s newest T-card (T-1007).
 
+## Two more terminal part-one items filed, and the shared-GPU rule named where it is read (T-1010)
+
+1. **Instruction** (operator, 2026-12-06): continue the filing pass started at T-1009 over the part-one items that name no version target. Of those, two carry a terminal state and no open half.
+2. **219 — the GPU node-s model dir was not in the config at all.** It was a POST made after every start, so it did not survive one; it is in the config now. **State: FIXED**, re-read on both slots. Measured history is in `docs/FACTS.md`, "Open-item history carried out of the tracker on 2026-12-05".
+3. **234 — which number a job-kind chip owes: packages or entries.** Asked 2026-12-03 and unanswered until the operator-s word of that day, verbatim: "1 packages ?!?". **State: ANSWERED AND BUILT 2026-12-03** — the chip keeps the package count and now says what it counts, the hover reading `… — N packages in M families on this fleet serve it`, with the family count appearing only where it differs from the package count. The card that built it is `T-1006`.
+4. **Measured.** `host` **2 954 pass, 0 fail** after the move. Pre-change copy `scratch/CHANGELOG.md.before_T1010`. Card id read from this file-s newest card (T-1009).
+
 ## Ten terminal part-one items filed here, where the package-s own rule says they belong (T-1009)
 
 1. **Instruction** (operator, 2026-12-05): the 2026-12-05 sorting pass had trimmed 34 part-one lines into a new `TODOS_archive.md`, and the operator asked why that file exists when the established home for a closed card is this one. `AGENTS.md` 9.1 states the rule it broke — *an id cited in a code comment resolves here* — and the move rule is T-512-s: a card moves when its state word is BUILT / DONE / COMPLETE / CLOSED / RESOLVED / SUPERSEDED / REVERSED, and it moves trimmed.
