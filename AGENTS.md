@@ -242,18 +242,12 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     and after an update, an agent restarts the node's own unit over ssh on that node and says what it did:
     which unit, on which node, and what the restart cost — a restart drops every loaded model and any
     in-flight job on that machine's lanes, so a run in progress is invalidated by it and the slot is
-    re-read (`endpoint_health`, `endpoint_models`) before anything is dispatched against it. **The restart is a
-    privileged action on these units, and the privilege is read on the node, not assumed here:** a plain
-    `systemctl stop|restart` asked over a non-root ssh session is refused (`Interactive authentication required` on
-    one CPU node, `Access denied` on the other, measured 2026-11-08), and the privilege that makes a restart work is **read on the node and never
-    assumed here**: the sudoers state that answers it is a fact about this fleet and it lives in `LOCALHOSTS.md` of this package, which git
+    re-read (`endpoint_health`, `endpoint_models`) before anything is dispatched against it. **The restart is a privileged action on these units, and the privilege is read on the node, not assumed here:** a plain `systemctl stop|restart` over a non-root ssh session is refused; the sudoers state that answers it is a fact about this fleet and it lives in `LOCALHOSTS.md` of this package, which git
     does not track, and not in this repository — the form that works is
-    `sudo systemctl restart <unit>`. **And one clarification, stated because a session gets it wrong: nothing about
+    `sudo systemctl restart <unit>`. **And one clarification: nothing about
     USING this plugin needs a privileged account on a remote — the lane is plain HTTP. A privileged action appears only
     where an agent installs or updates an endpoint: a build, a unit or config edit, a restart of a unit.** A refused `systemctl` is not a
-    stopped engine: check the unit state after asking, because a build can run beside a server that was never stopped. What the ruling
-    does **not** change, stated because the sentence it sits next to is an assertion and not a suggestion:
-    the local rule stands — nothing here starts a **local** audio server or downloads a model, and a restart
+    stopped engine: check the unit state after asking, because a build can run beside a server that was never stopped. What the ruling does **not** change: the local rule stands — nothing here starts a **local** audio server or downloads a model, and a restart
     of a remote is never a substitute for a remote that is gone; if it does not answer after the restart,
     report it. An operator hold on a slot is still the operator's: restarting a held slot's unit does not
     release the hold, and the order for that lane stays "start the unit, then release the slot". The
