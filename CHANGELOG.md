@@ -177,6 +177,19 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Measured.** `host` **2 954 pass, 0 fail** with the new pin, `ui_state` 1 201 / 0, `tooltips` 13 / 0, `verb_contract` 27 / 0; full fleet green (26 suites, exit 0, 2026-12-05).
 5. **State: SHIPPED (host half).** The face on a real chain row is **not confirmed in the panel** — the operator's word was to commit on T-1007's confirmation, so that half stays open and is named here rather than claimed. `TODOS.md` item 239 closed into this card with its open half reduced to the panel look. Pre-change copy `scratch/lib_index.js.before_T1008_diar_lane`; card snapshots in `scratch/`. Card id read from this file-s newest T-card (T-1007).
 
+## Six more part-one items terminal, and one that is a rule rather than work (T-1011)
+
+1. **Instruction** (operator, 2026-12-06): keep sorting the part-one items that name no version target, looking for the ones that are already done, outdated or superseded.
+2. **Five were closed by an earlier card and never moved.** Each keeps its number and a pointer in `TODOS.md`.
+   - **28** — built 2026-11-14 → `T-841`, followed the same day by `T-857`. The length floor for a row nobody claimed a side for, and the side a preset carries.
+   - **62** — closed 2026-11-16 by `T-875`, at the operator-s ruling "No default: the caller names a model".
+   - **68** — closed 2026-11-17 by `T-885`.
+   - **85** — closed 2026-11-23 → `T-914`, at the operator-s word "Do fix as recommended".
+   - **221** — all four units now run the default vanilla audio.cpp shape: model dir as a unit argument. **State: DONE**, re-read on all four slots.
+3. **One is finished by this session-s work.** **162** — "Thin and improve `AGENTS.md`, no byte target, nothing lost", filed 2026-11-29 and marked OPEN, unscheduled. It is done: the guide went 75 838 → **65 528 bytes**, under the 65 536 budget, with the rules kept and the reference material moved to `docs/DOCUMENT_MAP.md` and `docs/ENGINE_OPS.md`. **State: DONE 2026-12-06.**
+4. **One is a rule, not work.** **39** — a held or disabled slot takes its machine with it. It has been stated in `AGENTS.md` 5.20 since the operator ruled it on 2026-11-15, and the line itself says there is no state to surface and no card to build. **DROPPED as a rule already carried**, not as work completed.
+5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1011`. Card id read from this file-s newest card (T-1010).
+
 ## Two more terminal part-one items filed, and the shared-GPU rule named where it is read (T-1010)
 
 1. **Instruction** (operator, 2026-12-06): continue the filing pass started at T-1009 over the part-one items that name no version target. Of those, two carry a terminal state and no open half.
