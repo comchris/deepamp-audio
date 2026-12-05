@@ -9233,6 +9233,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && row191.speaker_asr.stage === 'done' && !!row191.speaker_asr.asr_options && row191.speaker_asr.asr_options.speaker_mode === 'masked'
       && !!row191.speaker_asr.seglst_file && /_seglst\.json$/.test(row191.speaker_asr.seglst_file)
       && row191.duration === 4.88 && !!row191.src_url, row191.speaker_asr);
+    ok('T-1008: a speaker-tagged chain row names the lane its diar half ran on',
+      row191.diar_lane === 'tasks_run', row191.diar_lane);
     const segFile191 = (row191.speaker_asr && row191.speaker_asr.seglst_file) ? C191.bag.fsMap[row191.speaker_asr.seglst_file] : '';
     ok('T-191: the seglst artifact the engine returned is written to disk as JSON',
       typeof segFile191 === 'string' && segFile191.indexOf('session_0') >= 0 && segFile191.indexOf('hello') >= 0, segFile191);
