@@ -1389,3 +1389,17 @@ says which of the two it is.
 `task_sent: diar`, `mode_sent: offline`, `task_from: package_family_spec` (the family spec decided the session, as T-952 built it),
 and `model_listed_before_load: false -> model_listed_after_load: true` again: the diar package was on disk, invisible to the model
 list, until the load.
+
+## What a task dispatch takes as its audio (measured 2026-12-05, engine v0.9.7 b913f2e)
+
+A separation asked with a row that produced no audio was refused by the engine in 0.36 s, and the row said why: ap-0451 (tf_gridnet_wsj0_2mix_f32, task_kind sep) was pointed at a speaker-tagged chain row whose own answer is a **transcript**, and the dispatch fed that transcript file as the audio — the row carries it under file_path, and the engine answered `curl exit 22: invalid WAV RIFF header`. Nothing was wedged, no model stayed resident, the row is an error row with its input named.
+
+**The rule this writes down:** a task dispatch resolves `source_job_id` to whatever file that row produced, not to whatever audio that row consumed. To separate audio, name a row that **holds** audio — a rendered take — or the input file directly. The engine-s sentence is the useful half: it names the shape of the bad input rather than answering with a timeout, and it costs a fraction of a second to find out.
+
+## eSpeak-ng is a system shared library the engine loads at run time, not a model package (read in the engine source 2026-12-05, v0.9.7 b913f2e)
+
+The refusal this lane has carried for the kokoro family on the Vulkan slot — "Could not load eSpeak-ng; install the shared library or provide its path" — is thrown by the engine-s phonemizer after it tries to load a shared library by soname: `src/framework/text/espeak_phonemizer.cpp:89-96` names the loader list (the distro library directories under `/usr/lib/.../libespeak-ng.so.1`, then the bare `libespeak-ng.so.1` and `libespeak-ng.so`) and throws that sentence when none of them loads. **"Or provide its path" is an environment override**: `src/models/kokoro_tts/g2p_multilingual.cpp:89` reads `AUDIOCPP_ESPEAK_LIBRARY` before the search. The same phonemizer backs the kale family front end (`src/community_models/kale_tts/frontend.cpp` takes an espeak library path and an espeak data path), so the dependency is per-family, not per-node-quirk.
+
+**What it is not:** a model package. The engine-s install door installs model files; this is a Debian shared library, and the engine build carries its own espeak targets for building (cmake/espeak_patch.cmake names an `espeak-ng-bin` target and a static-library name collision) without shipping a runtime library in the build tree. A session that meets this refusal is looking at a node maintenance step, not at a dispatch problem, and no `model_install` can settle it.
+
+**What the measured record keeps beside it:** the matrix row for this package carries a CPU leg of 2026-11-08 as OK (7.13 s of audio, transcribed at 0.94) and two Vulkan refusals (2026-11-08 and reproduced 2026-12-04 after a unit start). So the library was reachable for that build on that node then; whether it is present now is a read on the node, not a fact a document carries.
