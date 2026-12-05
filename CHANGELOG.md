@@ -177,6 +177,24 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Measured.** `host` **2 954 pass, 0 fail** with the new pin, `ui_state` 1 201 / 0, `tooltips` 13 / 0, `verb_contract` 27 / 0; full fleet green (26 suites, exit 0, 2026-12-05).
 5. **State: SHIPPED (host half).** The face on a real chain row is **not confirmed in the panel** — the operator's word was to commit on T-1007's confirmation, so that half stays open and is named here rather than claimed. `TODOS.md` item 239 closed into this card with its open half reduced to the panel look. Pre-change copy `scratch/lib_index.js.before_T1008_diar_lane`; card snapshots in `scratch/`. Card id read from this file-s newest T-card (T-1007).
 
+## Ten terminal part-one items filed here, where the package-s own rule says they belong (T-1009)
+
+1. **Instruction** (operator, 2026-12-05): the 2026-12-05 sorting pass had trimmed 34 part-one lines into a new `TODOS_archive.md`, and the operator asked why that file exists when the established home for a closed card is this one. `AGENTS.md` 9.1 states the rule it broke — *an id cited in a code comment resolves here* — and the move rule is T-512-s: a card moves when its state word is BUILT / DONE / COMPLETE / CLOSED / RESOLVED / SUPERSEDED / REVERSED, and it moves trimmed.
+2. **What moved.** The 10 part-one items whose state is terminal and which carry no open half. Each keeps its number and a one-line pointer in `TODOS.md`; the ruling and the state are here. The other 24 trimmed items are **still open** and did not move — an open item is not a completed card, and their measured history went to `docs/FACTS.md` instead.
+3. **The ten, trimmed.**
+   - **25** — the three auto-generation mounts stay exactly as they are. Operator-s word 2026-11-14, "Leave it, keep the measured note". CLOSED, no card id.
+   - **38** — private data is not tracked inside this repository. CLOSED 2026-11-18 for every class of the rule; the escape-tolerant scan over the tracked tree answers 0 for home paths, machine words and account handles. The rule itself lives at `AGENTS.md` 8.10.
+   - **45** — built 2026-11-15 → `T-867`: `POST /api/deepamp/unload_all_models {fn, endpoint_id?}` and one `unload all` control. BUILT, LIVE, CLOSED.
+   - **96** — `voice_modes` and the dispatch gate disagreed about a built-in speaker name and sent an installing agent in a circle. CLOSED, no card id.
+   - **151** — the panel-s model section listed the primary-s catalog while the endpoint section listed each slot-s. CLOSED, no card id.
+   - **156** — import the old voice registration from the other DSH node. CLOSED, answered by the re-measurement read off the store-s own transcript files: 21 voices, median 0 %.
+   - **169** — one engine, three different counts of what it holds. CLOSED for this side, no card id; re-read and explained.
+   - **174** — the CORS row sat outside the Settings section. CLOSED, measured with the containment walk in `tests/ui_state.test.cjs`, 1 191 → 1 192 pass, 0 fail.
+   - **229** — the model section should list the installed half, and its category tree could not hold it as it stood. CLOSED, no card id.
+   - **230** — a real-generation pass over the new model controls, with the agent tools re-exercised beside them. CLOSED, no card id.
+4. **Measured.** `TODOS.md` 424 815 → smaller by the ten lines; `TODOS_archive.md` deleted, so the package gains no tracking surface; `host` **2 954 pass, 0 fail** after the move.
+5. **State: SHIPPED.** `TODOS_archive.md` is gone; the ten resolve here, and the 24 open items resolve in `docs/FACTS.md`. Pre-change copies `scratch/CHANGELOG.md.before_archive_fix` and `scratch/FACTS.md.before_archive_fix`. Card id read from this file-s newest card (T-1008).
+
 ## Three packages put in overnight, measured on the CPU node, and the `vad` door measured from both sides (2026-12-05)
 
 1. **Voice isolation, the realtime variant beside the offline one, on one 21.20 s source.** ap-0483: load 0.44 s, **233.0 s of processing (11.0x realtime)** against the offline sibling-s **321.4 s (15.2x)** on the same source, the same speech_s 20.1, one output file and no stems. The output is nearly the input on a clean single voice: -20.2 LUFS integrated, true peak -1.6 dBFS, 20.34 s of sound, against -20.1 / -1.5 / 20.49 for the source. So the pass is cheaper than it was and, on this material, buys nothing measurable.
