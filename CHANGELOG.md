@@ -177,6 +177,13 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Measured.** `host` **2 954 pass, 0 fail** with the new pin, `ui_state` 1 201 / 0, `tooltips` 13 / 0, `verb_contract` 27 / 0; full fleet green (26 suites, exit 0, 2026-12-05).
 5. **State: SHIPPED (host half).** The face on a real chain row is **not confirmed in the panel** — the operator's word was to commit on T-1007's confirmation, so that half stays open and is named here rather than claimed. `TODOS.md` item 239 closed into this card with its open half reduced to the panel look. Pre-change copy `scratch/lib_index.js.before_T1008_diar_lane`; card snapshots in `scratch/`. Card id read from this file-s newest T-card (T-1007).
 
+## One more part-one item terminal, and one recorded as half-done rather than closed (T-1012)
+
+1. **Instruction** (operator, 2026-12-06): keep sorting the part-one items that name no version target.
+2. **243 — two rows of the model matrix are not 17 fields wide.** Found 2026-12-04 while folding a leg in, verified pre-existing at `48b14ab` so that pass did not write it: `htdemucs` answers 31 fields and `mel-band-roformer` 33, the extra fields coming from commas inside their notes text written unquoted. No suite reads the file, and what was never claimed is that the numbers on those rows are wrong — only that their shape differs from the other 82. **State: CLOSED 2026-12-04 by the quoting pass (`99c6659`), not by a re-measurement.**
+3. **124 — the README-s rate paragraph, recorded as HALF-DONE and left open.** The operator-s ask of 2026-11-27 was that the oldest measurement on the page be fixed "by advancing the records, not by rewording", and verbatim: "should be combined with advancing the table and adding some more samples and updates". **What 2026-12-05 did:** the fault clause came out — the `ErrorDeviceLost` sentence and the "unusable for a 3.4 GB one" conclusion drawn from a single 2026-10-13 row — leaving the table an honest speed comparison with every figure and date intact. **What it did NOT do, and why this line stays open:** the table was not advanced and no samples were added, so the numbers are still the 2026-10 and 2026-11 ones. Closing this on the strength of the first half would be the exact mistake the line exists to prevent.
+4. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1012`. Card id read from this file-s newest card (T-1011).
+
 ## Six more part-one items terminal, and one that is a rule rather than work (T-1011)
 
 1. **Instruction** (operator, 2026-12-06): keep sorting the part-one items that name no version target, looking for the ones that are already done, outdated or superseded.
