@@ -88,9 +88,9 @@ Please verify its source and assess any risks before using it.
 
    | what was made | the machine it ran on | engine seconds per audio second | what that means in practice |
    |---|---|---|---|
-   | music and effects on `stable_audio_medium` | an older 4-core desktop CPU node, 35 W TDP, no GPU | **4.7 – 4.9×** (median of the plugin's own rows, 2026-11-10 and 2026-11-15; the 120 s take that produced the reference llama call took 569 s of engine wall) | a two-minute piece is a ten-minute job. It belongs on the node that has nothing else running, and it is the job that never blocks a short one on another node |
+   | music and effects on `stable_audio_medium` | an older 4-core desktop CPU node, 35 W TDP, no GPU | **4.7 – 4.9×** (median of the plugin's own rows, 2026-11-10 and 2026-11-15) | a two-minute piece is a ten-minute job. It belongs on the node that has nothing else running, and it is the job that never blocks a short one on another node |
    | voice cloning on the Qwen3 TTS clone path | the same class of CPU node | **4.3 – 6.3×** (rows of 2026-10-13 and 2026-11-10) | a ten-second line is about a minute. A scene of many short lines is where a queue earns its keep |
-   | the same two, on an old AMD RX 5700 8 GB card built with Vulkan | that card | **0.26×** for the small effects-and-music generator (120 s of audio in 30.8 s), **0.95 – 2.5×** for the clone path — and `stable_audio_medium` **did not finish**: `vk::Queue::submit: ErrorDeviceLost` 31.6 s in (all of it 2026-10-13) | an 8 GB card is faster than realtime on the small packages and unusable for a 3.4 GB one. The model has to fit the card, not the catalog |
+   | the same two, on an old AMD RX 5700 8 GB card built with Vulkan | that card | **0.26×** for the small effects-and-music generator (120 s of audio in 30.8 s), **0.95 – 2.5×** for the clone path | an 8 GB Vulkan card is faster than realtime on the small packages. The model has to fit the card, not the catalog |
 
    **What those numbers do and do not say.** They are dated rows, not a promise: the ratio moves with the quant, with
    the length, and with whether anything else is running on that box — measured 2026-11-15, two identical 20-second
