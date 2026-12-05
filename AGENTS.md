@@ -221,27 +221,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    question — the cleaner, the note door, and the bar's own drop-preview — ask it once, through one
    function, and a refusal says which bound the value broke. What a record can do to that ceiling is tighten
    it, never lift it.
-   **Where a record comes from, stated because a session keeps re-deriving it (measured against an engine at
-   v0.9.6 on 2026-11-28; `docs/FACTS.md`, §"What the engine answers per model, and what only its specs
-   carry").** The parameters a model accepts — their types, bounds, defaults, enumerated values (a row that
-   names a preset arrives with that preset's values already resolved) and their **required** flags — are
-   answered **per model by the engine itself**, in the same answer as its model list. That is the source this
-   bar reads, and it needs nothing installed on this side. What that answer does **not** carry is the family's
-   `capabilities` map — the multi-voice capability among them — the family's category, its declared tasks and
-   modes, and the packages its spec names. **Those come from the engine's own served page (`CHANGELOG.md` T-986,
-   2026-12-01): the `/` each endpoint serves carries that build's inlined `model_specs` — and on an older build a
-   family-params map beside them — so the record is version-matched to the endpoint it was read from and no copy has
-   to be kept or re-copied on this side. A page carrying no map is read for its specs and says so
-   (`sections.params: "none"`); nothing is invented for the missing half.** The read is bounded (one page per endpoint per ten minutes, a byte ceiling, the same transport and
-   parser as the parameter read), and it is paid only by the catalog doors — `endpoint_library`, `models_audit`,
-   the pipeline view, a package load, a package install, and — since `CHANGELOG.md` T-1005 (2026-12-03) — the door
-   that lists what one named slot can run (`get_models?fn=&id=`), which pays it beside its own model read, never in
-   front of it. **A dispatch pays it never**, and neither does the lane-wide model list: a gate asks a record already
-   held, a cold record is a no-answer and never a licence, and the refusal says which read is missing.
-   `model_capabilities` answers a `capability_page` block naming the page read, its age and size, and how many specs
-   were in it. A local copy is consulted **only** where `specs_dir` or `DEEPAMP_SPECS_DIR` declares one, as a
-   fallback the plugin names on the answer; nothing is guessed at, and no path outside this package is read by
-   default. What a missing record does is narrow the bar to exactly these things; it does not blind it.
+   **Where a record comes from (`docs/FACTS.md`, §"What the engine answers per model, and what only its specs carry").** The parameters a model accepts — types, bounds, defaults, enumerated values (a preset row arrives with its values resolved) and **required** flags — are answered **per model by the engine itself**, in the same answer as its model list; that is the source this bar reads. What that answer does **not** carry — the family-s `capabilities` map, its category, its tasks and modes, the packages its spec names — comes from **the engine-s own served page** (`CHANGELOG.md` T-986), so the record is version-matched to the endpoint it was read from and no copy is kept here. **A page carrying no map is read for its specs and says so; nothing is invented for the missing half.** The read is bounded and is paid **only** by the catalog doors — `endpoint_library`, `models_audit`, the pipeline view, a package load, a package install, and since `CHANGELOG.md` T-1005 the door that lists what one named slot can run (`get_models?fn=&id=`). **A dispatch pays it never**, and neither does the lane-wide model list: a gate asks a record already held, a cold record is a no-answer and never a licence, and the refusal says which read is missing. A local copy is consulted **only** where `specs_dir` or `DEEPAMP_SPECS_DIR` declares one, named on the answer, and no path outside this package is read by default. What a missing record does is narrow the bar; it does not blind it.
 10. **Voice modes have one vocabulary**, declared once in the host: `no_voice | preset_speaker |
     clone_sample | voice_design | dialogue_positional`. A family that lists built-in voices needs a name;
     a family that lists none renders on its own voice. `GET voice_modes` answers what a model can serve
