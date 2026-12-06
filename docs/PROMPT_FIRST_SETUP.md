@@ -55,6 +55,28 @@ read from the slot (§2 item 3, `AGENTS.md` 5.2):
    folder names. A fresh install has never run a preset, so those fields are empty and a pick moves nothing: the pairing
    is written by a run, not by a document (`AGENTS.md` 5.18).
 
+**And for anything about the ENGINE itself, the engine-s own repository is the better source — read it before
+re-deriving it.** `github.com/0xShug0/audio.cpp` carries no agent guide, and this package does not ship one either;
+what it does carry is a documentation tree an installing agent can use directly. The pages worth knowing, by the
+question they answer:
+
+| Question | Upstream page |
+|---|---|
+| How do I build this on Linux? | `docs/build/linux.md` — and the sibling pages for Windows, HIP/ROCm, SYCL, WebGPU, NixOS and Rockchip NPU |
+| A family refuses because a system library is missing | `docs/espeak_phonemizer.md` — the families, the session options, the static-link build, and the Docker recipe |
+| How do packages get installed and managed? | `docs/model_manager.md` |
+| What does the server answer, and on what route? | `app/server/api.md`, with `app/server/README.md` beside it |
+| How do I run it in a container? | `docs/docker.md` |
+| What is this model, and what does it need? | `docs/models/<family>.md` — one page per family, 243 markdown files under `docs/` in all |
+| How do the reusable pieces fit together? | `docs/framework/README.md` |
+| What changed in this release? | `README.md`, which carries the current version's highlights and links to each |
+
+**Two rules about using them.** First, they describe the ENGINE, and this package reads the engine over HTTP — so a
+page that describes a build flag, a session option or a config key is a fact about the node, and this file stays
+silent on it rather than restating it. Second, **a page is a description of a version, and the nodes run the
+version their own checkout reads** (`git describe` on it). Where a page and a node disagree, the node is right and
+the page is a pointer to verify — the same rule this package applies to its own records.
+
 ## 3. The three test creations, in this order
 
 The order is not decoration. The first line is the one a person recognises as "the plugin is working", and
@@ -279,16 +301,22 @@ carry them.** The node-s own spec directory is the authority for
    not mounted and no model file sits under the home directory. Say that plainly rather than copying
    gigabytes over the network without being asked.
    **A model file is not the only thing a node needs: some families need a SYSTEM LIBRARY, and no model install
-   reaches it.** The kokoro and kale families phonemise through eSpeak-ng, which the engine loads at run time by
-   soname — `libespeak-ng.so.1` from the distro library directories, then the bare name. A node without it refuses
-   those families **at dispatch**, with `Could not load eSpeak-ng; install the shared library or provide its path`,
+   reaches it.** Several families phonemise through eSpeak-ng, which the engine loads at run time by soname —
+   `libespeak-ng.so.1` from the distro library directories, then the bare name. A node without it refuses those
+   families **at dispatch**, with `Could not load eSpeak-ng; install the shared library or provide its path`,
    and that sentence is a node maintenance step, not a dispatch problem: **the engine-s install door installs model
    files, so no `model_install` can settle it.** The fix is a package from the distro — on Debian,
    `apt install libespeak-ng1 espeak-ng-data`, both in `main`. **The dependency is per-FAMILY, not per-node**, so a
    node that renders one family may still refuse another, and a node can be missing it while every model on it
-   looks installed. `AUDIOCPP_ESPEAK_LIBRARY` overrides the soname search for a node that keeps the library outside
-   the standard paths. **Read it on the node, never from a document**: whether it is present is a `dpkg -l` and an
-   `ls` of the library directory, and the three nodes of a fleet do not share a model root or a package set
+   looks installed. **Upstream documents all of this, and its page is the better source — read
+   `docs/espeak_phonemizer.md` in the engine-s own repo** (`github.com/0xShug0/audio.cpp`): it names the families
+   that use the adapter (Kokoro, SanoTTS through both its E2M and Piper front ends, and Inflect v2), gives the
+   session options `espeak_library_path` / `espeak_data_path` for an install outside the standard paths, documents
+   `AUDIOCPP_ESPEAK_LIBRARY` as the environment override of the soname search, and describes
+   `AUDIOCPP_STATIC_ESPEAK=ON` — a build that statically links the pinned eSpeak-ng 1.52.0 source so **no shared
+   library is needed at all**. It also records that the published Docker images do **not** install it, with the
+   derived-image recipe. **Read it on the node, never from a document**: whether it is present is a `dpkg -l` and an
+   `ls` of the library directory, and the nodes of a fleet do not share a model root or a package set
    (`docs/FACTS.md`, "eSpeak-ng is a system shared library the engine loads at run time, not a model package").
    A refusal of that shape after a library was installed means the unit has not been restarted since — that is the
    operator-s call, not something a session does unasked.
