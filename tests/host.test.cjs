@@ -20657,7 +20657,14 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       /"groups":/.test(String(H359.bag.fsMap[STATE] || '')), String(H359.bag.fsMap[STATE] || '').slice(0, 200));
     // A group is not a dispatch input: the same dispatch that worked before groups exists still works, and the
     // voice it dispatched by is not renamed or gated by its labels.
-    const H359b = makeCtx({ fsSeed: { [STATE]: H359.bag.fsMap[STATE] },
+    // (T-1014 contract change, 2026-12-06) The transcript's home moved out of the state file into
+    // one file per voice, `voices/<name>.transcript` — private data, handled like the sample and
+    // never in a state copy or a backup (operator word 2026-12-06). The state writer no longer
+    // carries `ref_text`, so a restart in this fixture has to be GIVEN the transcript the way a real
+    // store has it: in its own file. The assertion is unchanged — a grouped voice dispatches exactly
+    // as an ungrouped one — only the place the transcript is seeded moved with it.
+    const H359b = makeCtx({ fsSeed: { [STATE]: H359.bag.fsMap[STATE],
+      [`${SUITE_STORE}/voices/voy_janeway.transcript`]: 'captain log' },
       modelsPayload: { data: [{ id: 'qwen3-tts', loaded: true, family: 'qwen3_tts', task: 'tts' }] } });
     mod.apply(H359b.ctx);
     await tick(40);

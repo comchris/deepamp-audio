@@ -472,10 +472,10 @@ new one, for a dated transition, and the boot audit names which key actually ans
    history and superseded intermediate notes do not travel.
 10. **Private data is not tracked inside this repository (the operator's rule of 2026-11-15).** An account
     handle, a home directory or an absolute local path, a machine name or address, a local task id, a
-    credential state, a backup location or a disk measurement does not belong in a tracked file of this
-    package. **The place for them is `LOCALHOSTS.md`, which this package's `.gitignore` names**: it sits with
-    the package, git never tracks it, and it carries the machine names, this machine's paths, the account
-    handle and the ids. A repository document carries the **role word** ("the primary slot", "a CPU node") and
+    credential state, a backup location or a disk measurement, **and a person-s utterance — a voice
+    sample-s transcript** (2026-12-06) does not belong in a tracked file of this
+    package. **The place for them is `LOCALHOSTS.md`, which this package's `.gitignore` names**: git never
+    tracks it, and it carries the machine names, this machine's paths, the account handle and the ids. A repository document carries the **role word** ("the primary slot", "a CPU node") and
     a pointer to that file, and where a path must be named it is named in its general form
     (`<home>/.dsh/deepamp-audio`). This section **is** the rule — there is no wider guide that states it, and the
     facts the rule moved out of the tracked tree are in `LOCALHOSTS.md`; the pass over the records written before the rule is
@@ -540,9 +540,9 @@ is started, and no test writes into a real store. Every suite resolves the file 
 
 ## 10. The document map
 
-The full map — every file in and beside the package, what lives in it, and what it is authoritative for — is
-**`docs/DOCUMENT_MAP.md`** (moved out 2026-12-05). Short form: `README.md` is what
-a person sees first and is the operator-s file; this file is the only guide and carries the rules;
+The full map of every file in and beside the package, and what each is authoritative for, is
+**`docs/DOCUMENT_MAP.md`** (moved out 2026-12-05). Short form: `README.md` is what a
+person sees first and is the operator-s file; this file carries the rules;
 `CHANGELOG.md` is the history and where a cited `T-` id resolves; `docs/FACTS.md` is the measured record;
 `docs/VERBS.md` is pinned by `tests/verb_contract.test.cjs`; `docs/DETAILS_*.md` are the panel-section guides;
 `TODOS.md` and `LOCALHOSTS.md` are the gitignored local half.
