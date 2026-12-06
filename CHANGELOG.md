@@ -188,6 +188,31 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
+## The guide-s dated ruling history, moved here so the guide keeps only the rules (T-1019)
+
+1. **Instruction** (operator, 2026-12-06): move the history about coding decisions into this file, keep the rulings required for usage in `AGENTS.md`, and condense without loss. The destination was ruled CHANGELOG over FACTS: these are decisions, and this file is the decision log — the measurements that ride beside several of them stay in `docs/FACTS.md`, `docs/ENGINE_OPS.md` and `LOCALHOSTS.md`, where they already are.
+2. **What moved.** The verbatim operator ruling and its dated narrative left each guide item; the operative rule stayed. Each ruling is quoted here in full, with the date and the `AGENTS.md` item it came from, so nothing is lost and a guide rule can point here.
+3. **The rulings, in guide order.**
+   - **§3 item 5, ruled 2026-11-16:** "stop waiting for harness restarts, just assume that user can do it on request and tell user when to do it by \"RESTART HARNESS NOW\"." — the restart protocol: build and test, say RESTART HARNESS NOW, schedule no work around it; the press stays the operator-s.
+   - **§5 item 2, ruled 2026-12-01:** "revert the rule - that makes no sense: we actually do suggest different sets of models for the setup in different sizes - verify" — the guide had carried a suggested set since 2026-11-24 and its §7 named the exception, which is what made the rule read as a ban; the rule bars prescribing a model for a dispatch, not suggesting packages at a setup.
+   - **§5 item 12, ruled 2026-11-08:** "please update docs so that you are always allowed to restart the remote endpoints after wedge or after updates without explicit user auth."
+   - **§5 item 12, restated 2026-11-12:** "you may always restart remote audio.cpp units it not in use - do not ask me for that on every update - update your docs accordingly." — the permission is unconditional for a remote unit that is not in use; it does not buy interrupting work in progress.
+   - **§5 item 14, ruled 2026-11-09:** "maybe should make the voice-isolation a more 'optional' task for automated voice cloning" — the shape chosen: agent practice only, off unless asked.
+   - **§5 item 15, ruled 2026-11-11:** "delete old audio.cpp versions to free disk space … we do not want to copy them over the LAN."
+   - **§5 item 15, ruled 2026-11-29:** "make sure both services are restarted per node on updates if we have multiple endpoints per node."
+   - **§5 item 15, ruled 2026-11-12:** "do NOT backup remote audio.cpp versions - those are on git."
+   - **§5 item 20, ruled 2026-11-15:** "…it's disabled for a reason, the GPU is in use by an LLM, so we can't use it to render currently, always ASK me before using disabled nodes!" — the hold covers the machine, not only the dispatch; the sentence names the machine, and that name is in `LOCALHOSTS.md` §2.
+   - **§5 item 21, ruled 2026-11-15:** "we want it usually turned on by the agent and limit loaded models to 1 for ressources."
+   - **§5 item 21, ruled 2026-11-15:** "3.1 i think 30 min is fine" — the fleet-s `idle_unload_ms` value.
+   - **§8 item 11, ruled 2026-11-27:** "add as a local workspace rule that you show me the wording you have used for each commit that you do in chat."
+   - **§8 item 11, ruled 2026-11-29:** "make the next commits shorter, it's too much text - keep it to brief facts - no prose."
+   - **§8 item 12, ruled 2026-11-28:** "update your git rules: YOU NEVER PUSH - no need to ask me for it,"
+   - **§8 item 13, ruled 2026-11-29:** "never restore from backups or git without explicit user auth .... never \"pull\" with overrides and do not \"stash\" without user auth either."
+   - **§8 item 14, ruled 2026-11-29:** "on new implementations like this, ask me for a visual confirmation prior to placing the commit so we can commit verified versions."
+4. **What stayed in the guide.** Every operative rule — what an agent may restart, when to ask, what never to push, what a commit must show — stayed, because a session reads the guide to act. Only the verbatim ruling and the "it evolved because…" narrative moved.
+5. **Measured.** Full fleet green: **26 suites, 6 566 pass, 0 fail, exit 0** (`scratch/fullrun_after_T1019.log`); `host` **2 959 / 0** — the T-984 pins on §5.2 and §1 and the T-926 private-data scan all hold. `AGENTS.md` **63 548 → 61 751 bytes** (−1 797) against the 65 536 budget. Pre-change copies `scratch/AGENTS.md.before_history_move`, `scratch/CHANGELOG.md.before_history_move`. Card id read from this file-s newest card (T-1018).
+6. **State: DONE** — the guide keeps the rules; this file keeps the decisions.
+
 ## The audio prefix shares the lane-s fence, and a refused download costs no conversion (T-1018)
 
 1. **Instruction** (operator, 2026-12-06, verbatim): "do 131" — `TODOS.md` part one item 131, the origin-door gap on the serve route, filed v0.1.1 as the one genuine security item of the untagged sort.

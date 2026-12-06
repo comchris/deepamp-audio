@@ -113,8 +113,7 @@ open instead of reading a file it does not have — the same shape as item 1 of 
 5. **A client-only change goes live on a browser refresh. A host-side change needs a harness restart,
    and a restart needs the operator's explicit, per-restart OK — never taken by an agent, and never
    run from inside the session that would be killed.**
-   **Ruled 2026-11-16, at the operator's word, verbatim: "stop waiting for harness restarts, just assume that
-   user can do it on request and tell user when to do it by \"RESTART HARNESS NOW\"".** The shape that follows:
+   **Ruled 2026-11-16, at the operator's word (CHANGELOG.md T-1019).** The shape that follows:
    a host half is built and tested as soon as it can be, and **no work is scheduled around a restart** — nothing
    is deferred, split, or held because it would need one. When a built-and-green host half is genuinely ready to
    go live, the agent says **RESTART HARNESS NOW**, names plainly what becomes live when the operator presses
@@ -155,10 +154,7 @@ browser keys are `deepamp:*`.
    refuses one the target endpoint's catalog does not list. Read it: `POST endpoint_models {fn,id}` — the verb is a
    POST because it goes and asks that engine and stores what it answered — or the
    engine's own `/v1/models`. This is a rule of this package, not a style preference.
-   **What it bars is prescribing a model for a dispatch — not suggesting packages at a setup** (the operator's word of
-   2026-12-01, verbatim: "revert the rule - that makes no sense: we actually do suggest different sets of models for
-   the setup in different sizes - verify"; the guide already carried such a set since 2026-11-24 and its own §7 named
-   the exception, which is what made the sentence above read as a ban). A setup guide may name a suggested set — by
+   **What it bars is prescribing a model for a dispatch — not suggesting packages at a setup** (the operator's word of 2026-12-01; CHANGELOG.md T-1019). A setup guide may name a suggested set — by
    role, by the size of the machine that must carry it, with each package-s cost, dated — and the node-s own catalog
    stays the gate that outranks it. `docs/PROMPT_FIRST_SETUP.md` §5 item 4 is that set. A suggestion there is not a
    choice: a package that node does not offer is skipped and said.
@@ -237,8 +233,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     `/health` with `ok` for hours while every model reads `loaded:false`, and a unit that exits
     `Result=success` is not restarted by `Restart=on-failure`. The plugin's answer is the endpoint brake,
     not a watchdog. Only a hand restart of the engine recovers the context. **And that hand may be the
-    agent's (operator ruling 2026-11-08, verbatim: "please update docs so that you are always allowed to
-    restart the remote endpoints after wedge or after updates without explicit user auth").** After a wedge,
+    agent's (operator ruling 2026-11-08; CHANGELOG.md T-1019).** After a wedge,
     and after an update, an agent restarts the node's own unit over ssh on that node and says what it did:
     which unit, on which node, and what the restart cost — a restart drops every loaded model and any
     in-flight job on that machine's lanes, so a run in progress is invalidated by it and the slot is
@@ -252,9 +247,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     report it. An operator hold on a slot is still the operator's: restarting a held slot's unit does not
     release the hold, and the order for that lane stays "start the unit, then release the slot". The
     harness-restart rule of section 3 is untouched — that one is about this session's own process and needs
-    its own per-restart OK. **Restated and widened 2026-11-12, at the operator's word: "you may always restart
-    remote audio.cpp units it not in use - do not ask me for that on every update - update your docs
-    accordingly".** The permission is unconditional for a remote audio.cpp unit **that is not in use** — no row
+    its own per-restart OK. **Restated and widened 2026-11-12 (CHANGELOG.md T-1019).** The permission is unconditional for a remote audio.cpp unit **that is not in use** — no row
     running on it, no batch or scene in progress on that machine, nothing the operator is mid-way through. A
     session does not ask for it again at each update or each build. What the permission does not buy is
     interrupting work in progress: when a unit is in use, the restart is asked for. What it always carries is the
@@ -266,9 +259,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     the ask duplicated it.** A row that wants the ask declares `config: { scene_guard: true }` on the tool row. The gate
     itself is unchanged, and the rule it stands for — a scene is never re-rendered without the operator saying so — is
     unchanged too: what moved is that naming the scene and the model is the saying-so.
-14. **Isolating a voice is an offered step, not a stage of cloning** (operator ruling 2026-11-09, verbatim: "maybe
-    should make the voice-isolation a more 'optional' task for automated voice cloning", and the shape chosen from the
-    options put: agent practice only, **off unless asked**). The plugin has no isolation step and needs none —
+14. **Isolating a voice is an offered step, not a stage of cloning** (operator ruling 2026-11-09; CHANGELOG.md T-1019 — the shape chosen: agent practice only, **off unless asked**). The plugin has no isolation step and needs none —
     `save_voice` normalizes the sample and takes `reference_text` from the transcription lane, and that half is already
     optional (`transcribe:false` with a `ref_text` given). What was not optional was the agent's own pipeline. The
     expensive part of this lane is a separation pass: measured 2026-11-09 on one CPU slot, same source, one separator at
@@ -278,8 +269,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     more than one speaker, it is then done on the **shortest clip that holds the voice** — a `diar_to_chunks`
     sentence-aligned clip, not the window (asked on 2026-11-09, closed by this item) — and it lands as its own named row,
     never inside the registration. A session that skips it says it skipped it.
-15. **Build hygiene on the nodes (operator ruling 2026-11-11, verbatim: "delete old audio.cpp versions to free disk
-    space … we do not want to copy them over the LAN").** A superseded engine build — an old `build/<tree>` or a
+15. **Build hygiene on the nodes (operator ruling 2026-11-11; CHANGELOG.md T-1019).** A superseded engine build — an old `build/<tree>` or a
     `prev_<commit>` rollback binary — is **deleted** once a newer build is running and verified on that node. The
     habit of moving stale things into an `OLD_ignore/` trash instead of deleting them does **not** extend to node build artifacts, and copying
     them to the shared model store is not a way of keeping them either: **a move inside one filesystem frees nothing** (measured: the same free space before and after, `docs/ENGINE_OPS.md`). The order is: build in the
@@ -287,11 +277,9 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     **A node commonly runs more than one unit — a speech unit and a transcription unit on one binary — so an
     update is not done until EVERY unit of that node has been restarted and every slot on it re-read: leaving one
     unit up means it keeps running the old binary beside the new one, and a config key is per unit too, so a key
-    wanted for both lanes needs the edit and the restart on each (ruled 2026-11-29 at the operator's word: "make
-    sure both services are restarted per node on updates if we have multiple endpoints per node").**
+    wanted for both lanes needs the edit and the restart on each (ruled 2026-11-29; CHANGELOG.md T-1019).**
     What is worth keeping is the code and not the binaries — a small code-only archive of this package plus the
-    index files of the tree it was made in, written to that tree's own backup location (this machine-s path for it is named in `LOCALHOSTS.md`). **And nothing a node holds is ever archived here (operator's word 2026-11-12:
-    "do NOT backup remote audio.cpp versions - those are on git").** A node's source is its own git checkout and its
+    index files of the tree it was made in, written to that tree's own backup location (this machine-s path for it is named in `LOCALHOSTS.md`). **And nothing a node holds is ever archived here (operator's word 2026-11-12; CHANGELOG.md T-1019).** A node's source is its own git checkout and its
     version is read from it — `git describe` on that checkout answers what it is, and a slot's own health and model
     reads answer what is running. No engine build tree, no binary and no copy of a node's checkout goes into a
     backup or onto the shared store. What is archived is this package's own code, locally, as above. **And a rebuild of a node's engine keeps the model-manager build flag on** (measured 2026-11-29, `docs/PROMPT_FIRST_SETUP.md`
@@ -352,10 +340,7 @@ binary before the build, are what make either change one command to undo.
    executable — `tests/tooltips.test.cjs` reads every hover the panel and the player window hand out, prints the
    list, and refuses a change that adds to it — so brevity is checked, not asked for again.
 
-20. **A held or disabled slot takes its machine with it — ask before using that machine (operator ruling 2026-11-15,
-    verbatim: "…it's disabled for a reason, the GPU is in use by an LLM, so we can't use it to render currently,
-    always ASK me before using disabled nodes!" — the sentence names the machine, and that name is in
-    `LOCALHOSTS.md` §2).** A slot the operator
+20. **A held or disabled slot takes its machine with it — ask before using that machine (operator ruling 2026-11-15; CHANGELOG.md T-1019 — the sentence names the machine, and that name is in `LOCALHOSTS.md` §2).** A slot the operator
     holds is off the lane because of something no read from this side can see: the hardware behind it is doing other
     work. So the hold covers the **machine**, not only the dispatch. Nothing is sent to that slot, and nothing is
     compiled, built, benchmarked or measured on that machine either, until the operator says so for that machine — a
@@ -365,7 +350,7 @@ binary before the build, are what make either change one command to undo.
     unit **that is not in use**, and a held node is a machine the operator is using for something else. The local
     reason for this particular hold is written in `LOCALHOSTS.md` §2; the open half is `TODOS.md` part one item 39.
 
-21. **The engine's resource knobs are the agent's to set — keep `max_loaded_models` at 1 and turn idle unload on (operator ruling 2026-11-15, verbatim: "we want it usually turned on by the agent and limit loaded models to 1 for ressources").** The mechanism is not carried here: what each knob does, the cold-load cost, the `unload_all_models` verb, the package-load resolver and the model-list bound live in `docs/FACTS.md` ("How a node notices a model file changed, and what the engine's load and unload knobs do"), `docs/ENGINE_OPS.md` and `docs/VERBS.md`. The fleet value is **`idle_unload_ms 1800000` — thirty minutes** (the operator's word, verbatim: "3.1 i think 30 min is fine"), and what is applied per node is read on that node, not carried in a document. Before reporting a knob as unset, read the node in both places — its server JSON **and** `systemctl cat <unit>` **and** the live process cmdline — because the keys sit in different places per node on this fleet, and a drop-in edit needs `sudo systemctl daemon-reload` before a restart sees it. The restart that applies a change is item 12's: unconditional when the unit is not in use, asked for when it is. The next card id is read from `CHANGELOG.md` — its newest card — not carried here.
+21. **The engine's resource knobs are the agent's to set — keep `max_loaded_models` at 1 and turn idle unload on (operator ruling 2026-11-15; CHANGELOG.md T-1019).** The mechanism is not carried here: what each knob does, the cold-load cost, the `unload_all_models` verb, the package-load resolver and the model-list bound live in `docs/FACTS.md` ("How a node notices a model file changed, and what the engine's load and unload knobs do"), `docs/ENGINE_OPS.md` and `docs/VERBS.md`. The fleet value is **`idle_unload_ms 1800000` — thirty minutes** (the operator's word; CHANGELOG.md T-1019), and what is applied per node is read on that node, not carried in a document. Before reporting a knob as unset, read the node in both places — its server JSON **and** `systemctl cat <unit>` **and** the live process cmdline — because the keys sit in different places per node on this fleet, and a drop-in edit needs `sudo systemctl daemon-reload` before a restart sees it. The restart that applies a change is item 12's: unconditional when the unit is not in use, asked for when it is. The next card id is read from `CHANGELOG.md` — its newest card — not carried here.
 
 ## 6. Configuration
 
@@ -480,31 +465,24 @@ new one, for a dated transition, and the boot audit names which key actually ans
     (`<home>/.dsh/deepamp-audio`). This section **is** the rule — there is no wider guide that states it, and the
     facts the rule moved out of the tracked tree are in `LOCALHOSTS.md`; the pass over the records written before the rule is
     `TODOS.md` part one item 38.
-11. **A commit is shown in chat in the exact words it was written in** (the operator's rule of 2026-11-27, verbatim:
-    "add as a local workspace rule that you show me the wording you have used for each commit that you do in chat").
+11. **A commit is shown in chat in the exact words it was written in** (the operator's rule of 2026-11-27; CHANGELOG.md T-1019).
     The subject line and the body, quoted as committed — not summarised, not paraphrased, not reduced to the hash.
     The message itself follows the rule above: it names what changed across the codebase, never a card count. The
     operator reads the wording in the session, not only out of `git log` afterwards.
-    **A commit message is short: brief facts, no prose (operator ruling 2026-11-29, verbatim: "make the next commits
-    shorter, it's too much text - keep it to brief facts - no prose").** A subject line and a few lines of what
+    **A commit message is short: brief facts, no prose (operator ruling 2026-11-29; CHANGELOG.md T-1019).** A subject line and a few lines of what
     changed — no narrative, no restating the reason at length.
 
 12. **An agent never pushes.** A commit is the end of the agent-s half of the work: no `git push`, and no asking whether to push —
-    the operator pushes, when they choose to (ruled 2026-11-28, verbatim: "update your git rules: YOU NEVER PUSH - no need to ask
-    me for it,"). Nothing in a plan waits on a push, and the count of unpushed commits is not a thing to report as owed.
+    the operator pushes, when they choose to (ruled 2026-11-28; CHANGELOG.md T-1019). Nothing in a plan waits on a push, and the count of unpushed commits is not a thing to report as owed.
 
-13. **Nothing is restored without the operator's word (ruled 2026-11-29, verbatim: "never restore from backups or
-    git without explicit user auth .... never \"pull\" with overrides and do not \"stash\" without user auth
-    either").** A `git checkout` / `git restore` over a working file, a `git pull` that would move working-tree
+13. **Nothing is restored without the operator's word (ruled 2026-11-29; CHANGELOG.md T-1019).** A `git checkout` / `git restore` over a working file, a `git pull` that would move working-tree
     state, a `git stash`, and any copy back out of `scratch/` are asked for first and named exactly — which
     command, on which files, losing what. What is always allowed is the read: `git status`, `git diff`, `git log`,
     `git stash list`, and reading a `scratch/` copy to compare. A file that comes back damaged is reported as
     damaged, with the reads that show its state, and the choice of what to restore and from where stays the
     operator's. Item 1's rule is the same shape from the other side: a session never reconstructs a file from
     memory or from an old copy and presents it as the pre-change state.
-14. **A new face is confirmed by the operator before it is committed (ruled 2026-11-29, verbatim: "on new
-    implementations like this, ask me for a visual confirmation prior to placing the commit so we can commit verified
-    versions").** A change the operator SEES in the panel — a row, a column, a control — is built, then the operator is
+14. **A new face is confirmed by the operator before it is committed (ruled 2026-11-29; CHANGELOG.md T-1019).** A change the operator SEES in the panel — a row, a column, a control — is built, then the operator is
     asked to look at it (a browser refresh, or a rendered picture when no browser is in reach), and the commit follows
     the answer. A suite that renders the shape is not the confirmation; it is what keeps the confirmed shape from
     drifting afterwards. When the answer changes the shape, the assertion written for the first shape is re-cut with a
