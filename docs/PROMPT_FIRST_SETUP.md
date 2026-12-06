@@ -278,6 +278,20 @@ carry them.** The node-s own spec directory is the authority for
 9. **What a local render needs is a model file on that machine**, and on this host the shared model store is
    not mounted and no model file sits under the home directory. Say that plainly rather than copying
    gigabytes over the network without being asked.
+   **A model file is not the only thing a node needs: some families need a SYSTEM LIBRARY, and no model install
+   reaches it.** The kokoro and kale families phonemise through eSpeak-ng, which the engine loads at run time by
+   soname — `libespeak-ng.so.1` from the distro library directories, then the bare name. A node without it refuses
+   those families **at dispatch**, with `Could not load eSpeak-ng; install the shared library or provide its path`,
+   and that sentence is a node maintenance step, not a dispatch problem: **the engine-s install door installs model
+   files, so no `model_install` can settle it.** The fix is a package from the distro — on Debian,
+   `apt install libespeak-ng1 espeak-ng-data`, both in `main`. **The dependency is per-FAMILY, not per-node**, so a
+   node that renders one family may still refuse another, and a node can be missing it while every model on it
+   looks installed. `AUDIOCPP_ESPEAK_LIBRARY` overrides the soname search for a node that keeps the library outside
+   the standard paths. **Read it on the node, never from a document**: whether it is present is a `dpkg -l` and an
+   `ls` of the library directory, and the three nodes of a fleet do not share a model root or a package set
+   (`docs/FACTS.md`, "eSpeak-ng is a system shared library the engine loads at run time, not a model package").
+   A refusal of that shape after a library was installed means the unit has not been restarted since — that is the
+   operator-s call, not something a session does unasked.
 10. **Clean up after the test.** `endpoint_remove` (or `endpoint_pause`) the slot you added, re-read
    `endpoint_registry` and show the answer, and stop the server you started. A failed test row stays in the
    lane with its error, and that is fine — a slot left enabled is not.
