@@ -14740,9 +14740,17 @@ check('T-388 source: the navigation controls open the window with the same calls
     const sttTip663 = sttSel663 ? sttSel663[1] : '';
     // RE-RULED the same day for the same reason: the two card ids this pin required are exactly what
     // U-18 forbids in a hover. The measurement, the default it justifies, and the owed re-test stay.
-    check('T-663 (client), RE-RULED 2026-10-27: the transcription model dropdown names the diar default, the measurement behind it, and the re-test that is owed — with no card ids',
-      /nemotron_3_diar/.test(sttTip663) && /stays selectable here/.test(sttTip663)
-      && !/T-6\d\d/.test(sttTip663) && /re-tested on the CPU lanes/.test(sttTip663),
+    // RE-CUT 2026-12-06 (operator tooltip rule, verbatim: "the tooltipps should not be too long and not explain
+    // the programming and not refrence cards or code aspects - it should be user targeted: explaining the button
+    // brief. Some exclusions from the rule are allowed where additional useful information is submitted", plus the
+    // item-29 sweep's word to drop outdated/stale info). The dropdown still says what the press sends and that the
+    // diar default is changeable; the model-name recital, the bake-off measurement and the transient "being
+    // re-tested" note the old clause demanded are programming/measurement/stale content the rule bars, so they are
+    // gone from the hover. The diar default and its bake-off stay in the measured records (docs/FACTS.md), not here.
+    check('T-663 (client), RE-CUT 2026-12-06: the transcription model dropdown says what the press sends and that the diar default is changeable, in user words — with no card id, no model-name recital and no transient re-test note',
+      /the model this press sends/.test(sttTip663) && /Diar work has its own default/.test(sttTip663)
+      && /stays selectable here/.test(sttTip663)
+      && !/T-6\d\d/.test(sttTip663) && !/nemotron_3_diar|sortformer_diar|re-tested|bake-off/.test(sttTip663),
       sttTip663.slice(0, 120));
   }
 
