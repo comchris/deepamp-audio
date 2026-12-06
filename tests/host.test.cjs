@@ -23564,11 +23564,21 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     { origin: 'not a url', host: h931Host });
   ok('T-931: an Origin that is not a url is refused, not treated as same-origin',
     r931Bad.code === 403, { code: r931Bad.code });
+  // T-1018 CONTRACT CHANGE (2026-12-06, the operator-s word, verbatim: "do 131"). This pin held the OLD
+  // shape: the audio prefix `/deepamp` stayed open, because a foreign page reading a rendered WAV was ruled
+  // to cost the lane nothing. Item 131 measured otherwise — the `?dl=1` download leg converts with ffmpeg
+  // when the stored format differs from the file-s, so a looping foreign page burns CPU in that shape — and
+  // the serve route now carries the SAME fence as the API prefix. What is kept: the gate is still ONE
+  // function (`sameOrigin931` still has its single call inside `originAdmitted935`, the count this pin has
+  // always held) and the route is registered the same way. What moved: serveAudio reaches for the fence
+  // instead of staying open — the old "stays open" clause is the contract that changed, re-expressed below.
   const SRC931 = require('fs').readFileSync(LIB, 'utf8');
-  ok('T-931 source: one gate, at the API prefix only — the audio prefix `/deepamp` stays open, because a foreign page reading a rendered WAV costs the lane nothing',
+  ok('T-931 source (re-cut by T-1018): the gate is still ONE function with its single sameOrigin931 call, and the serve route now reaches for the fence instead of staying open',
     (SRC931.match(/sameOrigin931\(/g) || []).length === 2
       && /path: '\/deepamp', handler: serveAudio/.test(SRC931)
-      && !/function serveAudio[\s\S]{0,400}sameOrigin931/.test(SRC931),
+      && !/function serveAudio[\s\S]{0,400}sameOrigin931/.test(SRC931)
+      && /function serveAudio[\s\S]{0,1400}hostAdmitted983/.test(SRC931)
+      && /function serveAudio[\s\S]{0,1400}originAdmitted935/.test(SRC931),
     { calls: (SRC931.match(/sameOrigin931\(/g) || []).length });
 
   // ---------------------------------------------------------------- T-935 (2026-11-27): the origin door is a declared setting.
@@ -23763,20 +23773,55 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const r983PreNone = await call(h935c, '/api/deepamp/queue_status', 'OPTIONS', undefined, { host: H935HOST });
     ok('T-983: a preflight that names no origin is not answered — nothing is echoed to a caller that did not name a page',
       r983PreNone.code === 403, { code: r983PreNone.code });
+    // T-1018 CONTRACT CHANGE (2026-12-06, verbatim: "do 131"): the counts move 2 -> 3 because the serve
+    // route now asks the same fence. One classifier, two doors — the shape this pin always protected.
     const SRC983 = require('fs').readFileSync(LIB, 'utf8');
-    ok('T-983 source: one Host classifier at that one gate, and one admission decision per request rather than one per header',
-      (SRC983.match(/hostAdmitted983\(/g) || []).length === 2 && (SRC983.match(/originAdmitted935\(/g) || []).length === 2,
+    ok('T-983 source (re-cut by T-1018): one Host classifier, asked at both doors, and one admission decision per request rather than one per header',
+      (SRC983.match(/hostAdmitted983\(/g) || []).length === 3 && (SRC983.match(/originAdmitted935\(/g) || []).length === 3,
       { host_calls: (SRC983.match(/hostAdmitted983\(/g) || []).length, admitted_calls: (SRC983.match(/originAdmitted935\(/g) || []).length });
 
-    // (f) the fence is still one fence, at one prefix. (The T-931 pin counts sameOrigin931 calls and still passes:
-    // the gate moved behind originAdmitted935, it did not multiply.)
+    // (f) T-1018 CONTRACT CHANGE (2026-12-06, verbatim: "do 131"): the fence is still ONE function — the
+    // sameOrigin931 count this pin has always held — but it is no longer one call site: the serve route
+    // asks it too. The old shape ("the audio prefix still has none") is the contract that moved.
     const SRC935 = require('fs').readFileSync(LIB, 'utf8');
-    ok('T-935 source: the widened gate is still ONE call site at the API prefix, and the audio prefix still has none',
-      (SRC935.match(/originAdmitted935\(/g) || []).length === 2
+    ok('T-935 source (re-cut by T-1018): the widened gate is still ONE function, and both prefixes now reach for it',
+      (SRC935.match(/originAdmitted935\(/g) || []).length === 3
       && (SRC935.match(/sameOrigin931\(/g) || []).length === 2
-      && !/function serveAudio[\s\S]{0,400}(sameOrigin931|originAdmitted935)/.test(SRC935),
+      && /function serveAudio[\s\S]{0,1400}originAdmitted935/.test(SRC935),
       { admitted_calls: (SRC935.match(/originAdmitted935\(/g) || []).length,
         same_origin_calls: (SRC935.match(/sameOrigin931\(/g) || []).length });
+  }
+
+  // T-1018 (2026-12-06, the operator-s word, verbatim: "do 131"): the serve route shares the API door-s
+  // fence. These pins are the door-s shape on the audio prefix: a foreign Origin and a foreign Host are
+  // refused BEFORE the job lookup, a caller that sends neither is answered exactly as before, and the
+  // refusal names what has to be declared.
+  {
+    const T1018 = makeCtx({ audit: true });
+    mod.apply(T1018.ctx);
+    await tick(80);
+    const aud1018 = T1018.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
+    const H1018 = '127.0.0.1:3080';
+    const rNone1018 = await call(aud1018, '/deepamp/t1018_nosuchjob', 'GET');
+    ok('T-1018: a request that sends no Origin and no Host is answered exactly as before — the job lookup decides, not the fence (curl, a script, a media element)',
+      rNone1018.code === 404 && /job not found/.test(String(rNone1018.body)), { code: rNone1018.code });
+    const rSame1018 = await call(aud1018, '/deepamp/t1018_nosuchjob', 'GET', undefined,
+      { origin: 'http://' + H1018, host: H1018 });
+    ok('T-1018: the panel-s own same-origin request is answered — the lookup decides, not the fence',
+      rSame1018.code === 404, { code: rSame1018.code });
+    const rForeign1018 = await call(aud1018, '/deepamp/t1018_nosuchjob', 'GET', undefined,
+      { origin: 'http://elsewhere.example:3080', host: H1018 });
+    ok('T-1018: a foreign Origin is refused 403 BEFORE the job lookup — the refusal names the Origin it refused',
+      rForeign1018.code === 403 && /elsewhere\.example:3080/.test(String(rForeign1018.body)), { code: rForeign1018.code });
+    const rHost1018 = await call(aud1018, '/deepamp/t1018_nosuchjob', 'GET', undefined,
+      { host: 'evil.example.com' });
+    ok('T-1018: a foreign Host is refused 403 with no Origin at all — the rebinding case, named on the audio prefix too',
+      rHost1018.code === 403 && /evil\.example\.com/.test(String(rHost1018.body)), { code: rHost1018.code });
+    const rRebind1018 = await call(aud1018, '/deepamp/t1018_nosuchjob', 'GET', undefined,
+      { origin: 'http://evil.example.com', host: 'evil.example.com' });
+    ok('T-1018: the rebinding shape — both headers forged to agree — is refused by the Host fence, which the origin comparison alone cannot see',
+      rRebind1018.code === 403, { code: rRebind1018.code });
+    T1018.bag.release();
   }
 
   // T-930 (`docs/FACTS.md`, the harness architecture cross-reference): the transport-s documented clamp is
