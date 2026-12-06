@@ -28114,7 +28114,13 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       });
     });
     const PRIV926 = {
-      'the account handle or this machine-s home path': /(?<![@\w])mepaw\b|\/home\/mepaw\b/,
+      // Tightened 2026-12-06 (item 38 re-sweep, operator ruling): the lookbehind used to carry "@", so the
+      // old scope-s @-prefixed form slipped past while this class-s own comment said the old handle is
+      // refused anywhere. Dropping the "@" makes it catch the handle in every shape — bare, "@mepaw", and
+      // "/home/mepaw" — while a word character before it (an identifier) still does not match. The current
+      // scope @comchris is a public identifier and is not what this matches. The historical mentions were
+      // re-expressed to @<scope>; CHANGELOG T-1021 item 5 is the dated note.
+      'the account handle or this machine-s home path': /(?<!\w)mepaw\b|\/home\/mepaw\b/,
       'a machine name of this fleet': /\b(mintiger|bender|dllama[0-9]?)\b/i,
       'a hostname on the local .lan domain': /\b[a-z0-9][a-z0-9-]*\.lan\b/i,
       'the workspace backup directory named as a path': /[\/~]BACKUPS[\/~]/,
