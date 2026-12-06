@@ -28,3 +28,6 @@ Thumbs.db
 # account handles and ids. Never committed, never pushed, not part of a release.
 LOCALHOSTS.md
 TODOS.md
+
+# Playwright run output from a verification pass in this package.
+.playwright-cli/
