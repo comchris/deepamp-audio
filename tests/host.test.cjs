@@ -28118,6 +28118,11 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       'a machine name of this fleet': /\b(mintiger|bender|dllama[0-9]?)\b/i,
       'a hostname on the local .lan domain': /\b[a-z0-9][a-z0-9-]*\.lan\b/i,
       'the workspace backup directory named as a path': /[\/~]BACKUPS[\/~]/,
+      // Added 2026-12-06 (private-data sweep, item 38): the class that let a real node address ride into
+      // docs/MODELS_TEST_MATRIX.csv unnoticed. A full four-octet 192.168.x.x is a machine address; the
+      // two-octet "192.168" the panel-s LAN wording uses as an address CLASS does not match this, and the
+      // suites' mock addresses are 10.0.0.x / 192.0.2.x, which route nowhere and are not this range.
+      'a full LAN address of the fleet-s private 192.168 range': /192\.168\.[0-9]+\.[0-9]+/,
     };
     const hits926 = {};
     Object.keys(PRIV926).forEach(function (cls926) { hits926[cls926] = []; });

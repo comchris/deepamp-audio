@@ -979,7 +979,7 @@ function host(url, opts) {
       source: 'saved', refused_at_boot: [], writable: true,
       listener: { protocol: 'http:', host: '127.0.0.1', port: 3080, origin: 'http://127.0.0.1:3080', read: true },
       host_fence: { accepted: ['loopback', 'the listener address', 'every authority in allowed'],
-        hosts_seen: [{ host: '127.0.0.1:3080', count: 4 }, { host: '192.168.31.99:3080', count: 1 }], hosts_seen_max: 8 },
+        hosts_seen: [{ host: '127.0.0.1:3080', count: 4 }, { host: '10.0.0.99:3080', count: 1 }], hosts_seen_max: 8 },
       note: '' };
   }
   else if (/takes_limit/.test(u)) {
@@ -2512,9 +2512,13 @@ let shim_rt = null;
     !!state971 && /only the page this plugin answers|allowed origins:|EVERY PAGE/.test(String(state971.props.children)),
     state971 && state971.props.children);
   const hosts983 = r971a.filter(function (e983) { return e983.props && e983.props.className === 'audio-play-origin983-hosts'; }).pop();
+  // Host fixture neutralised 2026-12-06 (private-data sweep, item 38): the mock hosts_seen address was
+  // 192.168.31.99, on the fleet's real subnet. The suites' mock addresses route nowhere (10.0.0.x), so it
+  // became 10.0.0.99 and this pin reads the new value. The pin asserts the row prints the Hosts this lane
+  // answered, not any particular one — the address is fixture data, and the neutral form keeps it that way.
   check('T-983: the row says the Host is fenced too, names the address the listener reports, and prints the Hosts this lane has actually answered',
     !!hosts983 && /the Host is fenced as well: loopback, 127\.0\.0\.1/.test(ownText(hosts983))
-    && /192\.168\.31\.99:3080/.test(ownText(hosts983)) && /preflight and body/.test(ownText(hosts983)),
+    && /10\.0\.0\.99:3080/.test(ownText(hosts983)) && /preflight and body/.test(ownText(hosts983)),
     hosts983 ? ownText(hosts983) : 'no host line');
   check('T-971: the wildcard control is the red one, and its hover says in one clause what it opens',
     !!wild971 && wild971.props.style.color === '#f85149'
