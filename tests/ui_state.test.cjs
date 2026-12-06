@@ -14656,15 +14656,16 @@ check('T-388 source: the navigation controls open the window with the same calls
       && /16000 Hz/.test(st662(tree662)) && /mono/.test(st662(tree662)) && /shipped default/.test(st662(tree662)),
       st662(tree662));
     const hover662 = String((((find662(tree662, 'audio-play-stt-feed-label662') || {}).props || {}).title || ''));
-    // RE-RULED 2026-10-27 (T-648 round). This pin and `tests/tooltips.test.cjs` U-18 contradicted each
-    // other and neither said so: U-18 forbids a hover naming a ticket id or a source file, and this pin
-    // required the hover to name one. The panel policy wins — it is the rule the whole panel is held to —
-    // and the last clause now asserts the OPPOSITE of what it used to, so a later session cannot quietly
-    // put the id back. What the hover must still carry is the measurement itself, which is what the
-    // operator is owed before changing a shipped default.
-    check('T-662 (c), RE-RULED 2026-10-27: the hover carries the two limits the setting cannot beat and the dated measurement that chose the default — and no card id, because the panel tooltip policy forbids one',
-      /nemotron diarization rejects any other rate/.test(hover662) && /EMPTY transcript at 24 kHz/.test(hover662)
-      && /16, 32 and 48 kHz/.test(hover662) && !/T-6\d\d/.test(hover662),
+    // RE-CUT 2026-12-06 (operator rule, verbatim: "the tooltipps should not be too long and not explain
+    // the programming and not refrence cards or code aspects - it should be user targeted: explaining the
+    // button brief. Some exclusions from the rule are allowed where additional useful information is
+    // submitted"). The dated measurement that chose the default no longer rides in the hover — it lives in
+    // docs/FACTS.md, where AGENTS section 6 points — so this pin now holds the two limits in user words
+    // and the absence of the model name, the http status and the measurement recital the rule bars. The
+    // earlier RE-RULED 2026-10-27 note (this pin and U-18 contradicting) is superseded by this cut.
+    check('T-662 (c), RE-CUT 2026-12-06: the hover carries the two limits in user words and none of the programming or measurement detail the tooltip rule bars — and no card id',
+      /The diar lane is always 16 kHz mono/.test(hover662) && /empty transcript/.test(hover662)
+      && !/T-6\d\d/.test(hover662) && !/canary_asr|nemotron|http 200|24 kHz|22 050/.test(hover662),
       hover662.slice(-110));
     // No poller: reads happen when the section is opened and after a press, and nothing else.
     const quiet662 = callsOf(/stt_feed/).length;
@@ -15367,10 +15368,10 @@ check('T-388 source: the navigation controls open the window with the same calls
 
     const label662c801 = find801(list801, "audio-play-stt-feed-label662");
     const ctrlRow662c801 = find801(list801, "audio-play-stt-feed-row662");
-    check("T-801 (e): the current-settings text moved into the section header line - it is inside the title element, not inside the control row, and the title still carries the measurement hover the suites pin",
+    check("T-801 (e), hover clause RE-CUT 2026-12-06 (tooltip rule: the measurement no longer rides in the hover; it lives in docs/FACTS.md): the current-settings text moved into the section header line - it is inside the title element, not inside the control row, and the title still carries the user-facing limits hover the suites pin",
       !!label662c801 && desc801(label662c801, "audio-play-stt-feed-state662")
       && !!ctrlRow662c801 && !desc801(ctrlRow662c801, "audio-play-stt-feed-state662")
-      && /EMPTY transcript at 24 kHz/.test(String((label662c801 || {}).props.title || "")),
+      && /The diar lane is always 16 kHz mono/.test(String((label662c801 || {}).props.title || "")),
       { in_header: !!label662c801 && desc801(label662c801, "audio-play-stt-feed-state662"),
         in_control_row: !!ctrlRow662c801 && desc801(ctrlRow662c801, "audio-play-stt-feed-state662") });
 

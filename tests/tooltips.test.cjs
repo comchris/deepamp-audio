@@ -210,7 +210,10 @@ const doc = {
   // plus the player window, which this sweep now opens because the control the operator named lives there. A future
   // change may lower these numbers; it may not raise them. Lowering the count is the point of the ceiling, and a
   // change that adds a wall of text now fails here instead of arriving quietly in a panel nobody re-reads.
-  const CEILING855 = { over3: 84, maxChars: 929 };
+  // LOWERED 2026-12-06 (item 29 hover round): the waveform-view hover was cut from 929 to ~340 chars and six
+  // static hovers were made brief and user-facing, so the longest the measure returns is now 712 at the
+  // visualizer strip. maxChars drops to that; over3 is left where it stands (the count did not move this pass).
+  const CEILING855 = { over3: 84, maxChars: 712 };
   check('T-855 ratchet: no change may add a hover over 3 lines, or a hover longer than the longest one measured 2026-11-14',
     over687.length <= CEILING855.over3 && longest687.chars <= CEILING855.maxChars,
     { read: scored687.length, over3: over687.length, ceiling_over3: CEILING855.over3,

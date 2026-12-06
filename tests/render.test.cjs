@@ -4207,7 +4207,11 @@ function voidViolations(runtime) {
     if (save572.length !== 2 || list572.length !== 0) throw new Error('the picker carries ' + save572.length + ' save and ' + list572.length + ' list control(s)');
     if (!/texts\/presets\/music\//.test(String(save572[0].props.title || '')) || !/texts\/presets\/sfx\//.test(String(save572[1].props.title || ''))) throw new Error('a save door does not name the folder it writes into: ' + JSON.stringify([String(save572[0].props.title || '').slice(0, 70), String(save572[1].props.title || '').slice(0, 70)]));
     if (!/never overwritten/.test(String(save572[0].props.title || ''))) throw new Error('the save control does not say the store is never overwritten');
-    if (!/Opening re-reads the list/.test(tip572) || !/walk of the filesystem/.test(tip572)) throw new Error('the picker does not say that opening re-reads the store, and what that costs: ' + JSON.stringify(tip572.slice(0, 140)));
+    // RE-CUT 2026-12-06 (operator tooltip rule, verbatim: "the tooltipps should not be too long and not explain
+    // the programming and not refrence cards or code aspects - it should be user targeted: explaining the button
+    // brief."). The picker still says opening re-reads the store; the filesystem-walk recital the old clause
+    // demanded is a code aspect the rule bars, so it is gone from the hover and from this check.
+    if (!/Opening re-reads the list/.test(tip572)) throw new Error('the picker does not say that opening re-reads the store: ' + JSON.stringify(tip572.slice(0, 140)));
     // T-596 item 12 (2026-10-22): the retire door is a control of its OWN on the generate form, one of its kind,
     // and nowhere else on the panel.
     // T-830 contract change (2026-11-13, the operator's word: "the \"preset - pick one \" seems to be a load field,
