@@ -280,7 +280,7 @@ function makeCtx(opts) {
     web: {
       fetch: async function (req) {
         bag.fetchCalls.push(req.url);
-        if (/\/v1\/audio\/voices/.test(req.url)) return { statusCode: 200, body: { content: JSON.stringify(opts.voicesPayload || { voices: ['tomboy1', 'tomboy2'] }) } };
+        if (/\/v1\/audio\/voices/.test(req.url)) return { statusCode: 200, body: { content: JSON.stringify(opts.voicesPayload || { voices: ['voice1', 'voice2'] }) } };
         if (/\/v1\/models/.test(req.url)) return { statusCode: 200, body: { content: JSON.stringify({ data: [{ id: 'qwen3-tts', loaded: true }, { id: 'voxcpm2', loaded: true }] }) } };
         return { statusCode: 200, body: { content: '{}' } };
       },
@@ -1588,7 +1588,7 @@ function makeCtx(opts) {
           if (aU867 === 'fail867') return { exitCode: 7, stdout: { text: '' }, stderr: { text: 'curl: (7) Failed to connect to engine port 8963: Connection refused' }, aborted: false };
           return { exitCode: 0, stdout: { text: JSON.stringify(aU867) }, stderr: { text: '' }, aborted: false };
         }
-        if (/\/v1\/audio\/voices/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.voicesPayload || { voices: ['tomboy1', 'tomboy2'] }) }, stderr: { text: '' }, aborted: false };
+        if (/\/v1\/audio\/voices/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.voicesPayload || { voices: ['voice1', 'voice2'] }) }, stderr: { text: '' }, aborted: false };
         if (/audio\/transcriptions/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.asrPayload || { text: 'hello transcript' }) }, stderr: { text: '' }, aborted: false };
         if (opts.modelsPayload && /\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.modelsPayload) }, stderr: { text: '' }, aborted: false };
         if (/\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify({ data: [{ id: 'qwen3-tts', loaded: true }, { id: 'voxcpm2', loaded: false }] }) }, stderr: { text: '' }, aborted: false };
@@ -3553,7 +3553,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   // ---- dispatch + job_status + serving ----------------------------------------
   console.log('\n--- dispatch, job_status, serving ---');
-  r = await call(api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'Hello world', voice: 'tomboy1' });
+  r = await call(api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'Hello world', voice: 'voice1' });
   const dj = JSON.parse(r.body);
   ok('dispatch_tts -> ok + route_url', dj.ok === true && /^\/deepamp\/ap-\d{4}$/.test(dj.route_url), r.body);
   const jobId = (dj.route_url || '').split('/').pop();
@@ -3708,7 +3708,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   // speech route: curl -o writes the WAV directly
   await call(apiE, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.10:8963', route: 'speech' });
-  await call(apiE, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'omnivoice', text: 'fence test', voice: 'tomboy1' });
+  await call(apiE, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'omnivoice', text: 'fence test', voice: 'voice1' });
   await tick(150);
   const speechSpec = E.bag.specs.find(function (s) { return /audio\/speech/.test(s.command) && / -o /.test(s.command); });
   ok('speech dispatch curl -o spec carries write policy rooted at the output dir',
@@ -3772,7 +3772,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     !/VOICE_REF_TEXT/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8')),
     'VOICE_REF_TEXT present in lib/index.js');
   ok('unknown voice dispatches bare (no reference_text injected)',
-    !!oldBody && oldBody.reference_text === undefined && oldBody.voice === 'tomboy1', oldBody);
+    !!oldBody && oldBody.reference_text === undefined && oldBody.voice === 'voice1', oldBody);
 
   // ---- queue engine: FIFO, dequeue vs kill, pause/resume -------------------------
   console.log('\n--- queue: FIFO, dequeue vs kill, pause/resume ---');
@@ -5560,7 +5560,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         && /voice_samples/.test(DH.dialogueStoreRefusal([{ name: 'voy_doctor', pos: 2 }]))
         && /plugin voice store/.test(DH.dialogueStoreRefusal([{ name: 'voy_doctor', pos: 2 }]))
         && /T-217/.test(DH.dialogueStoreRefusal([{ name: 'voy_doctor', pos: 2 }]))
-        && /reference_text/.test(DH.dialogueRefTextRefusal(['[S2] tomboy2'])));
+        && /reference_text/.test(DH.dialogueRefTextRefusal(['[S2] voice2'])));
       // RE-POINTED 2026-10-20 (T-605). This pin asserted 4, and 4 was true the day it was written: the
       // take path had a private default of 4 while the batch path clamped to 5 and the panel carried
       // its own 5. The operator's word for this card — "for now limit to 5 voices, but make the limit
@@ -5586,8 +5586,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ] };
     const VSEED904 = { version: 3, endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' } }, counter: 5, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
-        tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
       } };
     const K904 = makeCtx({ fastTimers: true, audit: true, capsSpecSeed645: true, castSpecSeed904: true,
       modelsPayload: CAST904MODELS, fsSeed: { [STATE]: JSON.stringify(VSEED904) } });
@@ -5611,8 +5611,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       // panel uses, and the reason the assertion below is about the answer a caller can actually get.
       castModels904 = JSON.parse((await call(api904, '/api/deepamp/get_models?fn=tts', 'GET')).body);
       const CAST904DIALOGUE = [
-        { name: 'tomboy1', text: 'First voice. The station is holding position and the readout is steady.' },
-        { name: 'tomboy2', text: 'Second voice. Then the second speaker answers, in order, on the same take.' },
+        { name: 'voice1', text: 'First voice. The station is holding position and the readout is steady.' },
+        { name: 'voice2', text: 'Second voice. Then the second speaker answers, in order, on the same take.' },
       ];
       castOk904 = JSON.parse((await call(api904, '/api/deepamp/dispatch_batch', 'POST',
         { fn: 'tts', model: 'vibecast-tts', dialogue: CAST904DIALOGUE })).body);
@@ -5626,8 +5626,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         { fn: 'tts', model: 'othercast-tts', dialogue: CAST904DIALOGUE })).body);
       castDouble904 = JSON.parse((await call(api904, '/api/deepamp/dispatch_batch', 'POST', {
         fn: 'tts', model: 'vibecast-tts', dialogue: [
-          { name: 'tomboy1', text: 'Speaker 1: First voice, already carrying the marker this family writes.' },
-          { name: 'tomboy2', text: 'Speaker 2: Second voice, same.' },
+          { name: 'voice1', text: 'Speaker 1: First voice, already carrying the marker this family writes.' },
+          { name: 'voice2', text: 'Speaker 2: Second voice, same.' },
         ],
       })).body);
       castModes904 = JSON.parse((await call(api904, '/api/deepamp/voice_modes?fn=tts&model=vibecast-tts', 'GET')).body);
@@ -5764,8 +5764,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const api986P = K986P.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await call(api986P, '/api/deepamp/models_audit', 'GET');
     const CAST986DIALOGUE = [
-      { name: 'tomboy1', text: 'First voice. The readout is steady and the station holds position.' },
-      { name: 'tomboy2', text: 'Second voice. The second speaker answers, in order, on the same take.' },
+      { name: 'voice1', text: 'First voice. The readout is steady and the station holds position.' },
+      { name: 'voice2', text: 'Second voice. The second speaker answers, in order, on the same take.' },
     ];
     const castPageOnly986 = JSON.parse((await call(api986P, '/api/deepamp/dispatch_batch', 'POST',
       { fn: 'tts', model: 'vibecast-tts', dialogue: CAST986DIALOGUE })).body);
@@ -5799,8 +5799,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ] };
     const VSEED = { version: 3, endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' } }, counter: 5, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
-        tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
       } };
     const D1 = makeCtx({ modelsPayload: MOSSWIRE, fsSeed: { [STATE]: JSON.stringify(VSEED) }, fastTimers: true });
     mod.apply(D1.ctx);
@@ -5813,7 +5813,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-155: a normal model does not carry samples_only',
       (gmoss.models || []).some(function (x) { return x.id === 'qwen3-tts' && x.samples_only === false; }), gmoss.models);
 
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'plain line', voice: 'tomboy1' });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'plain line', voice: 'voice1' });
     const rejV = JSON.parse(r.body);
     ok('T-155: voice picked on moss_ttsd is refused with a voice_samples + T-139 message',
       rejV.ok === false && /voice_samples/.test(rejV.error || '') && /T-139/.test(rejV.error || '') && /speakers/.test(rejV.error || ''), rejV);
@@ -5822,7 +5822,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'plain generation still works' });
     ok('T-155: plain moss_ttsd generation (no voice) still dispatches', JSON.parse(r.body).ok === true, r.body);
 
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'glm_tts', text: '[S1] a [S2] b', speakers: ['tomboy1', 'tomboy2'] });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'glm_tts', text: '[S1] a [S2] b', speakers: ['voice1', 'voice2'] });
     ok('T-155: speakers on a non-voice_samples model refused',
       /voice_samples/.test(JSON.parse(r.body).error || '') && /glm_tts/.test(JSON.parse(r.body).error || ''), r.body);
     // T-811 (2026-11-12): the same model with an EMPTY cast. The caller's fault is the empty list, and the
@@ -5841,7 +5841,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // and the refusal says the bound out loud instead of leaving it to be inferred.
     ok('T-155, re-pointed by T-605: an empty speakers list is refused, and the sentence names the ceiling it was refused against',
       /1-5 entries/.test(JSON.parse(r.body).error || ''), r.body);
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b [S3] c [S4] d [S5] e [S6] f', speakers: ['tomboy1', 'tomboy2', 'tomboy1', 'tomboy2', 'tomboy1', 'tomboy2'] });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b [S3] c [S4] d [S5] e [S6] f', speakers: ['voice1', 'voice2', 'voice1', 'voice2', 'voice1', 'voice2'] });
     // MOVED, NOT DELETED, on 2026-10-20 (T-605). This was the pin that proved the take path stopped at
     // 4 voices. The number it proved no longer exists, so the pin moved to the number that replaced it:
     // the hard maximum. Five voices in one take is now a dispatch, not a refusal — proved in the T-605
@@ -5850,9 +5850,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       /1-5 entries/.test(JSON.parse(r.body).error || ''), r.body);
     r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b', speakers: ['Bad Name', ''] });
     ok('T-155: malformed speaker name refused with its position', /position 1/.test(JSON.parse(r.body).error || ''), r.body);
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'no tags at all here', speakers: ['tomboy1', 'tomboy2'] });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'no tags at all here', speakers: ['voice1', 'voice2'] });
     ok('T-155: untagged multi-speaker text refused', /must tag its speakers/.test(JSON.parse(r.body).error || ''), r.body);
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] ' + 'x'.repeat(4200), speakers: ['tomboy1'] });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] ' + 'x'.repeat(4200), speakers: ['voice1'] });
     ok('T-155: over-long dialogue text refused (one take, no duration budget)', /max 4000/.test(JSON.parse(r.body).error || ''), String(JSON.parse(r.body).error || '').slice(0, 90));
     r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] hello', speakers: ['not_on_the_store'] });
     const rejS = JSON.parse(r.body);
@@ -5863,7 +5863,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       !D1.bag.specs.some(function (sp) { return /not_on_the_store/.test(String(sp.stdin || '')); }), D1.bag.shellCalls.slice(-2));
 
     console.log('\n--- T-155 dialogue: payload + row ---');
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] first line\n[S2] second line', speakers: ['tomboy1', ''] });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] first line\n[S2] second line', speakers: ['voice1', ''] });
     const dA = JSON.parse(r.body);
     await tick(200);
     const specA = D1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /voice_samples/.test(String(sp.stdin || '')); }).pop();
@@ -5877,15 +5877,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       !!specA && specA.stdin.indexOf('voice_ref') < 0 && !/"voice":/.test(specA.stdin), specA && String(specA.stdin).slice(0, 240));
     const rowA = JSON.parse((await call(apiD, '/api/deepamp/job_status?job_id=' + dA.job_id, 'GET')).body);
     ok('T-155: row reports dispatch_mode samples and the ordered cast',
-      rowA.dispatch_mode === 'samples' && Array.isArray(rowA.speakers) && rowA.speakers.length === 2 && rowA.speakers[0] === 'tomboy1' && rowA.speakers[1] === '', rowA.speakers);
+      rowA.dispatch_mode === 'samples' && Array.isArray(rowA.speakers) && rowA.speakers.length === 2 && rowA.speakers[0] === 'voice1' && rowA.speakers[1] === '', rowA.speakers);
 
-    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['tomboy1', 'tomboy2'] });
+    r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'voice2'] });
     const dB = JSON.parse(r.body);
     await tick(200);
     const specB = D1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /one/.test(String(sp.stdin || '')); }).pop();
-    ok('T-217 contract change: two cloned speakers -> two positional STAGED paths (one upload per voice, in cast order)',
+    // (T-1024 contract change 2026-12-07) always re-push: this dispatch uploads BOTH cloned voices (no cache
+    // hit), in cast order — the last two uploads are voice1 then voice2. Operator: "Do implement 1 and drop
+    // the cache for now."
+    ok('T-217 contract change (T-1024): two cloned speakers -> two positional STAGED paths; this dispatch re-uploads BOTH voices in cast order',
       !!specB && /"voice_samples":"\/tmp\/upload\/1-test\.wav,\/tmp\/upload\/1-test\.wav"/.test(specB.stdin)
-      && D1.bag.uploads.filter(function (u) { return /tomboy1|tomboy2/.test(u.filename); }).length === 2,
+      && /voice1/.test((D1.bag.uploads.slice(-2)[0] || {}).filename || '')
+      && /voice2/.test((D1.bag.uploads.slice(-2)[1] || {}).filename || ''),
       { payload: specB && String(specB.stdin).slice(0, 300), uploads: D1.bag.uploads.map(function (u) { return u.filename; }) });
     ok('T-155: both transcripts assembled as [S1]/[S2] lines (unchanged by T-217)',
       !!specB && /"reference_text":"\[S1\] the first reference line\\n\[S2\] the second reference line"/.test(specB.stdin), specB && String(specB.stdin).slice(0, 320));
@@ -5894,31 +5898,31 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // reference makes the model continue a recording whose words it was never given.
     // T-217: the voice still has to be IN the store for this guard to be the one that
     // fires, so the fixture empties ref_text instead of deleting the entry.
-    const VSEED1 = JSON.parse(JSON.stringify(VSEED)); VSEED1.voices.tomboy2.ref_text = '';
+    const VSEED1 = JSON.parse(JSON.stringify(VSEED)); VSEED1.voices.voice2.ref_text = '';
     const D2 = makeCtx({ modelsPayload: MOSSWIRE, fsSeed: { [STATE]: JSON.stringify(VSEED1) }, fastTimers: true });
     mod.apply(D2.ctx);
     const apiD2 = D2.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
     await call(apiD2, '/api/deepamp/get_models?fn=tts', 'GET');
-    r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['tomboy1', 'tomboy2'] });
+    r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'voice2'] });
     const rejR = JSON.parse(r.body);
     ok('T-155: cloned speaker without reference_text refused (names the speaker)',
-      rejR.ok === false && /\[S2\] tomboy2/.test(rejR.error || '') && /reference_text/.test(rejR.error || '') && /force:true/.test(rejR.error || ''), rejR);
-    r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['tomboy1', 'gone_from_the_store'], force: true });
+      rejR.ok === false && /\[S2\] voice2/.test(rejR.error || '') && /reference_text/.test(rejR.error || '') && /force:true/.test(rejR.error || ''), rejR);
+    r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'gone_from_the_store'], force: true });
     const rejG = JSON.parse(r.body);
     ok('T-217: force:true does NOT force a cast member the store does not hold (voice_samples has no name leg)',
       rejG.ok === false && /gone_from_the_store/.test(rejG.error || '') && /not in the plugin voice store/.test(rejG.error || ''), rejG.error);
-    r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['tomboy1', 'tomboy2'], force: true });
+    r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'voice2'], force: true });
     const dC = JSON.parse(r.body);
     await tick(200);
     const rowC = JSON.parse((await call(apiD2, '/api/deepamp/job_status?job_id=' + dC.job_id, 'GET')).body);
     ok('T-155: force:true dispatches and the row carries the missing-transcript note',
-      dC.ok === true && /no reference_text for \[S2\] tomboy2/.test(String(rowC.note || '')), rowC.note);
+      dC.ok === true && /no reference_text for \[S2\] voice2/.test(String(rowC.note || '')), rowC.note);
     const specC = D2.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /one/.test(String(sp.stdin || '')); }).pop();
     ok('T-217 contract change: force:true keeps the transcript that exists, leaves [S2] untagged, and still stages both samples',
       !!specC && /"reference_text":"\[S1\] the first reference line"[,}]/.test(specC.stdin)
       && /"voice_samples":"\/tmp\/upload\/1-test\.wav,\/tmp\/upload\/1-test\.wav"/.test(specC.stdin)
-      && D2.bag.uploads.some(function (u) { return u.filename === 'tomboy2.wav'; }), specC && String(specC.stdin).slice(0, 320));
+      && D2.bag.uploads.some(function (u) { return u.filename === 'voice2.wav'; }), specC && String(specC.stdin).slice(0, 320));
   }
 
   // ---- T-173: batch lane — a scene rendered as bounded moss_ttsd parts ----------------
@@ -5930,7 +5934,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ] };
     const mkVoices = function () {
       const v = {};
-      ['tomboy1', 'tomboy2', 'voice3', 'voice4', 'voice5'].forEach(function (n, i) {
+      ['voice1', 'voice2', 'voice3', 'voice4', 'voice5'].forEach(function (n, i) {
         v[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -5946,7 +5950,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         modelsPayload: BWIRE,
         // The engine's own voice list is what voiceNameModeOk checks against, so a
         // five-voice batch needs five names on the store, not just five registry rows.
-        voicesPayload: { voices: ['tomboy1', 'tomboy2', 'voice3', 'voice4', 'voice5'] },
+        voicesPayload: { voices: ['voice1', 'voice2', 'voice3', 'voice4', 'voice5'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, extra || {}),
       }, { fastTimers: true }));
       mod.apply(c.ctx);
@@ -5954,9 +5958,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     };
     const L = function (n, v) { return { voice: v, text: n }; };
     const SCENE = [
-      L('Data line one. ' + 'a'.repeat(60), 'tomboy1'),
-      L('Worf line two.', 'tomboy2'),
-      L('Data line three. ' + 'b'.repeat(70), 'tomboy1'),
+      L('Data line one. ' + 'a'.repeat(60), 'voice1'),
+      L('Worf line two.', 'voice2'),
+      L('Data line three. ' + 'b'.repeat(70), 'voice1'),
       L('Mueller line four.', 'voice3'),
       L('Doctor line five.', 'voice4'),
       L('Bijan line six.', 'voice5'),
@@ -5974,7 +5978,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-173: a scene dispatches as several bounded parts',
       b1.ok === true && b1.parts_planned >= 2 && b1.dispatched === b1.parts_planned && /^b-\d+$/.test(b1.batch_id || ''), b1);
     ok('T-173: the batch cast is the scene cast, first-seen order',
-      JSON.stringify(b1.cast) === JSON.stringify(['tomboy1', 'tomboy2', 'voice3', 'voice4', 'voice5']), b1.cast);
+      JSON.stringify(b1.cast) === JSON.stringify(['voice1', 'voice2', 'voice3', 'voice4', 'voice5']), b1.cast);
     const part1 = (b1.parts || [])[0] || {};
     ok('T-173: every part carries a frame budget, not an open-ended take',
       part1.max_frames >= 25 && part1.est_seconds > 0, part1);
@@ -6034,7 +6038,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SCENEFILE = '/home/deepamp-test/projects/audiobook/stories_test/strek6/batches/batch_strek6_s01_p1.json';
     const C3 = mkCtx({ [SCENEFILE]: JSON.stringify({
       scene_config: { title: 'strek6 scene 01 - Last Signal (part 1 of 3)', engine: 'mos-ttsd' },
-      dialogue: [{ name: 'tomboy1', text: 'Captain\'s Log, supplementary. ' + 'c'.repeat(80) }, { name: 'tomboy2', text: 'There was plenty to respond to.' }],
+      dialogue: [{ name: 'voice1', text: 'Captain\'s Log, supplementary. ' + 'c'.repeat(80) }, { name: 'voice2', text: 'There was plenty to respond to.' }],
     }) });
     const api3 = C3.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -6042,7 +6046,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     r = await call(api3, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', file: SCENEFILE });
     const b4 = JSON.parse(r.body);
     ok('T-173: an existing scene-format batch JSON dispatches unchanged (name -> voice)',
-      b4.ok === true && b4.title === 'strek6 scene 01 - Last Signal (part 1 of 3)' && b4.cast[0] === 'tomboy1', b4);
+      b4.ok === true && b4.title === 'strek6 scene 01 - Last Signal (part 1 of 3)' && b4.cast[0] === 'voice1', b4);
     r = await call(api3, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', file: '/tmp/notajson.yaml' });
     ok('T-173: a non-.json batch file is refused', /must be a \.json/.test(JSON.parse(r.body).error || ''), r.body);
     r = await call(api3, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', file: '/tmp/missing.json' });
@@ -6052,7 +6056,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // a refusal naming a cause that does not exist. The text read of the same 2 MiB ceiling names the size;
     // now both do, in the same words.
     const BIG807 = '/tmp/oversize_batch.json';
-    C3.bag.fsMap[BIG807] = '{"dialogue":[' + JSON.stringify({ name: 'tomboy1', text: 'x'.repeat(2 * 1024 * 1024) }) + ']}';
+    C3.bag.fsMap[BIG807] = '{"dialogue":[' + JSON.stringify({ name: 'voice1', text: 'x'.repeat(2 * 1024 * 1024) }) + ']}';
     const big807 = JSON.parse((await call(api3, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', file: BIG807 })).body);
     ok('T-807: an oversized batch file is refused as too big, not as broken JSON — the cause named is the cause that exists',
       big807.ok === false && /bigger than 2097152 bytes/.test(String(big807.error || ''))
@@ -6061,7 +6065,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const small807 = JSON.parse((await call(api3, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', file: '/tmp/small_ok_batch.json',
     })).body);
-    C3.bag.fsMap['/tmp/small_ok_batch.json'] = JSON.stringify({ dialogue: [{ name: 'tomboy1', text: 'a short line under the ceiling.' }] });
+    C3.bag.fsMap['/tmp/small_ok_batch.json'] = JSON.stringify({ dialogue: [{ name: 'voice1', text: 'a short line under the ceiling.' }] });
     const small807b = JSON.parse((await call(api3, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', file: '/tmp/small_ok_batch.json' })).body);
     ok('T-807: the probe does not refuse a file that fits — the same read, one file under the ceiling, dispatches',
       small807b.ok === true && Array.isArray(small807b.parts) && small807b.parts.length >= 1,
@@ -6071,7 +6075,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     r = await call(api3, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'glm_tts', dialogue: SCENE });
     ok('T-173: a non-voice_samples family cannot render a batch', /voice_samples family/.test(JSON.parse(r.body).error || ''), r.body);
     r = await call(api3, '/api/deepamp/dispatch_batch', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', dialogue: [{ voice: 'tomboy1', text: 'x'.repeat(4200) }],
+      fn: 'tts', model: 'moss_ttsd', dialogue: [{ voice: 'voice1', text: 'x'.repeat(4200) }],
     });
     ok('T-173: one line longer than a take is refused as a script problem', /one line must fit one take/.test(JSON.parse(r.body).error || ''), r.body);
     r = await call(api3, '/api/deepamp/dispatch_batch', 'POST', {
@@ -6090,7 +6094,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // renders, so on 3600 s the window pays for 92 s, and a 45 s wish fits inside it untouched.
     // The wish below is one that does NOT fit, so the window cap is still proven, with the rate named.
     const LONG = [];
-    for (var li = 0; li < 12; li++) LONG.push(L('line ' + (li + 1) + '. ' + 'c'.repeat(190), li % 2 ? 'tomboy1' : 'tomboy2'));
+    for (var li = 0; li < 12; li++) LONG.push(L('line ' + (li + 1) + '. ' + 'c'.repeat(190), li % 2 ? 'voice1' : 'voice2'));
     r = await call(api1, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', title: 'long scene', dialogue: LONG, part_seconds: 200,
     });
@@ -6148,7 +6152,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       fp.map(function (p) { return p.est_seconds + ' -> ' + p.max_frames; }));
     // The generous ceiling still never outruns the job timeout at the declared cost.
     r = await call(api1, '/api/deepamp/dispatch_batch', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', title: 'over budget line', dialogue: [L('x'.repeat(3900), 'tomboy1')], cost_per_second: 30,
+      fn: 'tts', model: 'moss_ttsd', title: 'over budget line', dialogue: [L('x'.repeat(3900), 'voice1')], cost_per_second: 30,
     });
     const bOver = JSON.parse(r.body);
     const op = (bOver.parts || [])[0] || {};
@@ -6184,7 +6188,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SCENEFILE2 = '/home/deepamp-test/projects/audiobook/stories_test/strek6/batches/batch_strek6_s01_v2.json';
     const C4 = mkCtx({ [SCENEFILE2]: JSON.stringify({
       scene_config: { title: 'strek6 scene 01 v2', engine: 'moss_ttsd', output_dir: SAVE },
-      dialogue: [{ name: 'tomboy1', text: 'Line one from the file.' }, { name: 'tomboy2', text: 'Line two from the file.' }],
+      dialogue: [{ name: 'voice1', text: 'Line one from the file.' }, { name: 'voice2', text: 'Line two from the file.' }],
     }) });
     const api4 = C4.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -6388,7 +6392,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(30);
     await call(api168, '/api/deepamp/get_models?fn=tts', 'GET');
     const r168 = JSON.parse((await call(api168, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'chatterbox', text: '[S1] hello there', speakers: ['tomboy1'],
+      fn: 'tts', model: 'chatterbox', text: '[S1] hello there', speakers: ['voice1'],
     })).body);
     ok('T-168: speakers on a clone_required family is refused as a lane error, not a missing voice',
       r168.ok === false && /voice_samples family/.test(r168.error || '') && !/pick a voice/.test(r168.error || ''), r168.error);
@@ -6688,8 +6692,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SEED179 = {
       batch_auto_split: true, endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' } }, counter: 1, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
-        tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
       },
     };
     const B1 = makeCtx({ modelsPayload: MOSSWIRE, fastTimers: true, fsSeed: { [STATE]: JSON.stringify(SEED179) } });
@@ -6699,7 +6703,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(apiB, '/api/deepamp/get_models?fn=tts', 'GET');
 
     const d179 = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['tomboy1', 'tomboy2'],
+      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['voice1', 'voice2'],
     })).body);
     ok('T-179: a speakers dispatch with no max_frames gets a DERIVED one (no more max_frames:null take)',
       d179.ok === true && d179.max_frames === 150 && d179.frame_seconds === 12 && d179.frame_source === 'derived'
@@ -6718,7 +6722,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { max_frames: row179.max_frames, frame_seconds: row179.frame_seconds, frame_source: row179.frame_source });
 
     const d179c = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['tomboy1', 'tomboy2'], max_frames: 9000,
+      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['voice1', 'voice2'], max_frames: 9000,
     })).body);
     // T-648 RE-RULES these two (operator ruling 2026-10-27: "job_timeout stops sizing audio and says
     // only how long the plugin is willing to wait"; "over_budget stays as a warning ... and never as a
@@ -6732,30 +6736,30 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       /pays for 92 s of audio at 38\.99 s of wall per second/.test(String(d179c.note || ''))
       && /It is NOT capped for that/.test(String(d179c.note || '')), String(d179c.note || '').slice(0, 300));
     const d179k = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['tomboy1', 'tomboy2'], max_frames: 200,
+      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['voice1', 'voice2'], max_frames: 200,
     })).body);
     ok('T-179: a deliberate max_frames inside the budget WINS untouched',
       d179k.max_frames === 200 && d179k.frame_source === 'caller' && d179k.frame_clamped === undefined && d179k.over_budget === undefined, d179k);
     const d179s = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: '[S1] ' + 'a'.repeat(3895), speakers: ['tomboy1'], max_frames: 100,
+      fn: 'tts', model: 'moss_ttsd', text: '[S1] ' + 'a'.repeat(3895), speakers: ['voice1'], max_frames: 100,
     })).body);
     ok('T-179: with a caller budget, over_budget is measured against THAT number, not the estimate',
       d179s.max_frames === 100 && d179s.frame_source === 'caller' && d179s.over_budget === undefined && d179s.frame_clamped === undefined, d179s);
 
     const T1200 = '[S1] ' + 'a'.repeat(594) + '\n[S2] ' + 'b'.repeat(595);
     const d179p = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: T1200, speakers: ['tomboy1', 'tomboy2'], cost_per_second: 30,
+      fn: 'tts', model: 'moss_ttsd', text: T1200, speakers: ['voice1', 'voice2'], cost_per_second: 30,
     })).body);
     ok('T-179: cost_per_second is accepted on dispatch_tts and raises the ceiling like dispatch_batch',
       d179p.max_frames === 1500 && d179p.frame_seconds === 120 && d179p.over_budget === undefined, d179p);
     const d179bad = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['tomboy1', 'tomboy2'], cost_per_second: 'fast',
+      fn: 'tts', model: 'moss_ttsd', text: T120, speakers: ['voice1', 'voice2'], cost_per_second: 'fast',
     })).body);
     ok('T-179: a non-numeric cost_per_second on a speakers dispatch is refused with the batch wording',
       d179bad.ok === false && /cost_per_second must be a number/.test(d179bad.error || ''), d179bad);
 
     const d179o = JSON.parse((await call(apiB, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: '[S1] ' + 'a'.repeat(3895), speakers: ['tomboy1'],
+      fn: 'tts', model: 'moss_ttsd', text: '[S1] ' + 'a'.repeat(3895), speakers: ['voice1'],
     })).body);
     // T-648 re-rules this one too: the take is no longer cut to `3600 / 200` = 18 s of audio (225
     // frames). It gets 1.5x its own estimate — 260 s estimated, 390 s of room, 4875 frames — and the
@@ -6782,7 +6786,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
     // A batch part keeps the budget the planner sized (the declared cost rides to the take).
     const LONG179 = [];
-    for (var li179 = 0; li179 < 12; li179++) LONG179.push({ voice: li179 % 2 ? 'tomboy1' : 'tomboy2', text: 'line ' + (li179 + 1) + '. ' + 'c'.repeat(190) });
+    for (var li179 = 0; li179 < 12; li179++) LONG179.push({ voice: li179 % 2 ? 'voice1' : 'voice2', text: 'line ' + (li179 + 1) + '. ' + 'c'.repeat(190) });
     const bFrame179 = JSON.parse((await call(apiB, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', title: 't179 batch headroom', dialogue: LONG179, part_seconds: 60, cost_per_second: 30,
     })).body);
@@ -6845,10 +6849,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // frames at the lane median), not 18 s x 12.5.
     const L251 = function (t, v) { return { voice: v, text: t }; };
     const SCENE251 = [
-      L251('line 1. ' + 'c'.repeat(190), 'tomboy1'),
-      L251('line 2. ' + 'd'.repeat(190), 'tomboy2'),
-      L251('line 3. ' + 'e'.repeat(190), 'tomboy1'),
-      L251('line 4. ' + 'f'.repeat(190), 'tomboy2'),
+      L251('line 1. ' + 'c'.repeat(190), 'voice1'),
+      L251('line 2. ' + 'd'.repeat(190), 'voice2'),
+      L251('line 3. ' + 'e'.repeat(190), 'voice1'),
+      L251('line 4. ' + 'f'.repeat(190), 'voice2'),
     ];
     const plan251 = function (caller) {
       return PB251.planBatchParts(SCENE251, 12, undefined, 2, undefined, caller);
@@ -6942,13 +6946,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SEED251 = {
       batch_auto_split: true, endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' } }, counter: 1, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
-        tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
       },
     };
     const mk251 = function (seedText) {
       const c = makeCtx({
-        modelsPayload: WIRE251, voicesPayload: { voices: ['tomboy1', 'tomboy2'] }, fastTimers: true,
+        modelsPayload: WIRE251, voicesPayload: { voices: ['voice1', 'voice2'] }, fastTimers: true,
         fsSeed: { [STATE]: typeof seedText === 'string' ? seedText : JSON.stringify(SEED251) },
       });
       mod.apply(c.ctx);
@@ -7073,10 +7077,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     SEEDR251.playlist = [{
       id: 'ap-0009', fn: 'tts', kind: 'tts', status: 'error', error: 'engine died mid-take',
       model: 'moss_ttsd', voice: '', text: '[S1] line 1. ' + 'c'.repeat(190),
-      speakers: ['tomboy1', 'tomboy2'], format: 'wav', created: 100,
+      speakers: ['voice1', 'voice2'], format: 'wav', created: 100,
       max_frames: 64, frame_source: 'caller', frame_seconds: 5.1, frame_truncated_risk: true,
       batch_id: 'b-123456', batch_part: 1, batch_parts: 4, batch_title: 't251 retried scene',
-      batch_cast: ['tomboy1', 'tomboy2'],
+      batch_cast: ['voice1', 'voice2'],
     }];
     const R251 = mk251(JSON.stringify(SEEDR251));
     await tick(30);
@@ -7195,12 +7199,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-217 the routes that used the shelf now refuse (they are not routes any more) ---');
     const R217 = makeCtx({ fastTimers: true, fsSeed: { [STATE]: JSON.stringify({
       version: 3, endpoints: { tts: { url: PRIM217, route: 'speech' } }, counter: 1, playlist: [],
-      voices: { tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true } },
+      voices: { voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true } },
     }) } });
     mod.apply(R217.ctx);
     const apiR217 = R217.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(40);
-    const gonePull = J(await call(apiR217, '/api/deepamp/voice_pull', 'POST', { name: 'tomboy1' }));
+    const gonePull = J(await call(apiR217, '/api/deepamp/voice_pull', 'POST', { name: 'voice1' }));
     ok('T-217: POST voice_pull is refused as an unknown route (T-200 contract change: the download leg is gone)',
       gonePull.ok === false && /unknown route|not found|404/.test(String(gonePull.error || '') + String(gonePull.code || '')),
       { code: gonePull.code, error: gonePull.error });
@@ -7210,10 +7214,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { code: goneShelf.code, error: goneShelf.error });
     ok('T-217: and neither built a shell command on the way to refusing',
       !R217.bag.shellCalls.some(function (c) { return /^(ssh|scp) /.test(c); }), R217.bag.shellCalls.slice(0, 4));
-    const delPurge = J(await call(apiR217, '/api/deepamp/delete_voice', 'POST', { name: 'tomboy1', purge_shelf: true }));
+    const delPurge = J(await call(apiR217, '/api/deepamp/delete_voice', 'POST', { name: 'voice1', purge_shelf: true }));
     ok('T-217: delete_voice purge_shelf:true no longer reaches for a shelf copy — it answers with a note',
       delPurge.ok === true && /purge_shelf is gone with the shelf/.test(String(delPurge.note || ''))
-      && delPurge.removed === 'tomboy1', delPurge);
+      && delPurge.removed === 'voice1', delPurge);
     ok('T-217: delete_voice still removes the plugin entry and its local sample (the store IS the entity)',
       delPurge.file_deleted === true && !R217.bag.shellCalls.some(function (c) { return /^(ssh|scp) /.test(c); }),
       R217.bag.shellCalls.filter(function (c) { return /^rm -f /.test(c); }));
@@ -7234,7 +7238,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const reg = J(await call(apiC, '/api/deepamp/voice_registry', 'GET'));
       return { C: C, api: apiC, up: up, sv: sv, reg: reg };
     }
-    const S217 = await save217({ voicesPayload: { voices: ['tomboy1', 'voy_doctor_short'] } }, 'voy_doctor_short');
+    const S217 = await save217({ voicesPayload: { voices: ['voice1', 'voy_doctor_short'] } }, 'voy_doctor_short');
     ok('save_voice registers the sample HERE and asks no engine anything (was: it confirmed the name from the ENGINE list over HTTP) (T-247 contract change)',
       S217.sv.ok === true && S217.sv.registered === true && !('registered_remote' in S217.sv)
       && !('registered_remote' in S217.reg.voices.voy_doctor_short)
@@ -7249,7 +7253,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && /\/voices\/voy_doctor_short\.wav$/.test(S217.reg.voices.voy_doctor_short.ref_wav), S217.sv);
     ok('remote_error is GONE from the save answer (it existed only to explain the engine-list result) (T-247 contract change)',
       !('remote_error' in S217.sv), Object.keys(S217.sv).sort());
-    const U217 = await save217({ voicesPayload: { voices: ['tomboy1'] } }, 'voy_unlisted');
+    const U217 = await save217({ voicesPayload: { voices: ['voice1'] } }, 'voy_unlisted');
     ok('a name NO engine lists is still registered and still dispatchable, and carries no registered_remote (was: registered_remote:false) (T-247 contract change)',
       U217.sv.ok === true && U217.sv.registered === true && !('registered_remote' in U217.sv)
       && U217.reg.voices.voy_unlisted.local_copy === true, U217.sv);
@@ -7269,7 +7273,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SEED217 = {
       version: 3, endpoints: { tts: { url: PRIM217, route: 'speech' } }, counter: 5, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4 },
         ghost_voice: { ref_text: 'a stale claim', ref_wav: `${SUITE_STORE}/voices/ghost_voice.wav`, remote_wav: SHELF217 + '/ghost_voice.wav', remote_host: '10.0.0.10', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
         shelf_import: { ref_text: 'imported when the shelf was the entity', ref_wav: `${SUITE_STORE}/voices/shelf_import.wav`, remote_wav: SHELF217 + '/shelf_import.wav', remote_host: '10.0.0.10', created: 1, source: 'shelf', ref_dur_s: 4 },
       },
@@ -7280,7 +7284,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(40);
     const rf217 = J(await call(apiG217, '/api/deepamp/refresh_voices', 'POST', { fn: 'tts' }));
     ok('refresh_voices POST answers the plugin store OWN names and no engine-list map (was: the per-voice registered_remote map) (T-247 contract change)',
-      rf217.ok === true && Array.isArray(rf217.voices) && rf217.voices.indexOf('tomboy1') >= 0
+      rf217.ok === true && Array.isArray(rf217.voices) && rf217.voices.indexOf('voice1') >= 0
       && rf217.voices.indexOf('ghost_voice') >= 0 && !('registered_remote' in rf217) && !('matched' in rf217),
       { keys: Object.keys(rf217).sort(), voices: rf217.voices });
     ok('and it carries NO engine_voices block (was: engine_voices.count >= 2 with hosts[0].url === the primary) — and issued ZERO engine voice-listing requests (T-247 contract change)',
@@ -7289,23 +7293,23 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { keys: Object.keys(rf217).sort(), voicesLegs: G217.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/voices/.test(String(c)); }) });
     const rg217 = J(await call(apiG217, '/api/deepamp/voice_registry', 'GET'));
     ok('a registry entry carries NO registered_remote, and its remote_wav is still the provenance its save recorded (was: registered_remote:true, T-200 contract change) (T-247 contract change)',
-      !('registered_remote' in rg217.voices.tomboy1) && rg217.voices.tomboy1.remote_wav === '', rg217.voices.tomboy1);
+      !('registered_remote' in rg217.voices.voice1) && rg217.voices.voice1.remote_wav === '', rg217.voices.voice1);
     ok('a stale registered_remote:true in state.json is not carried forward and not reported (was: erased by a real engine list that did not name it) (T-247 contract change)',
       !('registered_remote' in rg217.voices.ghost_voice)
       && rg217.voices.ghost_voice.remote_wav === SHELF217 + '/ghost_voice.wav', rg217.voices.ghost_voice);
     ok('T-217: provenance survives — voice_origin says where the ENTRY came from, source keeps its old meaning',
       rg217.voices.shelf_import.voice_origin === 'shelf' && rg217.voices.shelf_import.source === 'shelf'
-      && rg217.voices.tomboy1.voice_origin === 'plugin' && rg217.voices.tomboy1.source === 'test',
-      { shelf: rg217.voices.shelf_import, tomboy1: rg217.voices.tomboy1 });
+      && rg217.voices.voice1.voice_origin === 'plugin' && rg217.voices.voice1.source === 'test',
+      { shelf: rg217.voices.shelf_import, voice1: rg217.voices.voice1 });
     ok('T-217: every entry carries local_copy (T-217: this is what makes a voice clone-dispatchable)',
-      rg217.voices.tomboy1.local_copy === true && rg217.voices.ghost_voice.local_copy === true, rg217.voices.tomboy1);
+      rg217.voices.voice1.local_copy === true && rg217.voices.ghost_voice.local_copy === true, rg217.voices.voice1);
     ok('voice_registry keeps every pre-T-217 key EXCEPT registered_remote, and adds provenance (nothing else renamed) (T-247 contract change)',
       ['ref_text', 'ref_wav', 'remote_wav', 'remote_host', 'created', 'source', 'ref_dur_s',
         'local_copy', 'voice_origin', 'reference_text', 'reference_text_source']
-        .every(function (k) { return k in rg217.voices.tomboy1; }) && !('registered_remote' in rg217.voices.tomboy1),
-      Object.keys(rg217.voices.tomboy1).sort());
+        .every(function (k) { return k in rg217.voices.voice1; }) && !('registered_remote' in rg217.voices.voice1),
+      Object.keys(rg217.voices.voice1).sort());
     ok('T-217: on_shelf is gone from every entry (T-200 contract change: there is no shelf to be on)',
-      !('on_shelf' in rg217.voices.tomboy1), Object.keys(rg217.voices.tomboy1).sort());
+      !('on_shelf' in rg217.voices.voice1), Object.keys(rg217.voices.voice1).sort());
     const rgGet217 = J(await call(apiG217, '/api/deepamp/refresh_voices?fn=tts', 'GET'));
     ok('GET refresh_voices carries no engine-list map, no engine_voices, no server tier and no matched (was: the map plus the block) (T-247 contract change)',
       !('registered_remote' in rgGet217) && !('engine_voices' in rgGet217) && !('server' in rgGet217)
@@ -7334,8 +7338,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const GSEED217 = {
       batch_auto_split: true, endpoints: { tts: { url: PRIM217, route: 'speech' } }, counter: 9, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4 },
-        tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4 },
         off_list: { ref_text: 'the engine does not list this name', ref_wav: `${SUITE_STORE}/voices/off_list.wav`, remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: false },
         no_sample: { ref_text: 'an entry with no WAV behind it', ref_wav: '', remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 0, registered_remote: false },
         no_sample_too: { ref_text: 'and another', ref_wav: '', remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 0, registered_remote: false },
@@ -7350,7 +7354,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-217: the guard still knows moss_ttsd is a samples_only family (catalog warm)',
       !!mossRow217 && mossRow217.samples_only === true, mossRow217);
     const rej217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: '[S1] hello [S2] and you', speakers: ['tomboy1', 'no_sample'],
+      fn: 'tts', model: 'moss_ttsd', text: '[S1] hello [S2] and you', speakers: ['voice1', 'no_sample'],
     }));
     ok('T-217: a speakers dispatch is refused when a voice has no sample in the plugin store',
       rej217.ok === false && !rej217.job_id, rej217);
@@ -7364,18 +7368,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && !D217.bag.uploads.some(function (u) { return /no_sample/.test(u.filename); }),
       { uploads: D217.bag.uploads.map(function (u) { return u.filename; }) });
     const rej2217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b [S3] c', speakers: ['no_sample', 'tomboy1', 'no_sample_too'],
+      fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b [S3] c', speakers: ['no_sample', 'voice1', 'no_sample_too'],
     }));
     ok('T-217: EVERY voice without a sample is named in ONE refusal, not just the first (T-181 discipline kept)',
       rej2217.ok === false && /no_sample"/.test(rej2217.error || '') && /no_sample_too/.test(rej2217.error || '')
       && /#1/.test(rej2217.error || '') && /#3/.test(rej2217.error || ''), rej2217.error);
     const okL217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'moss_ttsd', text: '[S1] hello [S2] and you', speakers: ['tomboy1', 'off_list'],
+      fn: 'tts', model: 'moss_ttsd', text: '[S1] hello [S2] and you', speakers: ['voice1', 'off_list'],
     }));
     await tick(250);
     ok('T-217: a voice the ENGINE does not list still dispatches when THIS host holds it (T-181/T-188 contract change: registered_remote is not a bar)',
       okL217.ok === true && !!okL217.job_id, okL217);
-    const upL217 = D217.bag.uploads.filter(function (u) { return /tomboy1|off-list/.test(u.filename); });
+    const upL217 = D217.bag.uploads.filter(function (u) { return /voice1|off-list/.test(u.filename); });
     ok('T-217: the cast was STAGED on the endpoint that renders it, before the render (the T-217 upload leg)',
       upL217.length === 2 && upL217.every(function (u) { return u.url === PRIM217 && /\.wav$/.test(u.filename); }),
       upL217.map(function (u) { return u.url + ' ' + u.filename; }));
@@ -7387,7 +7391,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       !!specL217 && !/"voice":/.test(String(specL217.stdin)) && String(specL217.stdin).indexOf('voice_ref') < 0
       && /"reference_text":/.test(String(specL217.stdin)), specL217 && String(specL217.stdin).slice(0, 260));
     const DOC217 = [
-      { voice: 'tomboy1', text: 'part one. ' + 'a'.repeat(320) },
+      { voice: 'voice1', text: 'part one. ' + 'a'.repeat(320) },
       { voice: 'no_sample', text: 'part two. ' + 'b'.repeat(320) },
     ];
     const b217res = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
@@ -7410,9 +7414,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // had not been tried at all — which is a different fact from being refused, and the one that explains a
     // half-rendered scene.
     const DOC811 = [
-      { voice: 'tomboy1', text: 't811 part one. ' + 'a'.repeat(320) },
+      { voice: 'voice1', text: 't811 part one. ' + 'a'.repeat(320) },
       { voice: 'no_sample', text: 't811 part two. ' + 'b'.repeat(320) },
-      { voice: 'tomboy1', text: 't811 part three. ' + 'c'.repeat(320) },
+      { voice: 'voice1', text: 't811 part three. ' + 'c'.repeat(320) },
     ];
     const b811 = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', title: 't811 mid-scene stop', dialogue: DOC811, part_seconds: 20, cost_per_second: 30,
@@ -7439,7 +7443,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const b811all = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', title: 't811 first part refused', dialogue: [
         { voice: 'no_sample', text: 't811 refused first. ' + 'd'.repeat(320) },
-        { voice: 'tomboy1', text: 't811 never reached. ' + 'e'.repeat(320) },
+        { voice: 'voice1', text: 't811 never reached. ' + 'e'.repeat(320) },
       ], part_seconds: 20, cost_per_second: 30,
     }));
     await tick(120);
@@ -7470,7 +7474,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const p974all = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', title: 't974 plan first part refused', dialogue: [
         { voice: 'no_sample', text: 't974 refused first. ' + 'd'.repeat(320) },
-        { voice: 'tomboy1', text: 't974 never reached. ' + 'e'.repeat(320) },
+        { voice: 'voice1', text: 't974 never reached. ' + 'e'.repeat(320) },
       ], part_seconds: 20, cost_per_second: 30, dry_run: true,
     }));
     ok('T-974: a plan whose FIRST part would be refused answers as a refusal, in the same shape the dispatch answers it, with the unattempted part named',
@@ -7480,8 +7484,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { error: String(p974all.error || '').slice(0, 100), refused: (p974all.refusals || []).map(function (x) { return x.part; }) });
     const p974clean = J(await call(apiD217, '/api/deepamp/dispatch_batch', 'POST', {
       fn: 'tts', model: 'moss_ttsd', title: 't974 plan stageable cast', dialogue: [
-        { voice: 'tomboy1', text: 't974 stageable one. ' + 'f'.repeat(320) },
-        { voice: 'tomboy1', text: 't974 stageable two. ' + 'g'.repeat(320) },
+        { voice: 'voice1', text: 't974 stageable one. ' + 'f'.repeat(320) },
+        { voice: 'voice1', text: 't974 stageable two. ' + 'g'.repeat(320) },
       ], part_seconds: 20, cost_per_second: 30, dry_run: true,
     }));
     ok('T-974: a plan of a cast this store does hold carries no refusal and no such warning — would_dispatch is the part count, exactly as it was, so nothing that plans cleanly today is narrowed',
@@ -7493,7 +7497,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       !D217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /t974 stageable one/.test(String(sp.stdin || '')); }),
       D217.bag.shellCalls.slice(-2));
     const plain217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
-      fn: 'tts', model: 'qwen3-tts', text: 'hello there plain', voice: 'tomboy1',
+      fn: 'tts', model: 'qwen3-tts', text: 'hello there plain', voice: 'voice1',
     }));
     await tick(250);
     const plainSpec217 = D217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /hello there plain/.test(String(sp.stdin || '')); }).pop();
@@ -7504,7 +7508,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-217: dispatch_mode is "upload" for a plugin voice (T-181 contract change: it was "name")',
       plain217.dispatch_mode === 'upload' && !('registered_remote' in plain217), plain217);
     ok('T-217: and the sample really was uploaded to the endpoint that rendered it',
-      D217.bag.uploads.some(function (u) { return u.url === PRIM217 && u.filename === 'tomboy1.wav'; }),
+      D217.bag.uploads.some(function (u) { return u.url === PRIM217 && u.filename === 'voice1.wav'; }),
       D217.bag.uploads.map(function (u) { return u.url + ' ' + u.filename; }));
   }
 
@@ -7522,7 +7526,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SEED217B = {
       version: 3, endpoints: { tts: { url: PRIM217B, route: 'speech' } }, counter: 20, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
         server_name: { ref_text: '', ref_wav: '', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 0 },
         cap1: { ref_text: 'cap line one', ref_wav: `${SUITE_STORE}/voices/cap1.wav`, remote_wav: '', remote_host: '', created: 112, source: 'test', ref_dur_s: 2 },
         cap2: { ref_text: 'cap line two', ref_wav: `${SUITE_STORE}/voices/cap2.wav`, remote_wav: '', remote_host: '', created: 112, source: 'test', ref_dur_s: 2 },
@@ -7533,7 +7537,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const mk217 = function (opts) {
       const C = makeCtx(Object.assign({ fastTimers: true, healthOk: true, modelsPayload: WIRE217B, fsSeed: Object.assign({
         [STATE]: JSON.stringify(SEED217B),
-        [`${SUITE_STORE}/voices/tomboy1.wav`]: 'RIFFfake',
+        [`${SUITE_STORE}/voices/voice1.wav`]: 'RIFFfake',
       }, (opts && opts.fsSeed) || {}) }, opts || {}));
       mod.apply(C.ctx);
       C.api = C.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
@@ -7545,14 +7549,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const C217 = mk217();
     await tick(40);
     await call(C217.api, '/api/deepamp/get_models?fn=tts', 'GET');
-    J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'first render' }));
+    J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'first render' }));
     await tick(250);
     ok('T-217 (a): the clone uploaded the sample to the endpoint it rendered on, and named that path',
-      ups217(C217).length === 1 && ups217(C217)[0] === PRIM217B + ' tomboy1.wav', ups217(C217));
-    J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'second render' }));
+      ups217(C217).length === 1 && ups217(C217)[0] === PRIM217B + ' voice1.wav', ups217(C217));
+    J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'second render' }));
     await tick(250);
-    ok('T-217: the second clone of the same voice on the same endpoint did NOT re-upload (the cache is real)',
-      ups217(C217).length === 1, ups217(C217));
+    ok('T-217: the second clone of the same voice on the same endpoint DID re-upload (T-1024 contract change: the cache is dropped, every clone re-pushes)',
+      ups217(C217).length === 2, ups217(C217));
     // T-247 PROOF (the removal must not have touched the stage leg, and the read must be gone
     // from the whole voice path, not just from the panel): on its OWN instance, exercise the
     // voice path exactly as the panel does it - refresh_voices POST, voice_registry GET - and
@@ -7564,15 +7568,15 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(40);
     const rf247 = J(await call(C247.api, '/api/deepamp/refresh_voices', 'POST', { fn: 'tts' }));
     const rg247 = J(await call(C247.api, '/api/deepamp/voice_registry?fn=tts', 'GET'));
-    const d247 = J(await call(C247.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 't247 clone render' }));
+    const d247 = J(await call(C247.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 't247 clone render' }));
     await tick(250);
     const r247 = J(await call(C247.api, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d247.job_id), 'GET'));
     const voicesLegs247 = C247.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/voices/.test(String(c)); });
     ok('T-247: proof - a clone render still uploads EXACTLY ONCE and ends ok, while refresh_voices POST + voice_registry GET issue ZERO engine voice-listing requests (was: both routes read <endpoint>/v1/audio/voices)',
-      rf247.ok === true && Array.isArray(rf247.voices) && rf247.voices.indexOf('tomboy1') >= 0
-      && rg247.ok === true && !!rg247.voices && typeof rg247.voices === 'object' && !!rg247.voices.tomboy1
+      rf247.ok === true && Array.isArray(rf247.voices) && rf247.voices.indexOf('voice1') >= 0
+      && rg247.ok === true && !!rg247.voices && typeof rg247.voices === 'object' && !!rg247.voices.voice1
       && d247.ok === true && r247.status === 'ok'
-      && ups217(C247).length === 1 && ups217(C247)[0] === PRIM217B + ' tomboy1.wav'
+      && ups217(C247).length === 1 && ups217(C247)[0] === PRIM217B + ' voice1.wav'
       && voicesLegs247.length === 0
       && d247.dispatch_mode === 'upload' && r247.dispatch_mode === 'upload',
       { uploads: ups217(C247), status: r247.status, dispatch_mode: d247.dispatch_mode,
@@ -7597,11 +7601,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const h217 = J(await call(C217.api, '/api/deepamp/endpoint_health', 'POST', { fn: 'tts' }));
     ok('T-217 (d): a probe that finds the endpoint DOWN drops every staged path known for it',
       h217.ok === true && h217.endpoints[0].online === false, h217);
-    const t3d = J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'third render' }));
+    const t3d = J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'third render' }));
     await tick(250);
     const t3row = J(await call(C217.api, '/api/deepamp/job_status?job_id=' + t3d.job_id, 'GET'));
-    ok('T-217 (d): the row after a DOWN probe does NOT render against that endpoint — it waits (T-236 contract change: a pre-flight wait replaces the doomed render)',
-      ups217(C217).length === 1 && t3row.status === 'queued' && !t3row.error,
+    ok('T-217 (d): the row after a DOWN probe does NOT render against that endpoint — it waits, and the parked row uploads nothing (T-1024 contract change: the two earlier clones each re-pushed, so the count is 2)',
+      ups217(C217).length === 2 && t3row.status === 'queued' && !t3row.error,
       { uploads: ups217(C217), status: t3row.status, error: t3row.error });
     ok('T-236: the parked row names what it waits for — endpoint_boot_wait, reason offline, on the endpoint it waits for',
       !!t3d.endpoint_boot_wait && t3d.endpoint_boot_wait.reason === 'offline'
@@ -7613,31 +7617,31 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const hBack = J(await call(C217.api, '/api/deepamp/endpoint_health', 'POST', { fn: 'tts' }));
     await tick(250);
     const t3after = J(await call(C217.api, '/api/deepamp/job_status?job_id=' + t3d.job_id, 'GET'));
-    ok('T-217 (d): the next dispatch RE-UPLOADED instead of trusting a scratch path the restart may have wiped (T-236 contract change: it is admitted, and re-uploads, only once the endpoint answers again)',
+    ok('T-217 (d): the next dispatch RE-UPLOADED instead of trusting a scratch path the restart may have wiped (T-1024 contract change: every clone re-pushes, so the admitted third render is the third upload)',
       hBack.ok === true && hBack.endpoints[0].online === true
       && (t3after.status === 'ok' || t3after.status === 'running')
-      && ups217(C217).length === 2 && ups217(C217)[1] === PRIM217B + ' tomboy1.wav',
+      && ups217(C217).length === 3 && ups217(C217)[2] === PRIM217B + ' voice1.wav',
       { online: hBack.endpoints[0].online, status: t3after.status, uploads: ups217(C217) });
-    const rs217 = J(await call(C217.api, '/api/deepamp/save_voice', 'POST', { name: 'tomboy1', file_path: `${SUITE_STORE}/voices/tomboy1.wav`, transcribe: false, ref_text: 'a replaced sample', overwrite: true }));
+    const rs217 = J(await call(C217.api, '/api/deepamp/save_voice', 'POST', { name: 'voice1', file_path: `${SUITE_STORE}/voices/voice1.wav`, transcribe: false, ref_text: 'a replaced sample', overwrite: true }));
     await tick(120);
-    J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'after the re-save' }));
+    J(await call(C217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'after the re-save' }));
     await tick(250);
-    ok('T-217: save_voice of that name invalidates the staged copy (a replaced sample cannot reuse an old path)',
-      rs217.ok === true && ups217(C217).length === 3 && ups217(C217)[2] === PRIM217B + ' tomboy1.wav', ups217(C217));
+    ok('T-217: a render after save_voice uploads the current sample (T-1024 contract change: the cache is dropped, so there is no staged copy to invalidate — the render re-pushes either way)',
+      rs217.ok === true && ups217(C217).length === 4 && ups217(C217)[3] === PRIM217B + ' voice1.wav', ups217(C217));
 
     console.log('\n--- T-217 (b): a PINNED dispatch uploads to the PINNED endpoint, not the primary ---');
     const P217 = mk217({ holdShell: true });
     await tick(40);
     await call(P217.api, '/api/deepamp/get_models?fn=tts', 'GET');
     J(await call(P217.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: OTHER217B, models: ['qwen3-tts', 'moss_ttsd'] }));
-    const pin217 = J(await call(P217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'pinned render', endpoint_id: 'e-1' }));
+    const pin217 = J(await call(P217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'pinned render', endpoint_id: 'e-1' }));
     await tick(250);
     ok('T-217 (b): the pinned dispatch was placed on its pin',
       pin217.ok === true && pin217.endpoint_id === 'e-1' && pin217.endpoint_url === OTHER217B, pin217);
     P217.bag.release();
     await tick(250);
     ok('T-217 (b): the sample was staged on the PINNED endpoint, and the primary got nothing',
-      ups217(P217).length === 1 && ups217(P217)[0] === OTHER217B + ' tomboy1.wav', ups217(P217));
+      ups217(P217).length === 1 && ups217(P217)[0] === OTHER217B + ' voice1.wav', ups217(P217));
     const pinSpeech217 = P217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command); }).map(function (sp) { return sp.command; });
     ok('T-217 (b): the render went to the same endpoint the upload went to (upload target == render target)',
       pinSpeech217.some(function (c) { return c.indexOf("'" + OTHER217B + "/v1/audio/speech'") > 0; }), pinSpeech217.slice(0, 1));
@@ -7646,14 +7650,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const F217 = mk217({ uploadFail: true });
     await tick(40);
     await call(F217.api, '/api/deepamp/get_models?fn=tts', 'GET');
-    const f217 = J(await call(F217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'the upload will fail' }));
+    const f217 = J(await call(F217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'the upload will fail' }));
     await tick(300);
     ok('T-217 (c): the dispatch was accepted (dispatch never rejects when busy) and the ROW carries the failure',
       f217.ok === true && !!f217.job_id, f217);
     const fRows217 = (J(await call(F217.api, '/api/deepamp/playlist_list?page_size=20', 'GET')).items || []);
     const fRow217 = fRows217.find(function (j) { return j.id === f217.job_id; });
     ok('T-217 (c): the row error names the ENDPOINT and the VOICE (not a bare "upload failed")',
-      fRow217 && fRow217.status === 'error' && /upload of voice "tomboy1" to http:\/\/10\.0\.0\.10:8963 failed/.test(String(fRow217.error || '')),
+      fRow217 && fRow217.status === 'error' && /upload of voice "voice1" to http:\/\/10\.0\.0\.10:8963 failed/.test(String(fRow217.error || '')),
       fRow217 && fRow217.error);
     ok('T-217 (c): and says the render was NOT sent and no name fallback was tried',
       fRow217 && /the render was NOT sent and no name-based fallback was tried \(T-217\)/.test(String(fRow217.error || '')),
@@ -7687,7 +7691,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       nSpec217 && String(nSpec217.stdin).slice(0, 200));
     ok('T-217: and its row reports dispatch_mode "name"',
       n217.dispatch_mode === 'name', n217);
-    const nDlg217 = J(await call(N217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b', speakers: ['tomboy1', 'bijan_0048'] }));
+    const nDlg217 = J(await call(N217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] a [S2] b', speakers: ['voice1', 'bijan_0048'] }));
     ok('T-217: a dialogue cast CANNOT ride a server-listed name (voice_samples has no room for one) — refused, naming it',
       nDlg217.ok === false && /bijan_0048/.test(nDlg217.error || '') && /not in the plugin voice store/.test(nDlg217.error || ''), nDlg217.error);
 
@@ -7695,7 +7699,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const K217 = mk217({ statSize: 3 * 1024 * 1024 * 1024 });
     await tick(40);
     await call(K217.api, '/api/deepamp/get_models?fn=tts', 'GET');
-    const k217 = J(await call(K217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'a 3 GiB sample' }));
+    const k217 = J(await call(K217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'a 3 GiB sample' }));
     await tick(300);
     const kRow217 = (J(await call(K217.api, '/api/deepamp/playlist_list?page_size=20', 'GET')).items || [])
       .find(function (j) { return j.id === k217.job_id; });
@@ -7751,7 +7755,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       [norm227(sp227a), norm227(sp227b), ups217(S217C)]);
     ok('T-227: and the voice-less row still reports no dispatch_mode and no voice (the row is not invented either)',
       (s227a.dispatch_mode === '' || !('dispatch_mode' in s227a)) && (s227a.voice === '' || !('voice' in s227a)), s227a);
-    const st217 = J(await call(S217C.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: `${SUITE_STORE}/voices/tomboy1.wav` }));
+    const st217 = J(await call(S217C.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: `${SUITE_STORE}/voices/voice1.wav` }));
     await tick(250);
     ok('T-217: an STT job carries no voices, so it stages nothing (the lane is unchanged by design)',
       ups217(S217C).length === 0, { stt: st217.ok, uploads: ups217(S217C) });
@@ -7786,7 +7790,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SEED245 = {
       version: 3, endpoints: { tts: { url: PRIM245, route: 'speech' } }, counter: 400, playlist: [],
       voices: {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: VDIR245 + '/tomboy1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
+        voice1: { ref_text: 'the first reference line', ref_wav: VDIR245 + '/voice1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
         voy_doctor: { ref_text: 'the doctor reference line', ref_wav: VDIR245 + '/voy_doctor.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
       },
     };
@@ -7798,7 +7802,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         engineSession: sess245,
         fsSeed: Object.assign({
           [STATE]: JSON.stringify(Object.assign({}, SEED245, { counter: opts.counter || 400 })),
-          [VDIR245 + '/tomboy1.wav']: 'RIFFfake',
+          [VDIR245 + '/voice1.wav']: 'RIFFfake',
           [VDIR245 + '/voy_doctor.wav']: 'RIFFfake',
         }, opts.fsSeed || {}),
       }));
@@ -7831,15 +7835,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-245 (a): the staged entry carries the engine session the upload answer named ---');
     const A245 = await mk245({ counter: 400 });
     await tick(40);
-    const a1 = await render245(A245, 'tomboy1', 'render before the restart');
+    const a1 = await render245(A245, 'voice1', 'render before the restart');
     ok('T-245 (a): the upload answer is the engine-side path the render then names, and its DIRECTORY is the engine session',
       a1.status === 'ok' && A245.bag.uploads.length === 1
       && dirOf245(A245.bag.uploads[0].path) === SESS_A245
       && pathSent245(A245) === A245.bag.uploads[0].path,
       { uploads: ups245(A245), sent: pathSent245(A245) });
-    const a2 = await render245(A245, 'tomboy1', 'second render, same engine session');
-    ok('T-245 (a): while the identity still matches, the second clone reuses the staged path and issues NO upload',
-      a2.status === 'ok' && A245.bag.uploads.length === 1 && pathSent245(A245) === A245.bag.uploads[0].path,
+    const a2 = await render245(A245, 'voice1', 'second render, same engine session');
+    // (T-1024 contract change 2026-12-07) the cache is dropped — every clone re-pushes its sample, so the
+    // second clone uploads AGAIN even while the identity still matches. Operator: "Do implement 1 and drop
+    // the cache for now." The render still names the fresh upload's path, in the same session.
+    ok('T-245 (a) (T-1024 contract change): the second clone RE-UPLOADS even while the identity matches — no reuse; the render names the fresh path in the same session',
+      a2.status === 'ok' && A245.bag.uploads.length === 2 && pathSent245(A245) === A245.bag.uploads[1].path
+      && dirOf245(A245.bag.uploads[1].path) === SESS_A245,
       ups245(A245));
 
     console.log('\n--- T-245 (b): the engine restarts and NOTHING probed it (health is on demand only) ---');
@@ -7847,23 +7855,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const speechBefore245 = speech245(A245);
     A245.sess.dir = SESS_B245;      // the engine process died and systemd started a new one
     A245.sess.n = 0;
-    const a3 = await render245(A245, 'tomboy1', 'first render after the restart');
+    const a3 = await render245(A245, 'voice1', 'first render after the restart');
     ok('T-245 (b): the render after a restart does NOT name a path from the dead engine session',
       dirOf245(pathSent245(A245)) === SESS_B245, { sent: pathSent245(A245), dead: SESS_A245, live: SESS_B245 });
-    ok('T-245 (b): the row RE-STAGED and rendered — exactly ONE more upload, and the row ends ok with no error',
-      A245.bag.uploads.length === 2 && a3.status === 'ok' && !a3.error,
+    // (T-1024 contract change 2026-12-07) always re-push: the restart render uploads fresh, so there is no
+    // dead path to re-stage from and no doomed attempt. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-245 (b) (T-1024 contract change): the row after the restart RE-UPLOADED and rendered ok — one more upload, no error',
+      A245.bag.uploads.length === 3 && a3.status === 'ok' && !a3.error,
       { uploads: ups245(A245), status: a3.status, error: a3.error });
-    ok('T-245 (b): the re-stage is BOUNDED — that row issued exactly TWO render requests (the doomed one + one retry)',
-      speech245(A245) - speechBefore245 === 2, { render_requests: speech245(A245) - speechBefore245 });
-    ok('T-245 (b): the row says what happened — stage_restaged, and the engine\'s own sentence kept as stage_restage_error',
-      a3.stage_restaged === true && /could not open WAV input: /.test(String(a3.stage_restage_error || ''))
-      && a3.stage_restage_error.indexOf(SESS_A245) >= 0,
+    ok('T-245 (b) (T-1024 contract change): the restart render needed only ONE request — always re-push left no doomed attempt',
+      speech245(A245) - speechBefore245 === 1, { render_requests: speech245(A245) - speechBefore245 });
+    ok('T-245 (b) (T-1024 contract change): the row carries NO re-stage markers — always re-push left nothing stale to re-stage',
+      a3.status === 'ok' && !a3.error && a3.stage_restaged !== true && !a3.stage_restage_error,
       { stage_restaged: a3.stage_restaged, stage_restage_error: a3.stage_restage_error });
     const drop245 = ev245(A245, 'voice_stage_drop').filter(function (l) { return /could not open a staged sample/.test(l); });
     const restage245 = ev245(A245, 'voice_stage_restage');
-    ok('T-245 (b): perf_log records the drop AND the re-stage, once each, naming the engine\'s words',
-      drop245.length === 1 && restage245.length === 1 && /could not open WAV input/.test(restage245[0]),
-      { drops: drop245.length, restages: restage245.length, line: (restage245[0] || '').slice(0, 240) });
+    // (T-1024 contract change 2026-12-07) always re-push: the restart render uploaded fresh, so there was no
+    // stale sample for the engine to refuse — no recovery drop and no re-stage are logged. Operator: "Do
+    // implement 1 and drop the cache for now."
+    ok('T-245 (b) (T-1024 contract change): perf_log records NO recovery drop and NO re-stage — always re-push left nothing stale',
+      drop245.length === 0 && restage245.length === 0,
+      { drops: drop245.length, restages: restage245.length });
     ok('T-245 (b): closing the gap added NO probe — the restart render asked /health zero extra times',
       health245(A245) === healthBefore245, { before: healthBefore245, after: health245(A245) });
     ok('T-245 (b): a re-stage that ends ok takes NO wedge credit — no auto_pause event, the queue is not paused, the row outcome is ok',
@@ -7871,15 +7883,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && J(await call(A245.api, '/api/deepamp/queue_status', 'GET')).queues.tts.paused === false
       && /"ev":"job_outcome"[^\n]*"st":"ok"/.test(ev245(A245, 'job_outcome').slice(-1)[0] || ''),
       { auto_pause: ev245(A245, 'auto_pause').length, outcomes: ev245(A245, 'job_outcome').slice(-1) });
-    const a4 = await render245(A245, 'tomboy1', 'third render, on the new session');
-    ok('T-245 (b): the recovery did not make staging expensive — the next clone of that voice reuses the NEW path and uploads nothing',
-      a4.status === 'ok' && A245.bag.uploads.length === 2 && dirOf245(pathSent245(A245)) === SESS_B245,
+    const a4 = await render245(A245, 'voice1', 'third render, on the new session');
+    // (T-1024 contract change 2026-12-07) always re-push: the next clone uploads again too — one upload per
+    // clone, no reuse at any point. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-245 (b) (T-1024 contract change): the next clone ALSO re-uploads — one upload per clone, no reuse at any point',
+      a4.status === 'ok' && A245.bag.uploads.length === 4 && dirOf245(pathSent245(A245)) === SESS_B245,
       ups245(A245));
 
     console.log('\n--- T-245 (c): the identity is learned from an upload the plugin was already making ---');
     const B245 = await mk245({ counter: 440 });
     await tick(40);
-    await render245(B245, 'tomboy1', 'tomboy1 before the restart');
+    await render245(B245, 'voice1', 'voice1 before the restart');
     B245.sess.dir = SESS_B245;      // engine restart
     B245.sess.n = 0;
     const b1 = await render245(B245, 'voy_doctor', 'voy_doctor after the restart');
@@ -7890,29 +7904,32 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-245 (c): that answer names a different session than the remembered one, so the stale entry is dropped and perf_log says why',
       idrop245.length === 1 && idrop245[0].indexOf(SESS_A245) >= 0 && idrop245[0].indexOf(SESS_B245) >= 0,
       { drops: idrop245.length, line: (idrop245[0] || '').slice(0, 260) });
-    const b2 = await render245(B245, 'tomboy1', 'tomboy1 again, after the identity was learned');
+    const b2 = await render245(B245, 'voice1', 'voice1 again, after the identity was learned');
     ok('T-245 (c): the voice whose entry was dropped RE-STAGES instead of walking into the dead path',
       b2.status === 'ok' && dirOf245(pathSent245(B245)) === SESS_B245 && B245.bag.uploads.length === 3,
       { status: b2.status, sent: pathSent245(B245), uploads: ups245(B245) });
     ok('T-245 (c): and it re-staged up front — that render needed only ONE render request, no doomed attempt to learn from',
       ev245(B245, 'voice_stage_restage').length === 0, ev245(B245, 'voice_stage_restage').length);
 
-    console.log('\n--- T-245 (d): the upload-count proof (staging is not made more expensive) ---');
+    console.log('\n--- T-245 (d): the upload-count proof (one upload per clone under always re-push) ---');
     const D245 = await mk245({ counter: 480 });
     await tick(40);
-    for (let i = 1; i <= 3; i++) await render245(D245, 'tomboy1', 'render ' + i + ' on one engine session');
-    ok('T-245 (d): THREE clone renders on one endpoint with the same voice issue exactly ONE upload',
-      D245.bag.uploads.length === 1, ups245(D245));
+    for (let i = 1; i <= 3; i++) await render245(D245, 'voice1', 'render ' + i + ' on one engine session');
+    // (T-1024 contract change 2026-12-07) always re-push: each of the three clone renders uploads its sample.
+    // Operator: "Do implement 1 and drop the cache for now."
+    ok('T-245 (d) (T-1024 contract change): THREE clone renders on one endpoint with the same voice issue THREE uploads — one per clone',
+      D245.bag.uploads.length === 3, ups245(D245));
     D245.sess.dir = SESS_B245;      // the engine identity changes
     D245.sess.n = 0;
-    const d4 = await render245(D245, 'tomboy1', 'render 4 after the engine identity changed');
-    ok('T-245 (d): after the engine identity changes there is exactly ONE more upload, and the row renders',
-      D245.bag.uploads.length === 2 && d4.status === 'ok', { uploads: ups245(D245), status: d4.status });
+    const d4 = await render245(D245, 'voice1', 'render 4 after the engine identity changed');
+    // (T-1024 contract change 2026-12-07) after the identity changes the next render uploads again (the 4th).
+    ok('T-245 (d) (T-1024 contract change): after the engine identity changes the next render uploads again (4 total), and the row renders',
+      D245.bag.uploads.length === 4 && d4.status === 'ok', { uploads: ups245(D245), status: d4.status });
 
     console.log('\n--- T-245 (e): the retry is one try, and the engine\'s own error survives it ---');
     const E245 = await mk245({ counter: 520, enginePoison: true });
     await tick(40);
-    const e1 = await render245(E245, 'tomboy1', 'an engine that cannot open any staged sample');
+    const e1 = await render245(E245, 'voice1', 'an engine that cannot open any staged sample');
     ok('T-245 (e): a re-stage that ALSO fails happens exactly once — one extra upload, one extra render request, no loop',
       E245.bag.uploads.length === 2 && speech245(E245) === 2 && ev245(E245, 'voice_stage_restage').length === 1,
       { uploads: E245.bag.uploads.length, renders: speech245(E245), restages: ev245(E245, 'voice_stage_restage').length });
@@ -7924,7 +7941,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-245 (f): a 500 that is NOT the engine failing to open a staged sample buys no re-stage ---');
     const F245 = await mk245({ counter: 560, engineFailAlways: JSON.stringify({ error: { message: 'HTTP 500 unsupported voice_ref for this model', type: 'server_error' } }) });
     await tick(40);
-    const f1 = await render245(F245, 'tomboy1', 'a capability answer, not a missing sample');
+    const f1 = await render245(F245, 'voice1', 'a capability answer, not a missing sample');
     ok('T-245 (f): a different 500 does NOT trigger a re-stage — one upload, one render request, no voice_stage_restage',
       F245.bag.uploads.length === 1 && speech245(F245) === 1 && ev245(F245, 'voice_stage_restage').length === 0,
       { uploads: F245.bag.uploads.length, renders: speech245(F245), restages: ev245(F245, 'voice_stage_restage').length });
@@ -7974,32 +7991,36 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // so the cast dispatch is judged against the real family table.
     await call(H245.api, '/api/deepamp/get_models?fn=tts', 'GET');
     await tick(120);
-    const h1 = await cast245(H245, ['tomboy1', 'voy_doctor'], '[S1] the first line [S2] the second line');
+    const h1 = await cast245(H245, ['voice1', 'voy_doctor'], '[S1] the first line [S2] the second line');
     ok('T-245 (h): a cast stages ONE sample per speaker, and the take names the engine paths those uploads returned',
       h1.status === 'ok' && H245.bag.uploads.length === 2
       && samplesSent245(H245).length === 2 && samplesSent245(H245).every(function (p) { return dirOf245(p) === SESS_A245; }),
       { uploads: ups245(H245), sent: samplesSent245(H245) });
     H245.sess.dir = SESS_B245;      // the engine restarts; nothing probed it
     H245.sess.n = 0;
-    const h2 = await cast245(H245, ['tomboy1', 'voy_doctor'], '[S1] the first line again [S2] the second line again');
+    const h2 = await cast245(H245, ['voice1', 'voy_doctor'], '[S1] the first line again [S2] the second line again');
     // T-336 CHANGED WHAT THIS GROUP PROVES. The old proof was "the plugin discovers a dead engine
     // session from the engine's own refusal and repairs the cast afterwards", which is exactly the
     // shape that cost ap-0179 108 s of GPU time on 2026-10-07 and ap-0166 a wedged lane on
     // 2026-10-13. The take now re-stages one slot FIRST, that upload names the live session, every
     // other cached slot stops counting as a hit against the dead root, and the request is built
     // from live paths only. The refusal never happens, so the retry machinery is not reached.
-    ok('T-245 (h) T-336: the take after an unprobed restart re-stages BOTH samples and renders clean — no engine refusal at all',
+    // (T-1024 contract change 2026-12-07) the identity probe is gone — always re-push means every slot
+    // uploads, so there is no probe to count. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-245 (h) T-336 (T-1024 contract change): the take after an unprobed restart RE-UPLOADS BOTH samples and renders clean — no engine refusal, no probe',
       h2.status === 'ok' && H245.bag.uploads.length === 4 && ev245(H245, 'voice_stage_restage').length === 0
-      && ev245(H245, 'voice_stage_identity_probe').length === 1
+      && ev245(H245, 'voice_stage_identity_probe').length === 0
       && samplesSent245(H245).every(function (p) { return dirOf245(p) === SESS_B245; }),
       { uploads: ups245(H245), sent: samplesSent245(H245), restages: ev245(H245, 'voice_stage_restage').length,
         probes: ev245(H245, 'voice_stage_identity_probe').length });
     ok('T-245 (h) T-336: and the take is BOUNDED HARDER than before — ONE render request for it (it used to be two: the doomed one and the retry), with no retry note to keep',
       speech245(H245) === 2 && h2.stage_restaged !== true && !String(h2.stage_restage_error || ''),
       { renders: speech245(H245), stage_restaged: h2.stage_restaged, note: h2.stage_restage_error });
-    const h3 = await cast245(H245, ['tomboy1', 'voy_doctor'], '[S1] third take [S2] third take too');
-    ok('T-245 (h) T-336: the next take reuses the live paths and adds only its ONE probe upload (5 uploads for 3 takes: 2 staged once per voice + 1 probe per take after the first)',
-      h3.status === 'ok' && H245.bag.uploads.length === 5 && ev245(H245, 'voice_stage_identity_probe').length === 2,
+    const h3 = await cast245(H245, ['voice1', 'voy_doctor'], '[S1] third take [S2] third take too');
+    // (T-1024 contract change 2026-12-07) always re-push: the next take uploads both samples again — 6 uploads
+    // for 3 takes (2 per take), no probe, no reuse. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-245 (h) T-336 (T-1024 contract change): the next take ALSO re-uploads both samples — 6 uploads for 3 takes (2 per take), no probe, no reuse',
+      h3.status === 'ok' && H245.bag.uploads.length === 6 && ev245(H245, 'voice_stage_identity_probe').length === 0,
       { uploads: ups245(H245), probes: ev245(H245, 'voice_stage_identity_probe').length });
   }
 
@@ -8041,7 +8062,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SH253 = '/tmp/audiocpp-ui-1791364555555666';
     const SI253 = '/tmp/audiocpp-ui-1791365444444777';
     const VDIR253 = `${SUITE_STORE}/voices`;
-    const NAMES253 = ['tomboy1', 'voy_doctor', 'newvoice1', 'newvoice2', 'newvoice3', 'newvoice4', 'newvoice5', 'newvoice6', 'newvoice7', 'newvoice8'];
+    const NAMES253 = ['voice1', 'voy_doctor', 'newvoice1', 'newvoice2', 'newvoice3', 'newvoice4', 'newvoice5', 'newvoice6', 'newvoice7', 'newvoice8'];
     const WIRE253 = { data: [
       { id: 'moss_ttsd', family: 'moss_ttsd', task: 'tts', mode: 'offline', path: '/mnt/llama/moss.gguf', loaded: false },
       { id: 'qwen3-tts', family: 'qwen3_tts', task: 'tts', mode: 'offline', path: '/mnt/llama/qwen3.gguf', loaded: false },
@@ -8134,7 +8155,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     {
       const A = await mk253({ counter: 901, restarts: [{ at: 2, to: SB253 }] });
       const aRenders0 = renderCmds253(A).length;
-      const a1 = await cast253(A, ['voy_doctor', 'tomboy1', 'newvoice1'], '[S1] worf [S2] data [S3] neelix');
+      const a1 = await cast253(A, ['voy_doctor', 'voice1', 'newvoice1'], '[S1] worf [S2] data [S3] neelix');
       const bodies = renderBodies253(A);
       const first = slotsOf253(bodies[aRenders0] || {});
       ok('T-253 (a): the take that spans two engine sessions NEVER renders on the dead one - its FIRST render request already names only the live upload root in every slot',
@@ -8142,7 +8163,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         { renders: bodies.length - aRenders0, first_request_slots: first, live: SB253, dead: SA253, status: a1.status, error: a1.error });
       ok('T-253 (a): the WHOLE cast is re-staged as one unit, once - voice_stage_cast_restage names all three slots and reports exactly one stale slot',
         ev253(A, 'voice_stage_cast_restage').length === 1
-        && evLine253(A, 'voice_stage_cast_restage').indexOf('"cast":"voy_doctor,tomboy1,newvoice1"') >= 0
+        && evLine253(A, 'voice_stage_cast_restage').indexOf('"cast":"voy_doctor,voice1,newvoice1"') >= 0
         && evLine253(A, 'voice_stage_cast_restage').indexOf('"slots":3') >= 0
         && evLine253(A, 'voice_stage_cast_restage').indexOf('"stale_slots":1') >= 0,
         { events: ev253(A, 'voice_stage_cast_restage').length, line: evLine253(A, 'voice_stage_cast_restage') });
@@ -8157,14 +8178,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         ups253(A).length === 6 && castDropsA.length === 1 && castDropsA[0].indexOf(SB253) >= 0
         && ev253(A, 'voice_stage_drop').length === 2,
         { uploads: upStr253(A), drops: ev253(A, 'voice_stage_drop').map(function (l) { return l.slice(0, 300); }) });
-      const a2 = await cast253(A, ['voy_doctor', 'tomboy1', 'newvoice1'], '[S1] second take [S2] second take [S3] second take');
-      // T-336: the second take now pays ONE probe upload (it stages a slot it believes is staged,
-      // which is the only way it can read the engine session it is talking to). Everything else is
-      // the old economy: 3 slots staged once, one render per take, one cast re-stage for the whole
-      // session, no second one.
-      ok('T-253 (a) T-336: the next take on the live engine reuses the re-staged cast - one probe upload (7 total), one render request, no second cast re-stage',
-        a2.status === 'ok' && ups253(A).length === 7 && renderCmds253(A).length - bodies.length === 1
-        && ev253(A, 'voice_stage_cast_restage').length === 1 && ev253(A, 'voice_stage_identity_probe').length === 1,
+      const a2 = await cast253(A, ['voy_doctor', 'voice1', 'newvoice1'], '[S1] second take [S2] second take [S3] second take');
+      // (T-1024 contract change 2026-12-07) the identity probe is gone — always re-push means the next take
+      // re-uploads all three slots (no probe to read the session). a1 = 6 uploads (3 staged + 3 re-staged),
+      // a2 = 3 more, so 9 total. Operator: "Do implement 1 and drop the cache for now."
+      ok('T-253 (a) T-336 (T-1024 contract change): the next take on the live engine RE-UPLOADS all three slots — no probe; 9 uploads total, one render request, no second cast re-stage',
+        a2.status === 'ok' && ups253(A).length === 9 && renderCmds253(A).length - bodies.length === 1
+        && ev253(A, 'voice_stage_cast_restage').length === 1 && ev253(A, 'voice_stage_identity_probe').length === 0,
         { uploads: ups253(A).length, renders: renderCmds253(A).length - bodies.length,
           cast_restages: ev253(A, 'voice_stage_cast_restage').length, probes: ev253(A, 'voice_stage_identity_probe').length });
     }
@@ -8172,7 +8192,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-253 (b): partial staleness - slot 1 was staged before the restart, slot 2 never was ---');
     {
       const B = await mk253({ counter: 910 });
-      const b1 = await cast253(B, ['voy_doctor', 'tomboy1'], '[S1] worf [S2] data');
+      const b1 = await cast253(B, ['voy_doctor', 'voice1'], '[S1] worf [S2] data');
       const stagedA = slotsOf253(renderBodies253(B)[0] || {});
       B.restart253(P253, SB253);                     // audio-cpp-vk.service restarted; nothing probed it
       const bRenders0 = renderCmds253(B).length;
@@ -8198,7 +8218,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     {
       const Cc = await mk253({ counter: 920, restarts: [{ at: 2, to: SB253 }] });
       const cRenders0 = renderCmds253(Cc).length;
-      const c1 = await cast253(Cc, ['tomboy1', '', 'voy_doctor'], '[S1] data [S2] alien voice [S3] worf');
+      const c1 = await cast253(Cc, ['voice1', '', 'voy_doctor'], '[S1] data [S2] alien voice [S3] worf');
       const bodies = renderBodies253(Cc);
       const first = slotsOf253(bodies[cRenders0] || {});
       ok('T-253 (c): the re-staged cast still sends THREE positional entries with slot 2 EMPTY (the commas are the speaker count), all in the live root, and it renders once',
@@ -8215,8 +8235,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-253 (d): identity is PER ENDPOINT - cpu2 restarts, cpu1 keeps what it staged ---');
     {
       const D = await mk253({ counter: 930, registry: true });
-      const dP1 = await cast253(D, ['voy_doctor', 'tomboy1'], '[S1] on cpu1 [S2] on cpu1 too');
-      const dE1 = await cast253(D, ['voy_doctor', 'tomboy1'], '[S1] on cpu2 [S2] on cpu2 too', { endpoint_id: 'e-1' });
+      const dP1 = await cast253(D, ['voy_doctor', 'voice1'], '[S1] on cpu1 [S2] on cpu1 too');
+      const dE1 = await cast253(D, ['voy_doctor', 'voice1'], '[S1] on cpu2 [S2] on cpu2 too', { endpoint_id: 'e-1' });
       const eSlots = slotsOf253(renderBodies253(D, E253)[0] || {});
       D.restart253(E253, SD253);                     // ONLY the cpu2 engine restarts
       const dPRenders = renderCmds253(D, P253).length;
@@ -8243,7 +8263,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const E = await mk253({ counter: 940, restarts: [{ at: 2, to: SB253 }] });
       const SCENE253 = [
         { voice: 'voy_doctor', text: 'Worf line one. ' + 'a'.repeat(40) },
-        { voice: 'tomboy1', text: 'Data line two. ' + 'b'.repeat(40) },
+        { voice: 'voice1', text: 'Data line two. ' + 'b'.repeat(40) },
       ];
       const eRenders0 = renderCmds253(E).length;
       const b1 = J(await call(E.api, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', title: 't253 scene', dialogue: SCENE253, part_seconds: 12 }));
@@ -8268,7 +8288,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       // f1: the T-245 rule, on a cast - the engine refuses every staged sample.
       const F = await mk253({ counter: 950, enginePoison: true });
       const fRows = [];
-      for (let i = 1; i <= 3; i++) fRows.push(await cast253(F, ['voy_doctor', 'tomboy1'], '[S1] poison ' + i + ' [S2] poison too ' + i));
+      for (let i = 1; i <= 3; i++) fRows.push(await cast253(F, ['voy_doctor', 'voice1'], '[S1] poison ' + i + ' [S2] poison too ' + i));
       const fOut = ev253(F, 'job_outcome');
       const fPause = ev253(F, 'auto_pause');
       const fQ = J(await call(F.api, '/api/deepamp/queue_status', 'GET'));
@@ -8323,28 +8343,25 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-253 (g): the no-restart case - a stable engine stages one sample per voice, plus one session probe per take ---');
     {
       const H = await mk253({ counter: 970 });
-      for (let i = 1; i <= 3; i++) await cast253(H, ['voy_doctor', 'tomboy1'], '[S1] take ' + i + ' [S2] take ' + i + ' too');
-      // T-336 renamed this economy on purpose. The old invariant (2 uploads, ever) is the exact
-      // shape that left a cast of all cache-hits with nothing to learn its engine session from.
-      // The new invariant: one upload per voice for the render, plus ONE probe upload per take
-      // after the first. 3 takes of a 2-voice cast = 2 + 2 = 4 uploads, 3 renders, no re-stage.
-      ok('T-253 (g) guard T-336: three multi-slot takes on one stable engine issue 4 uploads (2 voices staged once + 1 probe per take after the first) and exactly THREE render requests - no extra render',
-        ups253(H).length === 4 && renderCmds253(H).length === 3,
+      for (let i = 1; i <= 3; i++) await cast253(H, ['voy_doctor', 'voice1'], '[S1] take ' + i + ' [S2] take ' + i + ' too');
+      // (T-1024 contract change 2026-12-07) the cache and the probe are gone — always re-push means every
+      // take uploads every voice. 3 takes of a 2-voice cast = 2 + 2 + 2 = 6 uploads, 3 renders, no re-stage,
+      // no probe, no drop. Operator: "Do implement 1 and drop the cache for now."
+      ok('T-253 (g) guard T-336 (T-1024 contract change): three multi-slot takes on one stable engine issue 6 uploads (one per voice per take) and exactly THREE render requests - no extra render',
+        ups253(H).length === 6 && renderCmds253(H).length === 3,
         { uploads: upStr253(H), renders: renderCmds253(H).length });
-      ok('T-253 (g) guard T-336: a stable identity produced no re-stage of either kind, and the only drops are the two probe drops (2 probes, 0 re-stages)',
+      ok('T-253 (g) guard T-336 (T-1024 contract change): a stable identity produced no re-stage, no probe and no drop of either kind (0 probes, 0 drops, 0 re-stages)',
         ev253(H, 'voice_stage_restage').length === 0 && ev253(H, 'voice_stage_cast_restage').length === 0
-        && ev253(H, 'voice_stage_identity_probe').length === 2 && ev253(H, 'voice_stage_drop').length === 2,
+        && ev253(H, 'voice_stage_identity_probe').length === 0 && ev253(H, 'voice_stage_drop').length === 0,
         { restages: ev253(H, 'voice_stage_restage').length, cast_restages: ev253(H, 'voice_stage_cast_restage').length,
           probes: ev253(H, 'voice_stage_identity_probe').length, drops: ev253(H, 'voice_stage_drop').length });
       const hSingle = await cast253(H, ['newvoice1'], '[S1] a single cloned line');
-      // A ONE-slot dialogue cast is still a positional cast (voice_samples with one entry), so it
-      // carries the same staleness hazard. It takes the probe ONLY when every slot of it is a cache
-      // hit: this voice was never staged, so it is a cache MISS, the staging itself already is the
-      // identity answer, and no probe is added. 5 uploads = 2 voices staged once + 1 new voice +
-      // 2 probes for the two takes that were all cache hits.
-      ok('T-253 (g) guard T-336: a single-slot cast of a NEW voice is a cache miss, not a probe - 5 uploads, one render, zero cast re-stages, still only the 2 probes of the earlier takes',
-        hSingle.status === 'ok' && ups253(H).length === 5 && renderCmds253(H).length === 4
-        && ev253(H, 'voice_stage_cast_restage').length === 0 && ev253(H, 'voice_stage_identity_probe').length === 2,
+      // (T-1024 contract change 2026-12-07) always re-push: a ONE-slot cast uploads its one voice (no probe,
+      // no cache). 7 uploads = 6 (the three two-voice takes) + 1 (newvoice1). Operator: "Do implement 1 and
+      // drop the cache for now."
+      ok('T-253 (g) guard T-336 (T-1024 contract change): a single-slot cast of a NEW voice uploads its one voice - 7 uploads, one render, zero cast re-stages, zero probes',
+        hSingle.status === 'ok' && ups253(H).length === 7 && renderCmds253(H).length === 4
+        && ev253(H, 'voice_stage_cast_restage').length === 0 && ev253(H, 'voice_stage_identity_probe').length === 0,
         { uploads: ups253(H).length, renders: renderCmds253(H).length, cast_restages: ev253(H, 'voice_stage_cast_restage').length,
           probes: ev253(H, 'voice_stage_identity_probe').length });
     }
@@ -8358,11 +8375,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         return SRC253.slice(at, end < 0 ? at + 4000 : end + 4);
       };
       const sj253 = fnBody253('stageJobSamples');
-      ok('T-253 (h): the cast planner is declared - castStageOrder, castRootMismatch, restageCastIfIdentityMoved, dropStagedCast, and ONE named cache rule (stagedHitFor) that the stage leg and the planner share',
+      // (T-1024 contract change 2026-12-07) the cache is dropped — the stage leg no longer consults
+      // stagedHitFor, so the shared-cache-rule line is gone; the planner functions stay. Operator: "Do
+      // implement 1 and drop the cache for now."
+      ok('T-253 (h) (T-1024 contract change): the cast planner is declared - castStageOrder, castRootMismatch, restageCastIfIdentityMoved, dropStagedCast - and the cache rule is DROPPED (the stage leg no longer calls stagedHitFor)',
         /function castStageOrder\(/.test(SRC253) && /function castRootMismatch\(/.test(SRC253)
         && /function restageCastIfIdentityMoved\(/.test(SRC253) && /function dropStagedCast\(/.test(SRC253)
-        && /function stagedHitFor\(/.test(SRC253) && /var hit = stagedHitFor\(url, name\);/.test(SRC253),
-        ['castStageOrder', 'castRootMismatch', 'restageCastIfIdentityMoved', 'dropStagedCast', 'stagedHitFor'].filter(function (n) {
+        && !/var hit = stagedHitFor\(url, name\);/.test(SRC253),
+        ['castStageOrder', 'castRootMismatch', 'restageCastIfIdentityMoved', 'dropStagedCast'].filter(function (n) {
           return !new RegExp('function ' + n + '\\(').test(SRC253);
         }));
       ok('T-253 (h): stageJobSamples stages a dialogue cast in castStageOrder and runs the identity gate BEFORE it returns the samples plan - no speech payload can be built from unchecked paths',
@@ -9505,11 +9525,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { id: 'qwen3-tts', family: 'qwen3_tts', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/qwen3.gguf', loaded: false },
       { id: 'qwen3_asr', family: 'qwen3_asr', task: 'asr', mode: 'offline', path: '/mnt/llama/audio.cpp/asr.gguf', loaded: false },
     ] };
-    // tomboy1 IS on the engine shelf; ghost_voice is a registry voice the engine does NOT
+    // voice1 IS on the engine shelf; ghost_voice is a registry voice the engine does NOT
     // list — registered_remote:false, the exact T-181 fact placement reads.
     const voices188 = function (extra) {
       const v = {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
         ghost_voice: { ref_text: 'a voice that never made it to the shelf', ref_wav: `${SUITE_STORE}/voices/ghost_voice.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: false },
       };
       return Object.assign(v, extra || {});
@@ -9527,7 +9547,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const c = makeCtx(Object.assign({
         holdShell: true, fastTimers: true,
         modelsPayload: opts.modelsPayload || WIRE188,
-        voicesPayload: opts.voicesPayload || { voices: ['tomboy1'] },
+        voicesPayload: opts.voicesPayload || { voices: ['voice1'] },
         fsSeed: { [STATE]: (opts.rawSeed !== undefined) ? opts.rawSeed : JSON.stringify(seed) },
       }, opts.ctx || {}));
       mod.apply(c.ctx);
@@ -9830,7 +9850,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(30);
     await call(V2.api, '/api/deepamp/get_models?fn=tts', 'GET');
     await addE(V2.api, { fn: 'tts', url: 'http://10.0.0.20:8963', models: ['moss_ttsd'] });
-    const v2 = J(await call(V2.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['tomboy1', 'ghost_voice'] }));
+    const v2 = J(await call(V2.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'ghost_voice'] }));
     await tick(250);
     ok('T-217 contract change: a cast whose members are all in the plugin store is NOT refused (the old dialogue shelf guard is gone)',
       v2.ok === true && v2.dispatch_mode === 'samples', v2);
@@ -9872,8 +9892,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // where it used to be refused.
     console.log('\n--- T-921: the batch flag cannot be turned off, and a batch is placed where it used to be refused ---');
     const BB = mk188({
-      voices: { tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true } },
-      voicesPayload: { voices: ['tomboy1', 'tomboy2'] },
+      voices: { voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true } },
+      voicesPayload: { voices: ['voice1', 'voice2'] },
     });
     await tick(30);
     await call(BB.api, '/api/deepamp/get_models?fn=tts', 'GET');
@@ -9887,14 +9907,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-921: the same refusal on the primary, and its view still reports the flag true',
       bUpd921.ok === false && /always true since T-921/.test(bUpd921.error || '') && bPrimView921.primary && bPrimView921.primary.batch_allowed === true, bUpd921);
     const scene188 = [
-      { voice: 'tomboy1', text: 'Data line one. ' + 'a'.repeat(60) },
-      { voice: 'tomboy2', text: 'Worf line two.' },
-      { voice: 'tomboy1', text: 'Data line three. ' + 'b'.repeat(70) },
+      { voice: 'voice1', text: 'Data line one. ' + 'a'.repeat(60) },
+      { voice: 'voice2', text: 'Worf line two.' },
+      { voice: 'voice1', text: 'Data line three. ' + 'b'.repeat(70) },
     ];
     // The ordinary dispatch goes FIRST here: before T-921 the batch was refused and nothing occupied an
     // endpoint, so placement was proved afterwards. Now the batch is placed, so the placement claim is
     // taken before it — the claim itself is unchanged.
-    const bPlain = J(await call(BB.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'an ordinary single-voice dispatch may still use it' }));
+    const bPlain = J(await call(BB.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'an ordinary single-voice dispatch may still use it' }));
     ok('T-188: an ordinary single-voice dispatch_tts MAY still use a registered endpoint',
       bPlain.ok === true && bPlain.endpoint_id === 'e-1', bPlain);
     const bRef = J(await call(BB.api, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', title: 'opt-out scene', dialogue: scene188, part_seconds: 12 }));
@@ -10123,8 +10143,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ] };
     const voices198 = function (extra) {
       const v = {
-        tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
-        tomboy2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/tomboy2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4, registered_remote: true },
       };
       return Object.assign(v, extra || {});
     };
@@ -10145,7 +10165,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       }, opts.seed || {});
       const c = makeCtx({
         holdShell: true, fastTimers: true,
-        modelsPayload: WIRE198, voicesPayload: opts.voicesPayload || { voices: ['tomboy1', 'tomboy2'] },
+        modelsPayload: WIRE198, voicesPayload: opts.voicesPayload || { voices: ['voice1', 'voice2'] },
         fsSeed: { [STATE]: (opts.rawSeed !== undefined) ? opts.rawSeed : JSON.stringify(seed) },
       });
       c.bag.healthCalls = [];
@@ -10326,9 +10346,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // of the risk". What this block proves now is the new contract: the flag is refused at the door, the
     // primary's view still answers true, and a batch on the primary is placed.
     const scene198 = [
-      { voice: 'tomboy1', text: 'Data line one. ' + 'a'.repeat(60) },
-      { voice: 'tomboy2', text: 'Worf line two.' },
-      { voice: 'tomboy1', text: 'Data line three. ' + 'b'.repeat(70) },
+      { voice: 'voice1', text: 'Data line one. ' + 'a'.repeat(60) },
+      { voice: 'voice2', text: 'Worf line two.' },
+      { voice: 'voice1', text: 'Data line three. ' + 'b'.repeat(70) },
     ];
     const P5 = mk198();
     await tick(30);
@@ -10339,7 +10359,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const p5b = J(await call(P5.api, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts', model: 'moss_ttsd', title: 'primary batch bar', dialogue: scene198, part_seconds: 12 }));
     ok('T-921: dispatch_batch is placed on the primary — there is no batch bar on it to hit',
       p5b.ok === true && !!p5b.batch_id && p5b.dispatched >= 1, p5b);
-    const p5t = J(await call(P5.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'tomboy1', text: 'an ordinary single-voice dispatch still uses the primary' }));
+    const p5t = J(await call(P5.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'an ordinary single-voice dispatch still uses the primary' }));
     ok('T-198: an ordinary dispatch_tts on the primary is unaffected (T-205a contract change: it reports endpoint_id "primary")',
       p5t.ok === true && p5t.endpoint_id === 'primary', p5t);
     P5.bag.release();
@@ -10780,7 +10800,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { id: 'qwen3-tts', family: 'qwen3_tts', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/qwen3.gguf', loaded: false },
       { id: 'qwen3_asr', family: 'qwen3_asr', task: 'asr', mode: 'offline', path: '/mnt/llama/audio.cpp/asr.gguf', loaded: false },
     ] };
-    const NAMES203 = ['tomboy1', 'tomboy2', 'tomboy3', 'tomboy4', 'tomboy5', 'tomboy6'];
+    const NAMES203 = ['voice1', 'voice2', 'voice3', 'voice4', 'voice5', 'voice6'];
     const voice203 = function (n, remote) {
       return {
         ref_text: 'reference line for ' + n, ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
@@ -10803,8 +10823,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         },
         counter: 1, playlist: [],
         voices: {
-          tomboy1: voice203('tomboy1'), tomboy2: voice203('tomboy2'), tomboy3: voice203('tomboy3'),
-          tomboy4: voice203('tomboy4'), tomboy5: voice203('tomboy5'), tomboy6: voice203('tomboy6'),
+          voice1: voice203('voice1'), voice2: voice203('voice2'), voice3: voice203('voice3'),
+          voice4: voice203('voice4'), voice5: voice203('voice5'), voice6: voice203('voice6'),
           ghost_voice: voice203('ghost_voice', false),
         },
         // T-633 RE-POINT (2026-10-23): the batch part-splitting default moved to OFF; the claims in this block are
@@ -10837,14 +10857,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const TWO_HOSTS = { tts: [ttsE('e-1', 'http://10.0.0.20:8963', ['moss_ttsd', 'qwen3-tts'])], stt: [] };
     const ONE_HOST_TWO_ENDPOINTS = { tts: [ttsE('e-1', 'http://10.0.0.10:8964', ['moss_ttsd', 'qwen3-tts'])], stt: [] };
     const SCENE203 = [
-      { voice: 'tomboy1', text: 'Data line one. ' + 'a'.repeat(60) },
-      { voice: 'tomboy2', text: 'Worf line two. ' + 'b'.repeat(60) },
-      { voice: 'tomboy3', text: 'Picard line three. ' + 'c'.repeat(60) },
+      { voice: 'voice1', text: 'Data line one. ' + 'a'.repeat(60) },
+      { voice: 'voice2', text: 'Worf line two. ' + 'b'.repeat(60) },
+      { voice: 'voice3', text: 'Picard line three. ' + 'c'.repeat(60) },
     ];
     const SCENE6 = [
-      { voice: 'tomboy1', text: 'Line one.' }, { voice: 'tomboy2', text: 'Line two.' },
-      { voice: 'tomboy3', text: 'Line three.' }, { voice: 'tomboy4', text: 'Line four.' },
-      { voice: 'tomboy5', text: 'Line five.' }, { voice: 'tomboy6', text: 'Line six.' },
+      { voice: 'voice1', text: 'Line one.' }, { voice: 'voice2', text: 'Line two.' },
+      { voice: 'voice3', text: 'Line three.' }, { voice: 'voice4', text: 'Line four.' },
+      { voice: 'voice5', text: 'Line five.' }, { voice: 'voice6', text: 'Line six.' },
     ];
 
     // ---- 1. the user's case: two nodes, two TTS endpoints, two queued jobs, in parallel
@@ -11281,7 +11301,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       };
       const c = makeCtx({
         holdShell: true, fastTimers: true,
-        modelsPayload: WIRE205, voicesPayload: { voices: ['tomboy1'] },
+        modelsPayload: WIRE205, voicesPayload: { voices: ['voice1'] },
         fsSeed: { [STATE]: (opts.rawSeed !== undefined) ? opts.rawSeed : JSON.stringify(seed) },
       });
       mod.apply(c.ctx);
@@ -11473,7 +11493,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       if (opts.primaryLastUsed) seed.primary_last_used_at = opts.primaryLastUsed;
       if (opts.limitOnePerHost !== undefined) seed.limit_one_per_host = opts.limitOnePerHost;
       const c = makeCtx({
-        holdShell: true, fastTimers: true, modelsPayload: WIRE208, voicesPayload: { voices: ['tomboy1'] },
+        holdShell: true, fastTimers: true, modelsPayload: WIRE208, voicesPayload: { voices: ['voice1'] },
         fsSeed: { [STATE]: (opts.rawSeed !== undefined) ? opts.rawSeed : JSON.stringify(seed) },
       });
       mod.apply(c.ctx);
@@ -11741,7 +11761,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         sasrCaptureArtifact: true, statSize: 16000,
         sasrArtifactRemotePath: '/tmp/audiocpp-ui-424242/2-ap-0001-speaker-probabilities.safetensors',
         sasrDiarPayload: DIAR_OK224, sasrAsrPayload: ASR_OK224,
-        modelsPayload: opts.models || WIRE224, voicesPayload: { voices: ['tomboy1'] },
+        modelsPayload: opts.models || WIRE224, voicesPayload: { voices: ['voice1'] },
         fsSeed: fsSeed,
       });
       mod.apply(c.ctx);
@@ -12125,7 +12145,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       fsSeed[WAV225] = 'RIFFfakewavbytes';
       fsSeed[STATE] = JSON.stringify({
         version: 3, counter: 1, playlist: [], voices: {
-          tomboy1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/tomboy1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+          voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
         },
         endpoints: {
           tts: { url: T125, route: opts.ttsRoute || 'speech' },
@@ -12134,7 +12154,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         endpoint_registry: { tts: [], stt: [] },
       });
       const c = makeCtx({
-        fastTimers: true, modelsPayload: WIRE225, voicesPayload: { voices: ['tomboy1'] }, fsSeed: fsSeed,
+        fastTimers: true, modelsPayload: WIRE225, voicesPayload: { voices: ['voice1'] }, fsSeed: fsSeed,
         // The speaker-asr chain seams (same shape the T-191/T-224 blocks use) so the
         // (e) "a valid tag is still accepted" case runs the whole chain, not just the gate.
         statSize: 16000, sasrCaptureArtifact: true,
@@ -12192,7 +12212,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // ---- (a) chatterbox: the field never reaches the wire, on either lane ----
     const A25 = mk225();
     await seed25(A25);
-    const aResp = J25(await tts25(A25, { fn: 'tts', model: 'chatterbox', text: 'live fault replay', voice: 'tomboy1', language: 'English' }));
+    const aResp = J25(await tts25(A25, { fn: 'tts', model: 'chatterbox', text: 'live fault replay', voice: 'voice1', language: 'English' }));
     await tick(150);
     const aRow = await row25(A25.api, aResp.job_id);
     const aBody = speechBody25(A25).pop();
@@ -12224,7 +12244,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // The tasks lane (the other builder that puts language in a JSON body).
     const A25T = mk225({ ttsRoute: 'tasks' });
     await seed25(A25T);
-    const atResp = J25(await tts25(A25T, { fn: 'tts', model: 'chatterbox', text: 'tasks lane replay', voice: 'tomboy1', language: 'English' }));
+    const atResp = J25(await tts25(A25T, { fn: 'tts', model: 'chatterbox', text: 'tasks lane replay', voice: 'voice1', language: 'English' }));
     await tick(150);
     const atBody = tasksBody25(A25T).pop();
     ok('T-225 (a): the tasks lane omits language for chatterbox too (both JSON builders are gated, not just the speech one)',
@@ -12233,7 +12253,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // ---- (b) families proven to want FULL names still receive the value unchanged ----
     const B25 = mk225();
     await seed25(B25);
-    const bQwen = J25(await tts25(B25, { fn: 'tts', model: 'qwen3-tts', text: 'full name unchanged', voice: 'tomboy1', language: 'English' }));
+    const bQwen = J25(await tts25(B25, { fn: 'tts', model: 'qwen3-tts', text: 'full name unchanged', voice: 'voice1', language: 'English' }));
     const bMoss = J25(await tts25(B25, { fn: 'tts', model: 'moss_ttsd', text: 'full name unchanged', language: 'German' }));
     const bOmni = J25(await tts25(B25, { fn: 'tts', model: 'omnivoice', text: 'full name unchanged', language: 'Japanese' }));
     await tick(200);
@@ -12343,7 +12363,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // ---- no language supplied: nothing changes anywhere ----
     const G25 = mk225();
     await seed25(G25);
-    const gT = J25(await tts25(G25, { fn: 'tts', model: 'chatterbox', text: 'no language chosen', voice: 'tomboy1' }));
+    const gT = J25(await tts25(G25, { fn: 'tts', model: 'chatterbox', text: 'no language chosen', voice: 'voice1' }));
     const gS = J25(await stt25(G25, { fn: 'stt', model: 'nemotron_asr', file_path: WAV225 }));
     await tick(250);
     ok('T-225 (g): a dispatch with no language gains no language_note key on either lane (the pre-T-225 response shapes are untouched)',
@@ -12358,7 +12378,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // ---- the gate is family-driven, not model-name-driven, and survives a restart ----
     const H25 = mk225();
     await seed25(H25);
-    const hNoCatalog = makeCtx({ fastTimers: true, modelsPayload: WIRE225, voicesPayload: { voices: ['tomboy1'] }, fsSeed: (function () { const f = {}; f[WAV225] = 'RIFF'; f[STATE] = JSON.stringify({ version: 3, counter: 1, playlist: [], voices: {}, endpoints: { tts: { url: T125, route: 'speech' }, stt: { url: S125, route: 'speech' } }, endpoint_registry: { tts: [], stt: [] } }); return f; })() });
+    const hNoCatalog = makeCtx({ fastTimers: true, modelsPayload: WIRE225, voicesPayload: { voices: ['voice1'] }, fsSeed: (function () { const f = {}; f[WAV225] = 'RIFF'; f[STATE] = JSON.stringify({ version: 3, counter: 1, playlist: [], voices: {}, endpoints: { tts: { url: T125, route: 'speech' }, stt: { url: S125, route: 'speech' } }, endpoint_registry: { tts: [], stt: [] } }); return f; })() });
     mod.apply(hNoCatalog.ctx);
     const apiH = hNoCatalog.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(40);
@@ -12367,7 +12387,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const hBody = speechBody25(hNoCatalog).pop();
     ok('T-225 (h): with the catalog never fetched, a deployed model id still resolves to its family so a previously working qwen3-tts dispatch keeps sending English',
       hQ.ok === true && !!hBody && hBody.language === 'English', hBody && hBody.language);
-    const hC = J25(await call(apiH, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'chatterbox', text: 'catalog never fetched', voice: 'tomboy1', language: 'English' }));
+    const hC = J25(await call(apiH, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'chatterbox', text: 'catalog never fetched', voice: 'voice1', language: 'English' }));
     await tick(150);
     const hCBody = speechBody25(hNoCatalog).filter(function (o) { return o.model === 'chatterbox'; }).pop();
     ok('T-225 (h): the same fallback omits language for chatterbox with no catalog either (the fix does not depend on a /v1/models round trip)',
@@ -14338,7 +14358,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const mk248b = function (opts) {
       // A plugin voice store with two names, so a batch cast is a cast the store knows (T-217).
       const vseed = {};
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         vseed[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -14353,7 +14373,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         counter: 0, playlist: [], voices: vseed };
       const X = makeCtx(Object.assign({
         modelsPayload: WIRE248B, capabilityPage: PAGE248B,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2', 'alba'] },
+        voicesPayload: { voices: ['voice1', 'voice2', 'alba'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}),
       }, opts || {}));
       mod.apply(X.ctx);
@@ -14371,8 +14391,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return X;
     };
     const seed248b = [
-      { name: 'tomboy1', text: 'Line one of the test scene.' },
-      { name: 'tomboy2', text: 'Line two of the test scene.' },
+      { name: 'voice1', text: 'Line one of the test scene.' },
+      { name: 'voice2', text: 'Line two of the test scene.' },
     ];
 
     // ---- (a) the wrong-lane refusal: no engine call, no row, no id consumed ------------------
@@ -14545,10 +14565,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       };
       await call(M.api, '/api/deepamp/get_models?fn=tts', 'GET');
       await tick(60);
-      const mBad = await M.tts({ model: 'kokoro_tts', voice: 'tomboy1', text: 'a stored voice on a built-in-only family' });
+      const mBad = await M.tts({ model: 'kokoro_tts', voice: 'voice1', text: 'a stored voice on a built-in-only family' });
       await tick(140);
       const mRowsBefore = await M.rows();
-      const mForce = await M.tts({ model: 'kokoro_tts', voice: 'tomboy1', text: 'the same shape, with force:true', force: true });
+      const mForce = await M.tts({ model: 'kokoro_tts', voice: 'voice1', text: 'the same shape, with force:true', force: true });
       await tick(220);
       const forceBody = lastBodyFor('kokoro_tts');
       const mMember = await M.tts({ model: 'kokoro_tts', voice: 'af_heart', text: 'a name that IS a built-in speaker AND sits in the plugin store' });
@@ -14556,12 +14576,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const memberBody = lastBodyFor('kokoro_tts');
       const mFold = await M.tts({ model: 'kokoro_tts', voice: 'AF_Heart', text: 'the same speaker, spelled in another case' });
       await tick(160);
-      const mClone = await M.tts({ model: 'pocket_tts_en_q8', voice: 'tomboy1', text: 'a family that DOES declare a clone leg keeps its clone channel' });
+      const mClone = await M.tts({ model: 'pocket_tts_en_q8', voice: 'voice1', text: 'a family that DOES declare a clone leg keeps its clone channel' });
       await tick(220);
       const cloneBody = lastBodyFor('pocket_tts_en_q8');
-      const mSamples = await M.tts({ model: 'moss_ttsd', voice: 'tomboy1', text: 'a voice_samples family keeps the route it has' });
+      const mSamples = await M.tts({ model: 'moss_ttsd', voice: 'voice1', text: 'a voice_samples family keeps the route it has' });
       await tick(220);
-      const mUnknown = await M.tts({ model: 'mystery_voice_model', voice: 'tomboy1', text: 'a model no record names' });
+      const mUnknown = await M.tts({ model: 'mystery_voice_model', voice: 'voice1', text: 'a model no record names' });
       await tick(160);
       const mRows = await M.rows();
       const mRow = function (id) { return mRows.filter(function (r) { return String(r.id) === String(id); }).pop() || {}; };
@@ -14595,7 +14615,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         /the engine lists \d+ built_in_voices/.test(String(mBad.error || '')), String(mBad.error || '').slice(0, 220));
       ok('T-884 (c2): force:true steps over the membership rule and records the override — and the row it makes is NOT built on the clone channel: no voice_ref, no reference_text, dispatch_mode "name"',
         mForce.ok === true && !!mForce.job_id && mForce.dispatch_mode === 'name' && M.perf('cap_override').length >= 1
-        && forceBody.voice === 'tomboy1' && !('voice_ref' in forceBody) && !('reference_text' in forceBody)
+        && forceBody.voice === 'voice1' && !('voice_ref' in forceBody) && !('reference_text' in forceBody)
         && mRow(mForce.job_id).dispatch_mode === 'name',
         { forced: mForce, body: forceBody, mode: mRow(mForce.job_id).dispatch_mode });
       ok('T-884 (c2): the second defect, the one the engine actually punished — a name that IS a built-in speaker AND sits in the plugin store is sent by NAME, not through the clone channel, and the row says the reference text was not sent',
@@ -14697,28 +14717,28 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     };
     await call(H895.api, '/api/deepamp/get_models?fn=tts', 'GET');
     await tick(40);
-    const fault895 = await H895.tts({ model: 'plain-diffusion', voice: 'tomboy1', text: 'a stored voice on a family that reads no such channel' });
+    const fault895 = await H895.tts({ model: 'plain-diffusion', voice: 'voice1', text: 'a stored voice on a family that reads no such channel' });
     await tick(80);
     const plain895 = await H895.tts({ model: 'plain-diffusion', text: 'the same model, no voice named' });
     await tick(140);
-    const ref895 = await H895.tts({ model: 'ref-clone-one', voice: 'tomboy1', text: 'a family that names the channel this lane writes' });
+    const ref895 = await H895.tts({ model: 'ref-clone-one', voice: 'voice1', text: 'a family that names the channel this lane writes' });
     await tick(140);
-    const silent895 = await H895.tts({ model: 'silent-clone-one', voice: 'tomboy1', text: 'a record that says nothing about a reference voice' });
+    const silent895 = await H895.tts({ model: 'silent-clone-one', voice: 'voice1', text: 'a record that says nothing about a reference voice' });
     await tick(140);
-    const embed895 = await H895.tts({ model: 'embed-clone-one', voice: 'tomboy1', text: 'a family whose file-shaped parameters say nothing about a reference voice' });
+    const embed895 = await H895.tts({ model: 'embed-clone-one', voice: 'voice1', text: 'a family whose file-shaped parameters say nothing about a reference voice' });
     await tick(80);
     // T-901 (2026-11-20): the two shapes the live lane separated. One family names its reference voice as a plain
     // path (the refusal this card keeps), one names audio_path parameters whose own descriptions say conversion (the
     // channel this card takes back).
-    const pathVoice895 = await H895.tts({ model: 'path-clone-one', voice: 'tomboy1', text: 'a family that names its reference voice as a plain path' });
+    const pathVoice895 = await H895.tts({ model: 'path-clone-one', voice: 'voice1', text: 'a family that names its reference voice as a plain path' });
     await tick(80);
-    const vcVoice895 = await H895.tts({ model: 'vc-clone-one', voice: 'tomboy1', text: 'a stored voice on a family whose reference-shaped parameters are a conversion pair' });
+    const vcVoice895 = await H895.tts({ model: 'vc-clone-one', voice: 'voice1', text: 'a stored voice on a family whose reference-shaped parameters are a conversion pair' });
     await tick(80);
-    const cloneVoice895 = await H895.tts({ model: 'clone-diffusion', voice: 'tomboy1', text: 'the same parameters under the clone task' });
+    const cloneVoice895 = await H895.tts({ model: 'clone-diffusion', voice: 'voice1', text: 'the same parameters under the clone task' });
     await tick(80);
     const cloneNoVoice895 = await H895.tts({ model: 'clone-diffusion', text: 'and the voice-less form of that family' });
     await tick(80);
-    const ownOpt898 = await H895.tts({ model: 'plain-diffusion', voice: 'tomboy1', text: 'a caller that named the family-s own parameter itself',
+    const ownOpt898 = await H895.tts({ model: 'plain-diffusion', voice: 'voice1', text: 'a caller that named the family-s own parameter itself',
       options: { target_voice: 'caller-named-token' } });   // T-900: a path value is refused by the option-shape gate (T-885), so the value the caller CAN name here is a token
     await tick(80);
     const rows895 = await H895.rows();
@@ -14744,7 +14764,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(K895.api, '/api/deepamp/model_capabilities?fn=tts&family=embed_fam', 'GET');
     await call(K895.api, '/api/deepamp/model_capabilities?fn=tts&family=path_fam', 'GET');
     await tick(120);
-    const force895 = await K895.tts({ model: 'path-clone-one', voice: 'tomboy1', force: true, text: 'the caller insists on a family that names its reference voice as a plain path' });
+    const force895 = await K895.tts({ model: 'path-clone-one', voice: 'voice1', force: true, text: 'the caller insists on a family that names its reference voice as a plain path' });
     await tick(140);
     const kRows895 = await K895.rows();
     const modes895 = function (v) { return (v.voice_modes || []).map(function (m) { return m.mode; }); };
@@ -15171,13 +15191,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { id: 'kokoro_tts', family: 'kokoro_tts', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/kokoro.gguf', loaded: false },
     ] };
     const seed248c = [
-      { name: 'tomboy1', text: 'Line one of the test scene.' },
-      { name: 'tomboy2', text: 'Line two of the test scene.' },
+      { name: 'voice1', text: 'Line one of the test scene.' },
+      { name: 'voice2', text: 'Line two of the test scene.' },
     ];
     const PAGE248C = fs248c.readFileSync(path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8');
     const mk248c = function (opts) {
       const vseed = {};
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         vseed[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -15185,7 +15205,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         counter: 0, playlist: [], voices: vseed };
       const X = makeCtx(Object.assign({
         modelsPayload: WIRE248C, capabilityPage: PAGE248C,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2', 'alba'] },
+        voicesPayload: { voices: ['voice1', 'voice2', 'alba'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}),
       }, opts || {}));
       mod.apply(X.ctx);
@@ -15317,7 +15337,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(D.api, '/api/deepamp/get_models?fn=tts', 'GET');
     await tick(40);
     const d1 = await D.tts({ model: 'moss_ttsd', text: 'no voice at all on this dispatch.' });
-    const d2 = await D.tts({ model: 'pocket_tts_en_q8', voice: 'tomboy1', text: 'a plugin sample rides this one.' });
+    const d2 = await D.tts({ model: 'pocket_tts_en_q8', voice: 'voice1', text: 'a plugin sample rides this one.' });
     const d3 = await D.tts({ model: 'pocket_tts_en_q8', voice: 'alba', text: 'an engine built-in name the store does not hold.' });
     await tick(120);
     const dRows = await D.rows();
@@ -17651,7 +17671,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ] };
     const mk258 = function (opts) {
       const vseed = { voices: {} };
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         vseed.voices[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -17666,7 +17686,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         counter: 0, playlist: [], voices: vseed.voices, batch_auto_split: true };   // T-633 RE-POINT (2026-10-23): the split default moved to OFF; these fixtures judge PARTS
       const X = makeCtx(Object.assign({
         fastTimers: true, modelsPayload: WIRE258, capabilityPage: PAGE258,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2', 'alba'] },
+        voicesPayload: { voices: ['voice1', 'voice2', 'alba'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}),
       }, opts || {}));
       mod.apply(X.ctx);
@@ -17689,8 +17709,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return X;
     };
     const scene258 = [
-      { name: 'tomboy1', text: '[S1] First line of the test scene, spoken by the first voice.' },
-      { name: 'tomboy2', text: '[S2] Second line of the test scene, spoken by the second voice.' },
+      { name: 'voice1', text: '[S1] First line of the test scene, spoken by the first voice.' },
+      { name: 'voice2', text: '[S2] Second line of the test scene, spoken by the second voice.' },
     ];
 
     // (a) the ordinary dispatch pays nothing and changes nothing.
@@ -17757,9 +17777,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(D258.api, '/api/deepamp/get_models?fn=tts', 'GET');
     await tick(40);
     const d0 = await D258.tts({ model: 'moss_ttsd', text: '[S1] line one. [S2] line two.',
-      speakers: ['tomboy1', 'tomboy2'], options: { max_frames: 400 } });
+      speakers: ['voice1', 'voice2'], options: { max_frames: 400 } });
     const d1 = await D258.tts({ model: 'moss_ttsd', text: '[S1] line one. [S2] line two.',
-      speakers: ['tomboy1', 'tomboy2'], options: { seed: 7 } });
+      speakers: ['voice1', 'voice2'], options: { seed: 7 } });
     await tick(300);
     const dBody = D258.speechBodies().pop() || {};
     const dOpt = dBody.options || {};
@@ -18071,13 +18091,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { id: 'moss_ttsd', family: 'moss_ttsd', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/moss_ttsd_q8_0.gguf', loaded: false },
     ] };
     const scene652 = [
-      { name: 'tomboy1', text: '[S1] First line of the pin test scene, spoken by the first voice.' },
-      { name: 'tomboy2', text: '[S2] Second line of the pin test scene, spoken by the second voice.' },
+      { name: 'voice1', text: '[S1] First line of the pin test scene, spoken by the first voice.' },
+      { name: 'voice2', text: '[S2] Second line of the pin test scene, spoken by the second voice.' },
     ];
     const ENGINE_NO652 = '{"error":"the engine refused this take"}';
     const mk652 = function (opts) {
       const vseed = { voices: {} };
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         vseed.voices[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -18085,7 +18105,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         counter: 0, playlist: [], voices: vseed.voices, batch_auto_split: true };
       const X = makeCtx(Object.assign({
         fastTimers: true, modelsPayload: WIRE652, capabilityPage: PAGE652,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2'] },
+        voicesPayload: { voices: ['voice1', 'voice2'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}),
       }, opts || {}));
       mod.apply(X.ctx);
@@ -18229,13 +18249,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return tag + ' line ' + n + ' of the audit test scene, long enough on purpose that one part of it is a real slice of script at the rate the split assumes, which is the only thing that makes a measured rate comparable to the estimate the planner used to cut this scene at all.';
     };
     const scene262 = [
-      { name: 'tomboy1', text: line262('[S1]', 1) },
-      { name: 'tomboy2', text: line262('[S2]', 2) },
-      { name: 'tomboy1', text: line262('[S1]', 3) },
+      { name: 'voice1', text: line262('[S1]', 1) },
+      { name: 'voice2', text: line262('[S2]', 2) },
+      { name: 'voice1', text: line262('[S1]', 3) },
     ];
     const mk262 = function (opts) {
       const vseed = { voices: {} };
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         vseed.voices[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -18243,7 +18263,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         counter: 0, playlist: [], voices: vseed.voices, batch_auto_split: true };   // T-633 RE-POINT (2026-10-23): the split default moved to OFF; these fixtures judge PARTS
       const X = makeCtx(Object.assign({
         fastTimers: true, modelsPayload: WIRE262,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2', 'alba'] },
+        voicesPayload: { voices: ['voice1', 'voice2', 'alba'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}),
       }, opts || {}));
       mod.apply(X.ctx);
@@ -18328,18 +18348,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       matching_rule: 'turn-overlap',
       totals: { audio_seconds: 27.0, speech_seconds: 21.4, speech_ratio: 0.793, suspect_parts: [3] },
       parts: [
-        { part: 1, job_id: dRows[0] && dRows[0].job_id, status: 'ok', audio_seconds: 9.0, cast: ['tomboy1'],
+        { part: 1, job_id: dRows[0] && dRows[0].job_id, status: 'ok', audio_seconds: 9.0, cast: ['voice1'],
           turns: 7, speakers_heard: 1, cast_expected: 1, diar_speakers_found: 1,
           speech_seconds: 7.7, speech_ratio: 0.855, speech_flag: 'OK', speaker_verdict: 'speakers_ok',
-          script_coverage: 0.97, voice_verdicts: [{ speaker: 'tomboy1', verdict: 'OK', expected_seconds: 4.5, heard_seconds: 5.1 }] },
-        { part: 2, job_id: dRows[1] && dRows[1].job_id, status: 'ok', audio_seconds: 9.0, cast: ['tomboy2'],
+          script_coverage: 0.97, voice_verdicts: [{ speaker: 'voice1', verdict: 'OK', expected_seconds: 4.5, heard_seconds: 5.1 }] },
+        { part: 2, job_id: dRows[1] && dRows[1].job_id, status: 'ok', audio_seconds: 9.0, cast: ['voice2'],
           turns: 5, speakers_heard: 1, cast_expected: 1, diar_speakers_found: 1,
           speech_seconds: 7.3, speech_ratio: 0.811, speech_flag: 'OK', speaker_verdict: 'speakers_ok',
-          script_coverage: 0.93, voice_verdicts: [{ speaker: 'tomboy2', verdict: 'OK', expected_seconds: 4.4, heard_seconds: 4.6 }] },
-        { part: 3, job_id: dRows[2] && dRows[2].job_id, status: 'ok', audio_seconds: 9.0, cast: ['tomboy1'],
+          script_coverage: 0.93, voice_verdicts: [{ speaker: 'voice2', verdict: 'OK', expected_seconds: 4.4, heard_seconds: 4.6 }] },
+        { part: 3, job_id: dRows[2] && dRows[2].job_id, status: 'ok', audio_seconds: 9.0, cast: ['voice1'],
           turns: 4, speakers_heard: 1, cast_expected: 1, diar_speakers_found: 1,
           speech_seconds: 6.4, speech_ratio: 0.711, speech_flag: 'OK', speaker_verdict: 'switch_missing',
-          script_coverage: 0.88, voice_verdicts: [{ speaker: 'tomboy1', verdict: 'SHORT', expected_seconds: 4.2, heard_seconds: 3.1 }] },
+          script_coverage: 0.88, voice_verdicts: [{ speaker: 'voice1', verdict: 'SHORT', expected_seconds: 4.2, heard_seconds: 3.1 }] },
         { part: 4, job_id: 'ap-7777', status: 'ok', audio_seconds: 5.0, speech_seconds: 4.0, speech_ratio: 0.8 },
       ],
     };
@@ -18404,7 +18424,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       batch_id: d1.batch_id, title: 'audited scene, second pass', min_speech_ratio: 0.7, chars_per_sec: 15,
       totals: { audio_seconds: 9.0, speech_seconds: 5.9, speech_ratio: 0.656, suspect_parts: [1] },
       parts: [
-        { part: 1, job_id: dRows[0] && dRows[0].job_id, status: 'ok', audio_seconds: 9.0, cast: ['tomboy1'],
+        { part: 1, job_id: dRows[0] && dRows[0].job_id, status: 'ok', audio_seconds: 9.0, cast: ['voice1'],
           turns: 3, speakers_heard: 1, cast_expected: 1, speech_seconds: 5.9, speech_ratio: 0.656,
           speech_flag: 'SUSPECT', speaker_verdict: 'too_many', script_coverage: 0.71 },
       ],
@@ -18470,7 +18490,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         chars_per_sec: 8.82, rate_source: 'measured', expected_seconds: 17.9, est_drift: 1.7, over_run: true,
         audit: { speech_ratio: 0.656, ratio_band: 'ok', speech_seconds: 5.9, audio_seconds_reported: 9.0,
           non_speech_seconds: 3.1, diar_segments: 3, report_flag: 'SUSPECT', speaker_verdict: 'too_many',
-          verdicts: [{ speaker: 'tomboy1', verdict: 'SHORT', expected_seconds: 4.2, heard_seconds: 3.1 }],
+          verdicts: [{ speaker: 'voice1', verdict: 'SHORT', expected_seconds: 4.2, heard_seconds: 3.1 }],
           report_path: reportPath262, attached_at: 1728700000000 },
       }, {
         id: 'ap-9202', fn: 'tts', kind: 'tts', status: 'ok', model: 'moss_ttsd', voice: '',
@@ -18560,13 +18580,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return tag + ' line ' + n + ' of the plan test scene, long enough on purpose that one part of it is a real slice of script and the plan has something to say about it.';
     };
     const scene298 = [
-      { name: 'tomboy1', text: line298('[S1]', 1) },
-      { name: 'tomboy2', text: line298('[S2]', 2) },
-      { name: 'tomboy1', text: line298('[S1]', 3) },
+      { name: 'voice1', text: line298('[S1]', 1) },
+      { name: 'voice2', text: line298('[S2]', 2) },
+      { name: 'voice1', text: line298('[S1]', 3) },
     ];
     const mk298 = function (opts) {
       const vseed = { voices: {} };
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         vseed.voices[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -18574,7 +18594,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         counter: 0, playlist: [], voices: vseed.voices, batch_auto_split: true };   // T-633 RE-POINT (2026-10-23): the split default moved to OFF; these fixtures judge PARTS
       const X = makeCtx(Object.assign({
         fastTimers: true, modelsPayload: WIRE298, probeDur: '9.0',
-        voicesPayload: { voices: ['tomboy1', 'tomboy2'] },
+        voicesPayload: { voices: ['voice1', 'voice2'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}),
       }, opts || {}));
       mod.apply(X.ctx);
@@ -18658,7 +18678,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // line count, same characters — so a half-written scene stays a half-written scene and does not buy a
     // silent gap inside a take.
     const plEmpty609 = await P266.plan({ model: 'moss_ttsd', title: 'planned scene with an empty line',
-      dialogue: scene298.concat([{ name: 'tomboy1', text: '' }]), part_seconds: 20 });
+      dialogue: scene298.concat([{ name: 'voice1', text: '' }]), part_seconds: 20 });
     ok('T-609: a dialogue line that names a speaker but carries no words is dropped by the plan, not rendered as an empty beat — the same takes, the same line count and the same characters as the scene without it',
       plEmpty609.ok === true && plEmpty609.dry_run === true && plEmpty609.would_dispatch === pl1.would_dispatch
         && plEmpty609.script_chars === pl1.script_chars && plEmpty609.part_chars_sum === pl1.part_chars_sum
@@ -18790,26 +18810,26 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
 
     // ============ T-591 (2026-10-19): the speaker-name rule, decided by the operator, built in the host half ============
-    // mk298() seeds the registry with tomboy1 and tomboy2 (tests/host.test.cjs:13240-13247), so this fixture holds two
-    // ids that are legal voices and, from today, legal speakers - and a third shape, tomboy9, that satisfies the
+    // mk298() seeds the registry with voice1 and voice2 (tests/host.test.cjs:13240-13247), so this fixture holds two
+    // ids that are legal voices and, from today, legal speakers - and a third shape, voice9, that satisfies the
     // registry GRAMMAR but is not in the registry. That pair is the whole test: the ruling that was NOT chosen (admit
-    // the VOICE_NAME_RE shape without the lookup) passes on tomboy1 and tomboy9 alike, and the ruling that was chosen
+    // the VOICE_NAME_RE shape without the lookup) passes on voice1 and voice9 alike, and the ruling that was chosen
     // passes on one and refuses the other.
     const svReg591 = await T298.post('/api/deepamp/batch_text_save', { name: 'registered ids as names 591',
-      content: 'tomboy1: Report.\ntomboy2: Contained.' });
+      content: 'voice1: Report.\nvoice2: Contained.' });
     const doc591raw = T298.bag.fsMap[TEXTS298 + '/registered ids as names 591.json'];
     const doc591 = doc591raw ? JSON.parse(doc591raw) : null;
-    ok('T-591 a voice id the registry holds is a legal speaker: tomboy1: and tomboy2: parse as a chapter, the document is author-format, and its body is written in the readable NAME shape rather than slot tags',
+    ok('T-591 a voice id the registry holds is a legal speaker: voice1: and voice2: parse as a chapter, the document is author-format, and its body is written in the readable NAME shape rather than slot tags',
       svReg591.ok === true && svReg591.line_count === 2 && !!doc591 && doc591.format_detected === 'author'
-        && doc591.cast.join(',') === 'tomboy1,tomboy2'
+        && doc591.cast.join(',') === 'voice1,voice2'
         && !/^\[S\d+\]/.test(String(doc591.script || ''))
-        && String(doc591.script || '').indexOf('tomboy1: Report.') === 0,
+        && String(doc591.script || '').indexOf('voice1: Report.') === 0,
       JSON.stringify({ ok: svReg591.ok, err: svReg591.error, lines: svReg591.line_count, cast: svReg591.cast, script: String(doc591 && doc591.script || '').slice(0, 80) }));
     const svNotReg591 = await T298.post('/api/deepamp/batch_text_save', { name: 'unregistered id 591',
-      content: 'tomboy9: Report.\ntomboy8: Contained.' });
+      content: 'voice9: Report.\nvoice8: Contained.' });
     const svPart591 = await T298.post('/api/deepamp/batch_text_save', { name: 'front matter 591',
       content: 'part_2: Report.\nnotes: this scene runs in the shuttle bay.' });
-    ok('T-591 the relaxation is a lookup and not a shape: tomboy9 and tomboy8 satisfy the registry grammar (lowercase, digits) and are still refused because no voice is named that, and part_2: / notes: - the front matter the strict rule was written to keep out - are still refused',
+    ok('T-591 the relaxation is a lookup and not a shape: voice9 and voice8 satisfy the registry grammar (lowercase, digits) and are still refused because no voice is named that, and part_2: / notes: - the front matter the strict rule was written to keep out - are still refused',
       svNotReg591.ok === false && /no speaker lines found/.test(String(svNotReg591.error || ''))
         && svPart591.ok === false && /no speaker lines found/.test(String(svPart591.error || '')),
       JSON.stringify({ unregistered: { ok: svNotReg591.ok, err: String(svNotReg591.error || '').slice(0, 120) }, part2: { ok: svPart591.ok, err: String(svPart591.error || '').slice(0, 120) } }));
@@ -18938,7 +18958,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // The rename is what crosses that boundary, and it is the next assertion, not a claim made before the save that
     // proves it. (An earlier draft of this block put a placeholder pin here; it is gone, because a pin that asserts a
     // file exists before the call that writes it is not a measurement.)
-    const svRenamed604 = await D604.post('/api/deepamp/batch_text_save', { name: 'diar renamed 604', content: DIAR604_TEXT, cast: ['tomboy1', 'tomboy2'] });
+    const svRenamed604 = await D604.post('/api/deepamp/batch_text_save', { name: 'diar renamed 604', content: DIAR604_TEXT, cast: ['voice1', 'voice2'] });
     const objRenamed604 = D604.bag.fsMap[TEXTS298 + '/diar renamed 604.json'] ? JSON.parse(D604.bag.fsMap[TEXTS298 + '/diar renamed 604.json']) : null;
     const plRenamed604 = await D604.plan({ model: 'moss_ttsd', file: TEXTS298 + '/diar renamed 604.json' });
     const ldRenamed604 = await D604.post('/api/deepamp/batch_text_load', { path: TEXTS298 + '/diar renamed 604.json' });
@@ -18947,23 +18967,23 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       script: objRenamed604 ? String(objRenamed604.script || '').slice(0, 90) : null,
       plan_ok: plRenamed604.ok, plan_cast: plRenamed604.cast, plan_parts: (plRenamed604.parts || []).length,
       load_script: String(ldRenamed604.script || '').slice(0, 90) }));
-    ok('T-604 (c): the rename onto registered voices is what makes a diar scene renderable — the saved file is keyed by tomboy1 / tomboy2, each line keeps the label it came from in renamed_from, the plan ACCEPTS that file with a two-voice cast, and loading it back answers NAME lines under the voices, not slot tags:',
-      svRenamed604.ok === true && svRenamed604.cast.join(',') === 'tomboy1,tomboy2'
-      && !!objRenamed604 && objRenamed604.cast.join(',') === 'tomboy1,tomboy2'
+    ok('T-604 (c): the rename onto registered voices is what makes a diar scene renderable — the saved file is keyed by voice1 / voice2, each line keeps the label it came from in renamed_from, the plan ACCEPTS that file with a two-voice cast, and loading it back answers NAME lines under the voices, not slot tags:',
+      svRenamed604.ok === true && svRenamed604.cast.join(',') === 'voice1,voice2'
+      && !!objRenamed604 && objRenamed604.cast.join(',') === 'voice1,voice2'
       && objRenamed604.dialogue.length === 3
-      && objRenamed604.dialogue[0].voice === 'tomboy1' && objRenamed604.dialogue[0].renamed_from === 'SPEAKER_00'
-      && objRenamed604.dialogue[1].voice === 'tomboy2' && objRenamed604.dialogue[1].renamed_from === 'SPEAKER_01'
-      && String(objRenamed604.script || '').indexOf('tomboy1: The bay is venting.') === 0
-      && plRenamed604.ok === true && plRenamed604.cast.join(',') === 'tomboy1,tomboy2' && (plRenamed604.parts || []).length >= 1
+      && objRenamed604.dialogue[0].voice === 'voice1' && objRenamed604.dialogue[0].renamed_from === 'SPEAKER_00'
+      && objRenamed604.dialogue[1].voice === 'voice2' && objRenamed604.dialogue[1].renamed_from === 'SPEAKER_01'
+      && String(objRenamed604.script || '').indexOf('voice1: The bay is venting.') === 0
+      && plRenamed604.ok === true && plRenamed604.cast.join(',') === 'voice1,voice2' && (plRenamed604.parts || []).length >= 1
       && (svRenamed604.speaker_kinds || []).map(function (k) { return k.name + ':' + k.registered_voice + ':' + k.voice_ok; }).join(',')
-        === 'tomboy1:true:true,tomboy2:true:true'
-      && String(ldRenamed604.script || '').indexOf('tomboy1: The bay is venting.') === 0,
+        === 'voice1:true:true,voice2:true:true'
+      && String(ldRenamed604.script || '').indexOf('voice1: The bay is venting.') === 0,
       JSON.stringify({ ok: svRenamed604.ok, cast: svRenamed604.cast, kinds: svRenamed604.speaker_kinds,
         script: String(objRenamed604 && objRenamed604.script || '').slice(0, 80), plan_ok: plRenamed604.ok, plan_cast: plRenamed604.cast }));
 
     // (d) the two shapes now agree about a turn that spans lines, and the round trip keeps every word.
     const svTagCont604 = await D604.post('/api/deepamp/batch_text_save', { name: 'tagged turn spans lines 604',
-      content: '[S1] Line one of a turn.\nthat turn keeps going here.\n[S2] The second speaker answers.', cast: ['tomboy1', 'tomboy2'] });
+      content: '[S1] Line one of a turn.\nthat turn keeps going here.\n[S2] The second speaker answers.', cast: ['voice1', 'voice2'] });
     const objTagCont604 = D604.bag.fsMap[TEXTS298 + '/tagged turn spans lines 604.json'] ? JSON.parse(D604.bag.fsMap[TEXTS298 + '/tagged turn spans lines 604.json']) : null;
     const ldTagCont604 = await D604.post('/api/deepamp/batch_text_load', { path: TEXTS298 + '/tagged turn spans lines 604.json' });
     const svTagContBack604 = await D604.post('/api/deepamp/batch_text_save', { name: 'tagged turn spans lines back 604',
@@ -18980,7 +19000,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && ldTagCont604.ok === true && ldTagCont604.line_count === 2
       && String(ldTagCont604.script || '').indexOf('that turn keeps going here') > 0
       && svTagContBack604.ok === true && svTagContBack604.line_count === 2
-      && svTagContBack604.cast.join(',') === 'tomboy1,tomboy2',
+      && svTagContBack604.cast.join(',') === 'voice1,voice2',
       JSON.stringify({ lines: svTagCont604.line_count, first_text: objTagCont604 ? String(objTagCont604.dialogue[0].text || '').slice(0, 80) : null,
         reload_lines: ldTagCont604.line_count, back_ok: svTagContBack604.ok, back_lines: svTagContBack604.line_count }));
 
@@ -18989,10 +19009,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // way the 2026-10-18 probe files in the texts store really are — dialogue text that BEGINS with its own marker.
     const LEF604 = TEXTS298 + '/leftover markers 604.json';
     D604.bag.fsMap[LEF604] = JSON.stringify({ schema_version: 3, kind: 'dialogue', title: 'leftover markers 604',
-      cast: ['tomboy1', 'tomboy2'], dialogue: [
-        { voice: 'tomboy1', text: '[S1] Report on the bay, with a leftover marker in front of my own line.' },
-        { voice: 'tomboy2', text: '[S2] Holding the seal, and mine too.' },
-        { voice: 'tomboy1', text: 'A line with no marker at all, and a [S2] in the middle of its sentence.' },
+      cast: ['voice1', 'voice2'], dialogue: [
+        { voice: 'voice1', text: '[S1] Report on the bay, with a leftover marker in front of my own line.' },
+        { voice: 'voice2', text: '[S2] Holding the seal, and mine too.' },
+        { voice: 'voice1', text: 'A line with no marker at all, and a [S2] in the middle of its sentence.' },
       ] }, null, 1);
     const dLeft604 = await D604.batch({ model: 'moss_ttsd', title: 'leftover markers 604', file: LEF604 });
     await tick(600);
@@ -19022,7 +19042,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         leading_marker_counts: leadingMarkers604, first_input: bodies604.length ? String(bodies604[0].input || '').slice(0, 130) : null }));
 
     // (f) the cast read says the same thing the file read says, in its own words.
-    const cp604 = await D604.post('/api/deepamp/cast_preview', { model: 'moss_ttsd', speakers: ['SPEAKER_00', 'tomboy1', 'Tom Paris'] });
+    const cp604 = await D604.post('/api/deepamp/cast_preview', { model: 'moss_ttsd', speakers: ['SPEAKER_00', 'voice1', 'Tom Paris'] });
     console.log('METRICS 604 (f) ' + JSON.stringify({ cast: (cp604.cast || []).map(function (c) { return { name: c.name, kind: c.kind, diar: c.diar_label, voice_ok: c.voice_ok, speaker: c.speaker, note: String(c.note || '').slice(0, 70) }; }),
       missing: cp604.missing }));
     ok('T-604 (f): cast_preview answers the speaker-side facts beside the voice-side kind, from the same classifier the loaders use — a diar label is marked as one and gets its own sentence (rename it, not "nothing this lane can clone"), a registered voice is not a diar label, and a human name says it is not a voice id at all:',
@@ -19030,7 +19050,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && cp604.cast[0].name === 'SPEAKER_00' && cp604.cast[0].diar_label === true && cp604.cast[0].speaker === true
       && cp604.cast[0].voice_ok === false && cp604.cast[0].kind === 'unknown'
       && /diar label/.test(String(cp604.cast[0].note || '')) && /Rename it onto a registered voice/.test(String(cp604.cast[0].note || ''))
-      && cp604.cast[1].name === 'tomboy1' && cp604.cast[1].diar_label === false && cp604.cast[1].kind === 'plugin_voice'
+      && cp604.cast[1].name === 'voice1' && cp604.cast[1].diar_label === false && cp604.cast[1].kind === 'plugin_voice'
       && cp604.cast[1].voice_ok === true
       && cp604.cast[2].name === 'Tom Paris' && cp604.cast[2].human_name === true && cp604.cast[2].voice_ok === false
       && /not a voice id either/.test(String(cp604.cast[2].note || ''))
@@ -19049,65 +19069,65 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const VOICE592 = function (n, dur) { return { ref_text: 'reference line ' + n, ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
       remote_wav: '', created: 1, source: 'test', ref_dur_s: dur }; };
     const SP592 = mk298({ probeDur: '22.8', silenceStderr: '[silencedetect @ 0x55aa] silence_start: 7.4\n[silencedetect @ 0x55aa] silence_end: 22.8 | silence_duration: 15.4\n',
-      fsSeed: { [STATE]: STATE592({ tomboy1: VOICE592('tomboy1', 22.8), tomboy2: VOICE592('tomboy2', 22.8) }) } });
-    const spProbe592 = await SP592.post('/api/deepamp/voice_speech_probe', { name: 'tomboy1' });
-    const spTom592 = spProbe592.voices && spProbe592.voices.tomboy1;
+      fsSeed: { [STATE]: STATE592({ voice1: VOICE592('voice1', 22.8), voice2: VOICE592('voice2', 22.8) }) } });
+    const spProbe592 = await SP592.post('/api/deepamp/voice_speech_probe', { name: 'voice1' });
+    const spTom592 = spProbe592.voices && spProbe592.voices.voice1;
     const spCmds592 = SP592.bag.shellCalls.filter(function (c) { return /silencedetect/.test(String(c)); });
     ok('T-581 5.4 the host measures a voice sample the way it measures a take - the same ffmpeg silencedetect at the same -45 dB / 0.5 s gate - and answers speech seconds against file seconds: a 22.8 s file whose one silence runs from 7.4 s to the end answers 7.4 s of speech, 15.4 s of silence, 15.4 s of tail',
       spProbe592.ok === true && spProbe592.probed === 1 && !!spTom592
         && spTom592.speech_s === 7.4 && spTom592.file_s === 22.8 && spTom592.silence_s === 15.4 && spTom592.tail_s === 15.4
         && spTom592.measured_now === true && spCmds592.length === 1
         && /silencedetect=noise=-45dB:d=0\.5/.test(spCmds592[0])
-        && new RegExp("-i '" + SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/voices/tomboy1\\.wav'").test(spCmds592[0])
+        && new RegExp("-i '" + SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/voices/voice1\\.wav'").test(spCmds592[0])
         && /-f null -$/.test(spCmds592[0]) && !/-delete/.test(spCmds592[0])
         && spProbe592.gate === '-45dB' && spProbe592.min_silence_s === 0.5,
-      JSON.stringify({ answer: { probed: spProbe592.probed, tomboy1: spTom592, gate: spProbe592.gate }, commands: spCmds592 }));
+      JSON.stringify({ answer: { probed: spProbe592.probed, voice1: spTom592, gate: spProbe592.gate }, commands: spCmds592 }));
     const regAfter592 = await SP592.get('/api/deepamp/voice_registry');
-    const rTom1 = regAfter592.voices.tomboy1, rTom2 = regAfter592.voices.tomboy2;
+    const rTom1 = regAfter592.voices.voice1, rTom2 = regAfter592.voices.voice2;
     ok('T-581 5.4 voice_registry carries the measurement for the voice that has one and says NOTHING about the voice that does not - an absent field means never measured, and it is deliberately not written as 0, because a stored 0 would read as measured-and-silent',
       rTom1.speech_s === 7.4 && rTom1.speech_file_s === 22.8 && rTom1.silence_s === 15.4 && rTom1.tail_s === 15.4 && rTom1.ref_dur_s === 22.8
         && Object.prototype.hasOwnProperty.call(rTom2, 'speech_s') === false
         && Object.prototype.hasOwnProperty.call(rTom2, 'speech_file_s') === false,
-      JSON.stringify({ tomboy1: { speech_s: rTom1.speech_s, file: rTom1.speech_file_s, ref: rTom1.ref_dur_s }, tomboy2_keys: Object.keys(rTom2) }));
-    const spAgain592 = await SP592.post('/api/deepamp/voice_speech_probe', { name: 'tomboy1' });
+      JSON.stringify({ voice1: { speech_s: rTom1.speech_s, file: rTom1.speech_file_s, ref: rTom1.ref_dur_s }, voice2_keys: Object.keys(rTom2) }));
+    const spAgain592 = await SP592.post('/api/deepamp/voice_speech_probe', { name: 'voice1' });
     ok('T-581 5.4 re-asking a measured voice is answered from the stored number and issues NO second ffmpeg run - counted from the shell log, not asserted from the code',
-      spAgain592.voices.tomboy1.measured_now === false && spAgain592.voices.tomboy1.speech_s === 7.4
+      spAgain592.voices.voice1.measured_now === false && spAgain592.voices.voice1.speech_s === 7.4
         && SP592.bag.shellCalls.filter(function (c) { return /silencedetect/.test(String(c)); }).length === 1,
-      JSON.stringify({ second_answer: spAgain592.voices.tomboy1, silencedetect_runs: SP592.bag.shellCalls.filter(function (c) { return /silencedetect/.test(String(c)); }).length }));
+      JSON.stringify({ second_answer: spAgain592.voices.voice1, silencedetect_runs: SP592.bag.shellCalls.filter(function (c) { return /silencedetect/.test(String(c)); }).length }));
     const spAll592 = await SP592.post('/api/deepamp/voice_speech_probe', { all: true });
     const spCap592 = await SP592.post('/api/deepamp/voice_speech_probe', { all: true, cap: 1 });
     const spBad592 = await SP592.post('/api/deepamp/voice_speech_probe', { name: 'nosuchvoice' });
     const spNone592 = await SP592.post('/api/deepamp/voice_speech_probe', {});
     const spGet592 = await call(SP592.api, '/api/deepamp/voice_speech_probe', 'GET');
     ok('T-581 5.4 the verb shape: POST only (GET is refused with the plugin method refusal), a name the registry does not hold is refused, a call that names nothing is refused, and a bulk probe is capped - all:true here measured both voices, cap:1 measured one',
-      spAll592.probed === 2 && spCap592.probed === 1 && Object.keys(spCap592.voices).join(',') === 'tomboy1'
+      spAll592.probed === 2 && spCap592.probed === 1 && Object.keys(spCap592.voices).join(',') === 'voice1'
         && spBad592.ok === false && /not a voice this registry holds/.test(String(spBad592.error || ''))
         && spNone592.ok === false && /all:true is required/.test(String(spNone592.error || ''))
         && spGet592.code === 405 && /method not allowed/.test(String(spGet592.body || '')),
       JSON.stringify({ all: spAll592.probed, cap1: spCap592.probed, cap1_voices: Object.keys(spCap592.voices), bad: spBad592.error, none: spNone592.error, get_code: spGet592.code }));
     const SP0592 = mk298({ probeDur: '10.16', silenceStderr: '[silencedetect @ 0x55aa] silence_start: 0\n[silencedetect @ 0x55aa] silence_end: 10.16 | silence_duration: 10.16\n',
-      fsSeed: { [STATE]: STATE592({ tomboy1: VOICE592('tomboy1', 10.16), tomboy2: VOICE592('tomboy2', 10.16) }) } });
-    const spZero592 = await SP0592.post('/api/deepamp/voice_speech_probe', { name: 'tomboy1' });
+      fsSeed: { [STATE]: STATE592({ voice1: VOICE592('voice1', 10.16), voice2: VOICE592('voice2', 10.16) }) } });
+    const spZero592 = await SP0592.post('/api/deepamp/voice_speech_probe', { name: 'voice1' });
     const regZero592 = await SP0592.get('/api/deepamp/voice_registry');
     // Measured on the first run of this pin, and it was my expectation that was wrong, not the plugin: every
     // measurement in this plugin is rounded to a tenth of a second (Math.round(x * 10) / 10), so a 10.16 s file
     // answers 10.2. The claim - a silent sample answers 0 and is stored as 0, not left out - holds either way.
     ok('T-583 8.4 the bijan shape is a MEASUREMENT and not an absence: a file that is silent end to end answers speech_s 0 with the whole file as tail, and voice_registry then answers 0 rather than leaving the field out (lengths are reported to a tenth of a second, so 10.16 s answers 10.2)',
-      spZero592.voices.tomboy1.speech_s === 0 && spZero592.voices.tomboy1.silence_s === 10.2 && spZero592.voices.tomboy1.tail_s === 10.2
-        && regZero592.voices.tomboy1.speech_s === 0 && regZero592.voices.tomboy1.speech_file_s === 10.2,
-      JSON.stringify({ probe: spZero592.voices.tomboy1, registry: { speech_s: regZero592.voices.tomboy1.speech_s, file: regZero592.voices.tomboy1.speech_file_s } }));
+      spZero592.voices.voice1.speech_s === 0 && spZero592.voices.voice1.silence_s === 10.2 && spZero592.voices.voice1.tail_s === 10.2
+        && regZero592.voices.voice1.speech_s === 0 && regZero592.voices.voice1.speech_file_s === 10.2,
+      JSON.stringify({ probe: spZero592.voices.voice1, registry: { speech_s: regZero592.voices.voice1.speech_s, file: regZero592.voices.voice1.speech_file_s } }));
     await tick(120);
     const savedSp592 = JSON.parse(SP592.bag.fsMap[STATE] || '{}');
     ok('T-581 5.4 the measurement is written onto the voice entity in the state this host saves (both voices this fixture probed carry it, with the silence and the file length behind it)',
-      !!(savedSp592 && savedSp592.voices && savedSp592.voices.tomboy1)
-        && savedSp592.voices.tomboy1.speech_s === 7.4 && savedSp592.voices.tomboy1.speech_file_s === 22.8
-        && savedSp592.voices.tomboy1.silence_s === 15.4 && savedSp592.voices.tomboy1.tail_s === 15.4
-        && savedSp592.voices.tomboy2.speech_s === 7.4,
-      JSON.stringify({ tomboy1: savedSp592.voices && savedSp592.voices.tomboy1, tomboy2_speech_s: savedSp592.voices && savedSp592.voices.tomboy2 && savedSp592.voices.tomboy2.speech_s }));
+      !!(savedSp592 && savedSp592.voices && savedSp592.voices.voice1)
+        && savedSp592.voices.voice1.speech_s === 7.4 && savedSp592.voices.voice1.speech_file_s === 22.8
+        && savedSp592.voices.voice1.silence_s === 15.4 && savedSp592.voices.voice1.tail_s === 15.4
+        && savedSp592.voices.voice2.speech_s === 7.4,
+      JSON.stringify({ voice1: savedSp592.voices && savedSp592.voices.voice1, voice2_speech_s: savedSp592.voices && savedSp592.voices.voice2 && savedSp592.voices.voice2.speech_s }));
     // RE-POINTED 2026-10-19, and the reason is recorded rather than hidden. The first version of this pin booted a
     // SECOND host from the state the first one saved and asked it for the registry. It answers {"ok":true,"voices":{}}
     // - an empty registry - even though the saved state handed to it holds both voices with their full fields
-    // (saved_voice_keys ["tomboy1","tomboy2"], saved_tomboy1_keys ref_text/ref_wav/remote_wav/...). The claim about a
+    // (saved_voice_keys ["voice1","voice2"], saved_voice1_keys ref_text/ref_wav/remote_wav/...). The claim about a
     // restart is true in the plugin and this fixture cannot carry it: a host seeded through fsSeed does not end up
     // with a registry. That is a defect in the test fixture, not in the plugin, and it matters beyond this pin because
     // 17 suites boot hosts through this fixture. It is opened as its own card (T-593) instead of being patched away
@@ -19115,12 +19135,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // which already holds the numbers issues no silencedetect command for them.
     const spLog592 = SP592.bag.shellCalls.filter(function (c) { return /silencedetect/.test(String(c)); });
     ok('T-581 5.4 what this fixture can actually prove: the state this host saved carries the triple for both voices it probed, and after the probe this host has issued exactly one silencedetect per probed voice - re-asking a voice that already carries the numbers adds none',
-      savedSp592.voices.tomboy1.speech_s === 7.4 && savedSp592.voices.tomboy1.speech_file_s === 22.8
-        && savedSp592.voices.tomboy1.silence_s === 15.4 && savedSp592.voices.tomboy1.tail_s === 15.4
-        && savedSp592.voices.tomboy2.speech_s === 7.4 && savedSp592.voices.tomboy2.speech_file_s === 22.8
+      savedSp592.voices.voice1.speech_s === 7.4 && savedSp592.voices.voice1.speech_file_s === 22.8
+        && savedSp592.voices.voice1.silence_s === 15.4 && savedSp592.voices.voice1.tail_s === 15.4
+        && savedSp592.voices.voice2.speech_s === 7.4 && savedSp592.voices.voice2.speech_file_s === 22.8
         && spLog592.length === 2,
-      JSON.stringify({ silencedetect_runs: spLog592.length, saved_tomboy1: savedSp592.voices.tomboy1,
-        saved_tomboy2_speech: savedSp592.voices.tomboy2.speech_s }));
+      JSON.stringify({ silencedetect_runs: spLog592.length, saved_voice1: savedSp592.voices.voice1,
+        saved_voice2_speech: savedSp592.voices.voice2.speech_s }));
     const SPBOOT592 = mk298({ probeDur: '22.8', silenceStderr: '[silencedetect @ 0x55aa] silence_start: 7.4\n[silencedetect @ 0x55aa] silence_end: 22.8 | silence_duration: 15.4\n',
       fsSeed: { [STATE]: SP592.bag.fsMap[STATE] } });
     const regBoot592 = await SPBOOT592.get('/api/deepamp/voice_registry');
@@ -19134,10 +19154,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const bootV593 = regBoot592.voices || {};
     const bootFfmpeg593 = SPBOOT592.bag.shellCalls.filter(function (c) { return /silencedetect|ffprobe/.test(String(c)); });
     ok('T-593 the claim the fixture could not carry until its boot settled: a host booted from the state the plugin itself saved answers BOTH voices with the speech numbers that state carries - speech_s, speech_file_s, silence_s, tail_s, ref_dur_s - a restart restores them, it does not lose them',
-      Object.keys(bootV593).length === 2 && ['tomboy1', 'tomboy2'].every(function (n) {
+      Object.keys(bootV593).length === 2 && ['voice1', 'voice2'].every(function (n) {
         return bootV593[n] && bootV593[n].speech_s === 7.4 && bootV593[n].speech_file_s === 22.8
           && bootV593[n].silence_s === 15.4 && bootV593[n].tail_s === 15.4 && bootV593[n].ref_dur_s === 22.8; }),
-      JSON.stringify({ boot_keys: Object.keys(bootV593), tomboy1: bootV593.tomboy1, tomboy2: bootV593.tomboy2 }));
+      JSON.stringify({ boot_keys: Object.keys(bootV593), voice1: bootV593.voice1, voice2: bootV593.voice2 }));
     ok('T-593 a restart costs no ffmpeg for a number the plugin already holds: the host booted from that state issued neither silencedetect nor ffprobe during its boot, and asking voice_speech_probe on it answers both voices from what it restored, with measured_now:false and still no silencedetect run',
       bootFfmpeg593.length === 0,
       JSON.stringify({ boot_silencedetect_or_ffprobe_runs: bootFfmpeg593.length,
@@ -19145,11 +19165,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const probeBoot593 = await SPBOOT592.post('/api/deepamp/voice_speech_probe', { all: true });
     const probeRuns593 = SPBOOT592.bag.shellCalls.filter(function (c) { return /silencedetect/.test(String(c)); });
     console.log('METRICS 593 (restart) ' + JSON.stringify({ ok: probeBoot593.ok, probed: probeBoot593.probed,
-      answers: Object.keys(probeBoot593.voices || {}), measured_now: ['tomboy1', 'tomboy2'].map(function (n) { return probeBoot593.voices && probeBoot593.voices[n] && probeBoot593.voices[n].measured_now; }),
+      answers: Object.keys(probeBoot593.voices || {}), measured_now: ['voice1', 'voice2'].map(function (n) { return probeBoot593.voices && probeBoot593.voices[n] && probeBoot593.voices[n].measured_now; }),
       silencedetect_runs_after: probeRuns593.length }));
     ok('T-593 the same claim read through the probe verb: on the restarted host voice_speech_probe answers both voices with the stored numbers and measured_now:false, and the host has still issued zero silencedetect commands - the number survives the restart, so the probe has nothing to measure',
       probeBoot593.ok === true && probeRuns593.length === 0
-        && ['tomboy1', 'tomboy2'].every(function (n) {
+        && ['voice1', 'voice2'].every(function (n) {
           return probeBoot593.voices && probeBoot593.voices[n] && probeBoot593.voices[n].speech_s === 7.4
             && probeBoot593.voices[n].measured_now === false; }),
       JSON.stringify({ probed: probeBoot593.probed, runs: probeRuns593.length,
@@ -19168,9 +19188,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       rawAsk593.ok === true && Object.keys(rawAsk593.voices || {}).length === 0 && Object.keys(bootV593).length === 2,
       JSON.stringify({ raw_answer_head: JSON.stringify(rawAsk593).slice(0, 120), settled_keys: Object.keys(bootV593),
         seed_voice_keys: Object.keys(((JSON.parse(SP592.bag.fsMap[STATE] || '{}')).voices) || {}) }));
-const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { speech_s: -3, speech_file_s: 22.8 }),
-      tomboy2: Object.assign(VOICE592('tomboy2', 22.8), { speech_s: 4.2 }),
-      tomboy9: Object.assign(VOICE592('tomboy9', 22.8), { speech_s: 9.9, speech_file_s: 22.8, silence_s: 12.9, tail_s: 'not a number' }) };
+const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { speech_s: -3, speech_file_s: 22.8 }),
+      voice2: Object.assign(VOICE592('voice2', 22.8), { speech_s: 4.2 }),
+      voice9: Object.assign(VOICE592('voice9', 22.8), { speech_s: 9.9, speech_file_s: 22.8, silence_s: 12.9, tail_s: 'not a number' }) };
     const SPBAD592 = mk298({ probeDur: '22.8', fsSeed: { [STATE]: STATE592(smuggleVoices592) } });
     const regSmug592 = await SPBAD592.get('/api/deepamp/voice_registry');
     const smugV592 = (regSmug592 && regSmug592.voices) || {};
@@ -19183,17 +19203,17 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // with no speech_file_s behind it goes; a tail_s that is not a number goes, and the three numbers beside it stay.
     const hasKey593 = function (o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); };
     console.log('METRICS 581-5.4 (settled smuggle boot) ' + JSON.stringify({ keys: Object.keys(smugV592),
-      tomboy1: smugV592.tomboy1, tomboy2: smugV592.tomboy2, tomboy9: smugV592.tomboy9 }));
+      voice1: smugV592.voice1, voice2: smugV592.voice2, voice9: smugV592.voice9 }));
     ok('T-581 5.4 measured: a state whose voice carries a value the probe could not have produced loses exactly that value and nothing else - a negative speech_s is dropped while the file length behind it is kept, a speech_s with no speech_file_s behind it is dropped, a tail_s that is not a number is dropped while speech_s / speech_file_s / silence_s stay - and every voice in the block is restored',
-      Object.keys(smugV592).length === 3 && ['tomboy1', 'tomboy2', 'tomboy9'].every(function (n) { return !!smugV592[n]; })
-        && !hasSp592('tomboy1') && smugV592.tomboy1.speech_file_s === 22.8 && smugV592.tomboy1.ref_dur_s === 22.8
-        && !hasSp592('tomboy2') && !hasKey593(smugV592.tomboy2, 'speech_file_s')
-        && smugV592.tomboy9.speech_s === 9.9 && smugV592.tomboy9.speech_file_s === 22.8 && smugV592.tomboy9.silence_s === 12.9
-        && !hasKey593(smugV592.tomboy9, 'tail_s')
-        && Object.keys(regAfter592.voices || {}).length === 2 && regAfter592.voices.tomboy1.speech_s === 7.4,
-      JSON.stringify({ smuggle_tomboy1: smugV592.tomboy1, smuggle_tomboy2: smugV592.tomboy2, smuggle_tomboy9: smugV592.tomboy9,
+      Object.keys(smugV592).length === 3 && ['voice1', 'voice2', 'voice9'].every(function (n) { return !!smugV592[n]; })
+        && !hasSp592('voice1') && smugV592.voice1.speech_file_s === 22.8 && smugV592.voice1.ref_dur_s === 22.8
+        && !hasSp592('voice2') && !hasKey593(smugV592.voice2, 'speech_file_s')
+        && smugV592.voice9.speech_s === 9.9 && smugV592.voice9.speech_file_s === 22.8 && smugV592.voice9.silence_s === 12.9
+        && !hasKey593(smugV592.voice9, 'tail_s')
+        && Object.keys(regAfter592.voices || {}).length === 2 && regAfter592.voices.voice1.speech_s === 7.4,
+      JSON.stringify({ smuggle_voice1: smugV592.voice1, smuggle_voice2: smugV592.voice2, smuggle_voice9: smugV592.voice9,
         smuggle_seed_keys: Object.keys(JSON.parse(SPBAD592.bag.fsMap[STATE] || '{}').voices || {}),
-        clean_registry_keys: Object.keys(regAfter592.voices || {}), clean_tomboy1_keys: Object.keys((regAfter592.voices || {}).tomboy1 || {}) }));
+        clean_registry_keys: Object.keys(regAfter592.voices || {}), clean_voice1_keys: Object.keys((regAfter592.voices || {}).voice1 || {}) }));
     const SRC592 = require('fs').readFileSync(LIB, 'utf8');
     var regBranchRaw592 = SRC592.slice(SRC592.indexOf("if (parts[0] === 'voice_registry')"), SRC592.indexOf("if (parts[0] === 'voice_speech_probe')"));
     // Measured while writing this pin: that branch's own comment names probeVoiceSpeech592 in order to say the route
@@ -19472,7 +19492,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // (f) tagged files: a tag is not a speaker.
     T298.bag.fsMap[TEXTS298 + '/tagged.md'] = TAGGED_MD;
     const tgBad = await T298.get('/api/deepamp/batch_text_load?path=' + encodeURIComponent(TEXTS298 + '/tagged.md'));
-    const tgOk = await T298.post('/api/deepamp/batch_text_load', { path: TEXTS298 + '/tagged.md', cast: ['tomboy1', 'tomboy2'] });
+    const tgOk = await T298.post('/api/deepamp/batch_text_load', { path: TEXTS298 + '/tagged.md', cast: ['voice1', 'voice2'] });
     console.log('METRICS 298 (f) ' + JSON.stringify({ refused: String(tgBad.error || '').slice(0, 110),
       mapped: (tgOk.lines || []).map(function (l) { return l.voice; }), warn: tgOk.warnings }));
     ok('T-298 (f): a file that tags [S1] [S2] but names NOBODY is refused — a cast of "S1, S2" is not a voice anyone owns, and naming the speakers is the user’s job, not the loader’s guess:',
@@ -19486,12 +19506,12 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       // the texts store on 2026-10-18 carry exactly that shape, and T-604 (e) below measures an engine request body
       // and pins one marker per line). Everything else this pin claims is asserted unchanged: the tag-order mapping,
       // the refusal of a cast too short to cover the tags, and the warning naming which tag got which name.
-      tgOk.ok === true && tgOk.lines.map(function (l) { return l.voice; }).join(',') === 'tomboy1,tomboy2,tomboy1'
+      tgOk.ok === true && tgOk.lines.map(function (l) { return l.voice; }).join(',') === 'voice1,voice2,voice1'
       && tgOk.lines[0].text.indexOf('[S1]') < 0 && /^Line one of a file/.test(String(tgOk.lines[0].text || ''))
-      && tgOk.warnings.some(function (w) { return /\[S1\]=tomboy1/.test(w); })
+      && tgOk.warnings.some(function (w) { return /\[S1\]=voice1/.test(w); })
       && (tgOk.speaker_kinds || []).map(function (k) { return k.name + ':' + k.registered_voice + ':' + k.voice_ok; }).join(',')
-        === 'tomboy1:true:true,tomboy2:true:true'
-      && (await T298.post('/api/deepamp/batch_text_load', { path: TEXTS298 + '/tagged.md', cast: ['tomboy1'] })).ok === false,
+        === 'voice1:true:true,voice2:true:true'
+      && (await T298.post('/api/deepamp/batch_text_load', { path: TEXTS298 + '/tagged.md', cast: ['voice1'] })).ok === false,
       { mapped: tgOk.lines.map(function (l) { return l.voice; }), first_text: String(tgOk.lines[0].text || '').slice(0, 40),
         warn: tgOk.warnings, kinds: tgOk.speaker_kinds });
 
@@ -19660,14 +19680,14 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       { seeded_at: idxSeeded572, first_flood_at: idxFirstFlood572, roots: floodList572.roots });
 
     // (i) convert a .md into the canonical shape, and rename the cast one-to-one.
-    const conv = await T298.post('/api/deepamp/batch_text_save', { name: 'shuttle two canonical', from_path: mdPath, cast: ['tomboy1', 'tomboy2', 'tomboy1'] });
-    const convBad = await T298.post('/api/deepamp/batch_text_save', { name: 'shuttle two wrong cast', from_path: mdPath, cast: ['tomboy1'] });
+    const conv = await T298.post('/api/deepamp/batch_text_save', { name: 'shuttle two canonical', from_path: mdPath, cast: ['voice1', 'voice2', 'voice1'] });
+    const convBad = await T298.post('/api/deepamp/batch_text_save', { name: 'shuttle two wrong cast', from_path: mdPath, cast: ['voice1'] });
     console.log('METRICS 298 (i) ' + JSON.stringify({ ok: conv.ok, cast: conv.cast, fmt: conv.format_detected,
       renamed: JSON.parse(T298.bag.fsMap[TEXTS298 + '/shuttle two canonical.json'] || '{}').dialogue,
       refused: String(convBad.error || '').slice(0, 100) }));
     ok('T-298 (i): a .md already under a root can be converted into the canonical shape under a new name (from_path), and author names can be renamed onto registered voices ONLY one-to-one in the order the file introduces them — a cast that does not match the count is refused instead of putting a line on the wrong mouth:',
       conv.ok === true && conv.format_detected === 'author'
-      && JSON.parse(T298.bag.fsMap[TEXTS298 + '/shuttle two canonical.json']).dialogue.map(function (l) { return l.voice; }).join(',') === 'tomboy1,tomboy2,tomboy1'
+      && JSON.parse(T298.bag.fsMap[TEXTS298 + '/shuttle two canonical.json']).dialogue.map(function (l) { return l.voice; }).join(',') === 'voice1,voice2,voice1'
       && convBad.ok === false && /one-to-one/.test(String(convBad.error || '')),
       { cast: conv.cast, refused: String(convBad.error || '').slice(0, 120) });
 
@@ -19676,7 +19696,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     await tick(40);
     const rp = await T298.plan({ model: 'moss_ttsd', file: TEXTS298 + '/shuttle two canonical.json' });
     ok('T-298 / T-266 (j): the file this plugin saved is a file the composer can plan from — the saved cast and lines come back as the plan, which is the round trip upload -> save -> plan -> dispatch:',
-      rp.ok === true && rp.dry_run === true && rp.cast.join(',') === 'tomboy1,tomboy2'
+      rp.ok === true && rp.dry_run === true && rp.cast.join(',') === 'voice1,voice2'
       && rp.script_chars > 0 && (rp.parts || []).length >= 1 && (await T298.rows()).length === 0,
       { cast: rp.cast, chars: rp.script_chars, parts: (rp.parts || []).length });
 
@@ -19715,7 +19735,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       && /dialogue: parsed\.lines\.map/.test(SRC298) && /script: batchScript585\(parsed\.lines\)/.test(SRC298),
       null);
     // (m) T-297: the cast editor's read-only question — names in, names out, never a path.
-    const cvMix = await T298.post('/api/deepamp/cast_preview', { model: 'pocket_tts_en_q8', speakers: ['tomboy1', 'alba', 'nobody_here'] });
+    const cvMix = await T298.post('/api/deepamp/cast_preview', { model: 'pocket_tts_en_q8', speakers: ['voice1', 'alba', 'nobody_here'] });
     const cvDlg = await T298.post('/api/deepamp/cast_preview', { model: 'moss_ttsd', dialogue: scene298 });
     const cvBig = await T298.post('/api/deepamp/cast_preview', { model: 'moss_ttsd', speakers: ['a', 'b', 'c', 'd', 'e', 'f'] });
     const cvNone = await T298.post('/api/deepamp/cast_preview', { model: 'moss_ttsd' });
@@ -19740,7 +19760,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
       && /answers no path/.test(String(cvMix.note || '')),
       { leak_check: new RegExp("\\.wav|" + SUITE_RE(SUITE_HOME) + "|ref_wav").test(cvJson) });
     ok('T-297 (m): a dialogue array works as input and the cast is the names in ORDER OF FIRST APPEARANCE (the order the scene introduces them, which is also the order a cast rename has to follow); a cast over the 5-voice ceiling is said rather than silently clamped:',
-      cvDlg.ok === true && cvDlg.cast.map(function (c) { return c.name; }).join(',') === 'tomboy1,tomboy2'
+      cvDlg.ok === true && cvDlg.cast.map(function (c) { return c.name; }).join(',') === 'voice1,voice2'
       && cvDlg.cast_size === 2 && cvBig.cast_size === 6 && cvBig.cast_over_ceiling === true && cvBig.cast_max === 5,
       { dlg: cvDlg.cast.map(function (c) { return c.name; }), big: cvBig.cast_size });
     ok('T-297 (m): a cast with nothing in it is refused, an unsafe model name is refused at the route, and the verb answers 405 to a GET:',
@@ -20173,10 +20193,10 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // A THREE-voice scene on purpose: the dynamic default would be 3, so a plan that answers 2 proves
     // the file's number is what the split ran on, not a coincidence with the cast count.
     const lineD = function (tag, n) { return tag + ' line ' + n + ' of the declared-fields scene, long enough to make each part a real slice of script.'; };
-    const castD = ['tomboy1', 'tomboy2', 'bijan_001'];
+    const castD = ['voice1', 'voice2', 'bijan_001'];
     const dialogueD = [
-      { name: 'tomboy1', text: lineD('[S1]', 1) }, { name: 'tomboy2', text: lineD('[S2]', 2) },
-      { name: 'bijan_001', text: lineD('[S3]', 3) }, { name: 'tomboy1', text: lineD('[S1]', 4) },
+      { name: 'voice1', text: lineD('[S1]', 1) }, { name: 'voice2', text: lineD('[S2]', 2) },
+      { name: 'bijan_001', text: lineD('[S3]', 3) }, { name: 'voice1', text: lineD('[S1]', 4) },
     ];
     const sceneFile = function (cfg) {
       return JSON.stringify({ scene_config: Object.assign({ title: 'declared fields scene' }, cfg || {}), dialogue: dialogueD });
@@ -20184,8 +20204,8 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const itemsFile = function (cfg) {
       return JSON.stringify({ batch_config: Object.assign({ title: 'items shape scene' }, cfg || {}),
         items: [
-          { name: 'tomboy1', text: lineD('[S1]', 1) }, { name: 'tomboy2', text: lineD('[S2]', 2) },
-          { name: 'bijan_001', text: lineD('[S3]', 3) }, { name: 'tomboy1', text: lineD('[S1]', 4) },
+          { name: 'voice1', text: lineD('[S1]', 1) }, { name: 'voice2', text: lineD('[S2]', 2) },
+          { name: 'bijan_001', text: lineD('[S3]', 3) }, { name: 'voice1', text: lineD('[S1]', 4) },
         ] });
     };
     const vseedD = {};
@@ -20208,7 +20228,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
         voicesPayload: { voices: castD },
         fsSeed: Object.assign({
           [STATE]: JSON.stringify(seed),
-          [`${SUITE_STORE}/voices/tomboy1.wav`]: 'RIFFfake', [`${SUITE_STORE}/voices/tomboy2.wav`]: 'RIFFfake',
+          [`${SUITE_STORE}/voices/voice1.wav`]: 'RIFFfake', [`${SUITE_STORE}/voices/voice2.wav`]: 'RIFFfake',
           [`${SUITE_STORE}/voices/bijan_001.wav`]: 'RIFFfake',
         }, files || {}),
       });
@@ -23966,7 +23986,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
   const PREDOC596 = JSON.stringify({ schema_version: 3, saved_at: '2026-10-21T00:00:00.000Z', saved_by: 'deepamp batch_text_save',
     kind: 'preset', title: 'quick house', preset_for: 'gen', prompt: 'deep house with e-guitar riffs, 110 bpm' }, null, 1);
   const DLGDOC596 = JSON.stringify({ schema_version: 3, saved_at: '2026-10-21T00:00:00.000Z', saved_by: 'deepamp batch_text_save',
-    kind: 'dialogue', title: 'a dialogue', cast: ['tomboy1'], dialogue: [{ voice: 'tomboy1', text: 'hello there' }], script: 'hello there' }, null, 1);
+    kind: 'dialogue', title: 'a dialogue', cast: ['voice1'], dialogue: [{ voice: 'voice1', text: 'hello there' }], script: 'hello there' }, null, 1);
   const SEED596 = {};
   SEED596[PRE596] = PREDOC596;
   SEED596[PRE2596] = PREDOC596;
@@ -24368,9 +24388,9 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     const L633 = function (t, v) { return { voice: v, text: t }; };
     const FILL633 = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefgh';
     const SCENE633 = [
-      L633('Data line one of the switch test scene, long enough to matter. ' + FILL633, 'tomboy1'),
-      L633('Worf line two of the switch test scene, also long enough to matter. ' + FILL633, 'tomboy2'),
-      L633('Data line three of the switch test scene, and the last one here. ' + FILL633, 'tomboy1'),
+      L633('Data line one of the switch test scene, long enough to matter. ' + FILL633, 'voice1'),
+      L633('Worf line two of the switch test scene, also long enough to matter. ' + FILL633, 'voice2'),
+      L633('Data line three of the switch test scene, and the last one here. ' + FILL633, 'voice1'),
     ];
     const brief633 = function (parts) {
       return parts.map(function (p) { return { part: p.index, lines: p.lines, cast: p.cast.length, est: p.est_seconds,
@@ -24414,14 +24434,14 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     ] };
     const mk633 = function (opts) {
       const v633 = {};
-      ['tomboy1', 'tomboy2', 'tomboy3'].forEach(function (n, i) {
+      ['voice1', 'voice2', 'voice3'].forEach(function (n, i) {
         v633[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
       const seed = { version: 3, endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' } },
         counter: 0, playlist: [], voices: v633 };
       const X = makeCtx(Object.assign({ fastTimers: true, modelsPayload: WIRE633,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2', 'tomboy3'] },
+        voicesPayload: { voices: ['voice1', 'voice2', 'voice3'] },
         fsSeed: Object.assign({ [STATE]: JSON.stringify(seed) }, (opts && opts.fsSeed) || {}) }, opts || {}));
       mod.apply(X.ctx);
       X.api = X.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler;
@@ -25788,7 +25808,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     ] };
     const seed657 = function (modelsOfE1) {
       const v = {};
-      ['tomboy1', 'tomboy2'].forEach(function (n, i) {
+      ['voice1', 'voice2'].forEach(function (n, i) {
         v[n] = { ref_text: 'reference line ' + (i + 1), ref_wav: `${SUITE_STORE}/voices/` + n + '.wav',
           remote_wav: '', created: 1, source: 'test', ref_dur_s: 6 };
       });
@@ -25799,7 +25819,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     };
     const mk657 = function (modelsOfE1) {
       const X = makeCtx({ fastTimers: true, modelsPayload: WIRE657, capabilityPage: PAGE657,
-        voicesPayload: { voices: ['tomboy1', 'tomboy2'] },
+        voicesPayload: { voices: ['voice1', 'voice2'] },
         fsSeed: { [STATE]: JSON.stringify(seed657(modelsOfE1)) } });
       mod.apply(X.ctx);
       X.api = X.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler;
@@ -25820,7 +25840,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // "speakers supplied on a model that does not take voice_samples" with family "" and sent a person chasing
     // the cast. Now the sentence names the slot and the reason, and says out loud that the speakers were not it.
     const A657 = mk657(['kokoro_tts']);
-    const ares = await A657.tts({ model: 'moss_ttsd_q4_k', speakers: ['tomboy1', 'tomboy2'], endpoint_id: 'e-1' });
+    const ares = await A657.tts({ model: 'moss_ttsd_q4_k', speakers: ['voice1', 'voice2'], endpoint_id: 'e-1' });
     const aev = refusals657(A657.bag);
     ok('T-657 (a): a pinned dispatch of a model the pinned slot does not serve is refused with the slot named and the catalog as the reason',
       ares.ok === false && /model moss_ttsd_q4_k e-1 \(http:\/\/cpu2\.test:8963\) does not serve model moss_ttsd_q4_k/.test(ares.error || '')
@@ -25837,7 +25857,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // asked. It names the registered slot that answered and says nothing about the primary, because the
     // primary has no catalog answer to ask - a claim about it would be invented.
     const B657 = mk657(['kokoro_tts']);
-    const bres = await B657.tts({ model: 'moss_ttsd_q4_k', speakers: ['tomboy1', 'tomboy2'] });
+    const bres = await B657.tts({ model: 'moss_ttsd_q4_k', speakers: ['voice1', 'voice2'] });
     ok('T-657 (b): an unpinned dispatch of a model NO answering slot of the lane lists is refused with the lane as the subject, and it names only the slots that were really asked',
       bres.ok === false && /no slot of the tts lane lists model moss_ttsd_q4_k/.test(bres.error || '')
       && /1 registered slot\(s\) were asked and none names it \(e-1 answered engine\)/.test(bres.error || '')
@@ -25851,7 +25871,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // allowed to state.
     const B2_657 = mk657(['kokoro_tts']);
     await B2_657.readPrimary();
-    const b2res = await B2_657.tts({ model: 'moss_ttsd_q4_k', speakers: ['tomboy1', 'tomboy2'] });
+    const b2res = await B2_657.tts({ model: 'moss_ttsd_q4_k', speakers: ['voice1', 'voice2'] });
     ok('T-657 (b2): once the primary has been read, the same unpinned refusal names the primary among the slots that were asked',
       b2res.ok === false && /no slot of the tts lane lists model moss_ttsd_q4_k/.test(b2res.error || '')
       && /the primary and 1 registered slot\(s\) were asked and none names it/.test(b2res.error || ''),
@@ -25863,7 +25883,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // that was already right.
     const C657 = mk657(['kokoro_tts']);
     await C657.readPrimary();
-    const cres = await C657.tts({ model: 'kokoro_tts', speakers: ['tomboy1', 'tomboy2'], endpoint_id: 'e-1' });
+    const cres = await C657.tts({ model: 'kokoro_tts', speakers: ['voice1', 'voice2'], endpoint_id: 'e-1' });
     const cev = refusals657(C657.bag);
     ok('T-657 (c): a model the slot lists and whose shape is known to be a non-samples_only family still gets the original cast sentence, unchanged',
       cres.ok === false && cres.error === 'speakers is only valid on a voice_samples family (moss_ttsd) — model kokoro_tts does not take voice_samples'
@@ -25875,7 +25895,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // (d) The slot lists the model but this lane has no capability shape cached for it. That is neither fact, and
     // the sentence says which one is missing and what to press.
     const D657 = mk657(['kokoro_tts', 'shape_missing_model']);
-    const dres = await D657.tts({ model: 'shape_missing_model', speakers: ['tomboy1', 'tomboy2'], endpoint_id: 'e-1' });
+    const dres = await D657.tts({ model: 'shape_missing_model', speakers: ['voice1', 'voice2'], endpoint_id: 'e-1' });
     ok('T-657 (d): when the slot lists the model and only the lane\'s cached shape is missing, the refusal says the shape is missing and names the read that fixes it',
       dres.ok === false && /no capability shape for model shape_missing_model/.test(dres.error || '')
       && /read that slot \(read now\) and ask again/.test(dres.error || '')
@@ -25887,7 +25907,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     // (e) The refusal is still a refusal: no row was created by any of the four presses, and no engine call was
     // paid for beyond the catalog reads the plugin already owes.
     const E657 = mk657(['kokoro_tts']);
-    const eres = await E657.tts({ model: 'moss_ttsd_q4_k', speakers: ['tomboy1', 'tomboy2'], endpoint_id: 'e-1' });
+    const eres = await E657.tts({ model: 'moss_ttsd_q4_k', speakers: ['voice1', 'voice2'], endpoint_id: 'e-1' });
     const eRows = JSON.parse((await call(E657.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).body).items;
     ok('T-657 contract: the wording fix refuses at the same place it always refused - no phantom row, no id burned, no engine call beyond the catalog read',
       eres.ok === false && eRows.length === 0
@@ -26747,7 +26767,7 @@ const smuggleVoices592 = { tomboy1: Object.assign(VOICE592('tomboy1', 22.8), { s
     && agStatus716.json.auto_gen.started_rows.indexOf('ap-9001') >= 0 && agStatus716.json.auto_gen.started_count === 2
     && agStatus716.json.auto_gen.source === 'panel' && typeof agStatus716.json.auto_gen.reported_ms_ago === 'number',
     agStatus716.json.auto_gen);
-  const agDispatch716 = await agRead716('dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'the row a chain is going to be claimed for', voice: 'tomboy1' });
+  const agDispatch716 = await agRead716('dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'the row a chain is going to be claimed for', voice: 'voice1' });
   const agRowId716 = String((agDispatch716.json || {}).route_url || '').split('/').pop();
   const agClaim716 = await agRead716('auto_gen_state', 'POST', { armed: true, ahead: '1', started: [agRowId716], reason: 'the chain took this row' });
   const agJob716 = await agRead716('job_status/' + encodeURIComponent(agRowId716), 'GET');

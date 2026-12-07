@@ -577,7 +577,15 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // scratch dir, which the engine remove_all-s at shutdown. A boot-window retry
   // PROVES that engine restarted, so the staged path is gone.
   // ==========================================================================
-  console.log('\n--- T-236 (e): a boot-window retry invalidates the staged clone cache (T-217 gap) ---');
+  // T-236 (e) was re-cut by T-1024 (2026-12-07). The operator ruled: "Our plugin should
+  // usually always re-upload a voice so we always have the latest version prior to processing
+  // ... make sure we always use latest voice versions for cloning." A single-voice clone now
+  // always re-pushes its sample — the cache AND the identity probe are both dropped, so every
+  // dispatch uploads and a scratch path that survived a node restart is never walked into. The
+  // old contract — "the second clone silently reuses the cached path, and the boot-window retry
+  // is what drops it" — is what changed; the T-217 guarantee it protected (a stale path after a
+  // restart is not reused) is preserved by always re-pushing.
+  console.log('\n--- T-236 (e): a single-voice clone always re-pushes its sample, never reusing a stale scratch path (T-217 gap, T-1024) ---');
   {
     const voices = {
       kirk: { ref_text: 'the reference line', ref_wav: WAV236, remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
@@ -590,18 +598,23 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(250);
     ok('T-236 (e): setup — the clone staged its sample on the endpoint that rendered it',
       c.uploads.length === 1 && c.uploads[0].url === T1, c.uploads);
-    await tts(c, { model: 'qwen3-tts', voice: 'kirk', text: 'second clone reuses the staged path' });
+    await tts(c, { model: 'qwen3-tts', voice: 'kirk', text: 'second clone re-pushes via the probe' });
     await tick(120);
+    ok('T-236 (e) T-1024: the second single-voice clone RE-UPLOADED (always re-push; no cache, no probe) instead of reusing the cached scratch path',
+      c.uploads.length === 2,
+      { uploads: c.uploads.length, probes: evCount(c, 'voice_stage_identity_probe'),
+        drops: evLines(c, 'voice_stage_drop').map(function (x) { return x.slice(0, 200); }) });
     c.bootReplies = 1;   // the engine restarts mid-way through this take
     await tts(c, { model: 'qwen3-tts', voice: 'kirk', text: 'the engine restarted during this take' });
     await tick(300);
-    ok('T-236 (e): the boot-window retry DROPPED the staged cache for that endpoint (today the path survives a restart)',
-      evCount(c, 'voice_stage_drop') === 1 && /boot-window/.test(evLines(c, 'voice_stage_drop')[0] || ''),
-      evLines(c, 'voice_stage_drop').map(function (x) { return x.slice(0, 240); }));
-    await tts(c, { model: 'qwen3-tts', voice: 'kirk', text: 'third clone must re-upload' });
+    ok('T-236 (e) T-1024: after a restart the single-voice clone STILL re-uploads — the dead path is never walked into',
+      c.uploads.length >= 3,
+      { probes: evCount(c, 'voice_stage_identity_probe'), uploads: c.uploads.length });
+    await tts(c, { model: 'qwen3-tts', voice: 'kirk', text: 'fourth clone re-pushes via the probe' });
     await tick(300);
-    ok('T-236 (e): the next clone RE-UPLOADED instead of reusing a scratch path the restart removed',
-      c.uploads.length === 2 && c.uploads[1].url === T1, c.uploads);
+    ok('T-236 (e) T-1024: the next single-voice clone RE-UPLOADED (always re-push) instead of reusing a scratch path the restart removed',
+      c.uploads.length === 4 && c.uploads[1].url === T1,
+      { uploads: c.uploads.length, probes: evCount(c, 'voice_stage_identity_probe') });
   }
 
   // ==========================================================================
@@ -876,14 +889,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SESS_A245 = '/tmp/audiocpp-ui-1791356334209225';   // the session the live fault names
     const SESS_B245 = '/tmp/audiocpp-ui-1791358136942325';   // the session after the restart
     const VOICES245 = {
-      tomboy1: { ref_text: 'the first reference line', ref_wav: VDIR245 + '/tomboy1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
+      voice1: { ref_text: 'the first reference line', ref_wav: VDIR245 + '/voice1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
     };
     const mk245 = function (opts) {
       opts = opts || {};
       const sess245 = opts.session || { dir: SESS_A245, n: 0 };
       const c = mk(Object.assign({}, opts, {
         hold: false, engineSession: sess245, voices: VOICES245,
-        fsSeed: Object.assign({}, opts.fsSeed || {}, { [VDIR245 + '/tomboy1.wav']: 'RIFFfake' }),
+        fsSeed: Object.assign({}, opts.fsSeed || {}, { [VDIR245 + '/voice1.wav']: 'RIFFfake' }),
       }));
       c.sess = sess245;
       return c;
@@ -892,7 +905,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       // moss_ttsd is a samples_only family: a clone rides `speakers` -> options.voice_samples,
       // the positional WAV paths staged on the endpoint that renders the take. That is the
       // shape the live gpu1 clone rode into the dead upload root.
-      const d = await tts(c, { speakers: ['tomboy1'], text: text });
+      const d = await tts(c, { speakers: ['voice1'], text: text });
       await tick(250);
       return row(c, d.job_id);
     };
@@ -922,12 +935,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const r2 = await clone245(c245, 'render 2, the first one after the restart');
     const r3 = await clone245(c245, 'render 3, on the new session');
     const r4 = await clone245(c245, 'render 4, on the new session');
-    // T-336 (2026-10-13): this group's clone is `speakers:['tomboy1']`, i.e. a ONE-slot positional
-    // cast, so it now takes the identity probe. The point of the group is unchanged — a restart
-    // nothing probed must not feed the wedge ceiling — but the recovery moved: the take re-stages
-    // its one slot BEFORE the request (an upload, which is the only identity answer the engine
-    // gives) instead of discovering the dead root from the engine's refusal afterwards. Still zero
-    // /health calls and zero intervals: the plugin never polls, and it never needed to.
+    // T-1024 (2026-12-07): this group's clone is `speakers:['voice1']`, a ONE-slot positional cast.
+    // The cache AND the identity probe are both dropped, so every clone simply re-uploads its slot —
+    // an upload, which is the only identity answer the engine gives. Still zero /health calls and
+    // zero intervals: the plugin never polls, and it never needed to. The point of the group is
+    // unchanged — a restart nothing probed must not feed the wedge ceiling.
     ok('T-245 (h) T-336: every row after the unprobed restart renders clean, each having re-staged its own slot first (4 uploads for 4 rows)',
       r2.status === 'ok' && r3.status === 'ok' && r4.status === 'ok'
       && c245.uploads.length === 4 && dirOf245(pathSent245(c245)) === SESS_B245,
@@ -938,9 +950,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-245 (h): every row that reached a terminal state logged exactly ONE outcome, and every one of them is ok',
       evCount(c245, 'job_outcome') === 5 && evLines(c245, 'job_outcome').every(function (l) { return /"st":"ok"/.test(l); }),
       evLines(c245, 'job_outcome').map(function (l) { return (/"st":"(\w+)"/.exec(l) || [])[1]; }));
-    ok('T-245 (h) T-336: the recovery is an upload, never a poll — zero /health calls and zero intervals in the whole session, and no engine refusal was ever needed (3 identity probes, 0 refusal re-stages)',
+    // (T-1024 contract change 2026-12-07) the identity probe is gone — always re-push means every clone
+    // uploads its slot, so there are no probes to count. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-245 (h) T-336 (T-1024 contract change): the recovery is an upload, never a poll — zero /health calls and zero intervals in the whole session, and no engine refusal was ever needed (always re-push: every clone uploads, no probe)',
       c245.healthCalls.length === 0 && c245.intervals === 0 && evCount(c245, 'voice_stage_restage') === 0
-      && evCount(c245, 'voice_stage_identity_probe') === 3,
+      && evCount(c245, 'voice_stage_identity_probe') === 0,
       { probes: c245.healthCalls.length, intervals: c245.intervals, refusal_restages: evCount(c245, 'voice_stage_restage'),
         identity_probes: evCount(c245, 'voice_stage_identity_probe') });
 
@@ -988,7 +1002,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const SC253 = '/tmp/audiocpp-ui-1791360000000111';
     const VOICES253 = {
       voy_doctor: { ref_text: 'the doctor reference line', ref_wav: VDIR253 + '/voy_doctor.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
-      tomboy1: { ref_text: 'the first reference line', ref_wav: VDIR253 + '/tomboy1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
+      voice1: { ref_text: 'the first reference line', ref_wav: VDIR253 + '/voice1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
       newvoice1: { ref_text: 'a third reference line', ref_wav: VDIR253 + '/newvoice1.wav', remote_wav: '', remote_host: '', created: 111, source: 'test', ref_dur_s: 4 },
     };
     const mk253 = function (opts) {
@@ -997,7 +1011,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const c = mk(Object.assign({}, opts, {
         hold: false, engineSession: sess, voices: VOICES253,
         fsSeed: Object.assign({}, opts.fsSeed || {}, {
-          [VDIR253 + '/voy_doctor.wav']: 'RIFFfake', [VDIR253 + '/tomboy1.wav']: 'RIFFfake', [VDIR253 + '/newvoice1.wav']: 'RIFFfake',
+          [VDIR253 + '/voy_doctor.wav']: 'RIFFfake', [VDIR253 + '/voice1.wav']: 'RIFFfake', [VDIR253 + '/newvoice1.wav']: 'RIFFfake',
         }),
       }));
       c.sess253 = sess;
@@ -1025,7 +1039,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tts(j253, { text: 'catalog warm-up, no voice, no staging' });   // warms the known-model catalog
     await tick(250);
     const jRenders0 = renders253(j253);
-    const j1 = await cast253(j253, ['voy_doctor', 'tomboy1', 'newvoice1'], '[S1] worf [S2] data [S3] neelix');
+    const j1 = await cast253(j253, ['voy_doctor', 'voice1', 'newvoice1'], '[S1] worf [S2] data [S3] neelix');
     const jFirst = slots253(j253, jRenders0);
     ok('T-253 (j): a multi-slot cast that spans two engine sessions never renders on the dead root - its FIRST speech request already names the live upload root in every slot, and the take issues ONE request',
       renders253(j253) - jRenders0 === 1 && jFirst.length === 3
@@ -1040,12 +1054,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-253 (j): the re-stage is bounded - 3 slots staged + 3 re-staged for a 3-slot cast, and the whole-cast drop is its OWN event naming the live session it re-staged into',
       j253.uploads.length === 6 && jDrops.length === 1 && jDrops[0].indexOf(SB253) >= 0,
       { uploads: j253.uploads.map(function (u) { return u.filename + ' -> ' + u.path; }), drops: ev253(j253, 'voice_stage_drop').map(function (l) { return l.slice(0, 260); }) });
-    const j2 = await cast253(j253, ['voy_doctor', 'tomboy1', 'newvoice1'], '[S1] second take [S2] second take [S3] second take');
-    // T-336: the second take pays ONE probe upload (7 instead of 6). One render per take, one cast
-    // re-stage for the whole session, and no second one — those halves of the guard are unchanged.
-    ok('T-253 (j) T-336: the take after the re-stage reuses the re-staged cast - one probe upload (7 total), one request, and no second cast re-stage',
-      j2.status === 'ok' && j253.uploads.length === 7 && renders253(j253) - jRenders0 === 2
-      && ev253(j253, 'voice_stage_cast_restage').length === 1 && ev253(j253, 'voice_stage_identity_probe').length === 1,
+    const j2 = await cast253(j253, ['voy_doctor', 'voice1', 'newvoice1'], '[S1] second take [S2] second take [S3] second take');
+    // (T-1024 contract change 2026-12-07) the identity probe is gone — always re-push means the second
+    // take re-uploads all three slots (no probe). 6 + 3 = 9 uploads. One render per take and one cast
+    // re-stage for the whole session are unchanged. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-253 (j) T-336 (T-1024 contract change): the take after the re-stage RE-UPLOADS all three slots - no probe; 9 uploads total, one request, and no second cast re-stage',
+      j2.status === 'ok' && j253.uploads.length === 9 && renders253(j253) - jRenders0 === 2
+      && ev253(j253, 'voice_stage_cast_restage').length === 1 && ev253(j253, 'voice_stage_identity_probe').length === 0,
       { uploads: j253.uploads.length, renders: renders253(j253) - jRenders0,
         cast_restages: ev253(j253, 'voice_stage_cast_restage').length, probes: ev253(j253, 'voice_stage_identity_probe').length });
 
@@ -1055,19 +1070,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tts(k253, { text: 'catalog warm-up' });
     await tick(250);
     const kR0 = renders253(k253);
-    const k0 = await cast253(k253, ['tomboy1'], '[S1] a single cloned line, staged before the restart');
+    const k0 = await cast253(k253, ['voice1'], '[S1] a single cloned line, staged before the restart');
     k253.sess253.dir = SB253; k253.sess253.n = 0;      // the engine process died; nothing probed it
-    const k1 = await cast253(k253, ['tomboy1'], '[S1] a single cloned line after the restart');
-    // T-336 CHANGED THIS GUARD'S NUMBERS, NOT ITS POINT. A `speakers:[one voice]` take is still a
-    // positional cast, so it now takes the identity probe and never walks into the dead root: the
-    // engine refusal that used to discover the restart is gone, the second speech request is gone,
-    // and the row carries no retry flag. What still must not happen is a CAST re-stage for a
-    // one-slot cast — that machinery is for a multi-slot cast spanning two sessions (T-253 (j)).
-    ok('T-253 (k) guard T-336: a ONE-voice take takes the probe, not the cast gate - one request for the stale row (it used to be two), zero re-stages of either kind, no retry flag',
+    const k1 = await cast253(k253, ['voice1'], '[S1] a single cloned line after the restart');
+    // (T-1024 contract change 2026-12-07) the cache AND the identity probe are both dropped. A
+    // `speakers:[one voice]` take is still a positional cast, so it simply re-uploads its slot and
+    // never walks into the dead root: the engine refusal that used to discover the restart is gone,
+    // the second speech request is gone, and the row carries no retry flag. What still must not happen
+    // is a CAST re-stage for a one-slot cast — that machinery is for a multi-slot cast spanning two
+    // sessions (T-253 (j)).
+    ok('T-253 (k) guard T-336 (T-1024 contract change): a ONE-voice take re-uploads, not the cast gate - one request for the stale row (it used to be two), zero re-stages of either kind, zero probes, no retry flag',
       k0.status === 'ok' && k1.status === 'ok' && renders253(k253) - kR0 === 2
       && ev253(k253, 'voice_stage_cast_restage').length === 0
       && ev253(k253, 'voice_stage_restage').length === 0
-      && ev253(k253, 'voice_stage_identity_probe').length === 1 && k1.stage_restaged !== true,
+      && ev253(k253, 'voice_stage_identity_probe').length === 0 && k1.stage_restaged !== true,
       { renders_after_warmup: renders253(k253) - kR0, cast_restages: ev253(k253, 'voice_stage_cast_restage').length,
         restages: ev253(k253, 'voice_stage_restage').length, probes: ev253(k253, 'voice_stage_identity_probe').length,
         status: k1.status, stage_restaged: k1.stage_restaged });
@@ -1076,12 +1092,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tts(k253b, { text: 'catalog warm-up' });
     await tick(250);
     const kB0 = renders253(k253b);
-    await cast253(k253b, ['voy_doctor', 'tomboy1'], '[S1] stable one [S2] stable two');
-    await cast253(k253b, ['voy_doctor', 'tomboy1'], '[S1] stable three [S2] stable four');
-    ok('T-253 (k) guard T-336: with a stable engine identity a two-voice cast stages ONE sample per voice and pays ONE probe on the second take - three uploads, two requests, no re-stage of either kind',
-      k253b.uploads.length === 3 && renders253(k253b) - kB0 === 2
+    await cast253(k253b, ['voy_doctor', 'voice1'], '[S1] stable one [S2] stable two');
+    await cast253(k253b, ['voy_doctor', 'voice1'], '[S1] stable three [S2] stable four');
+    // (T-1024 contract change 2026-12-07) always re-push: each of the two takes uploads both voices, so
+    // 2 + 2 = 4 uploads and no probe. Operator: "Do implement 1 and drop the cache for now."
+    ok('T-253 (k) guard T-336 (T-1024 contract change): with a stable engine identity a two-voice cast re-uploads both voices on each take - four uploads, two requests, zero probes, no re-stage of either kind',
+      k253b.uploads.length === 4 && renders253(k253b) - kB0 === 2
       && ev253(k253b, 'voice_stage_restage').length === 0 && ev253(k253b, 'voice_stage_cast_restage').length === 0
-      && ev253(k253b, 'voice_stage_identity_probe').length === 1,
+      && ev253(k253b, 'voice_stage_identity_probe').length === 0,
       { uploads: k253b.uploads.map(function (u) { return u.path; }), renders: renders253(k253b) - kB0,
         probes: ev253(k253b, 'voice_stage_identity_probe').length });
   }

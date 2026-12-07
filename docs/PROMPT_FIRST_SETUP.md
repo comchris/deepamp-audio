@@ -12,7 +12,9 @@ a person would notice it**, and to report what it found.
    change needs to go live), section 4 (the verbs), section 5 (the rules that stop a session doing work twice).
    One thing it points at is **not** in the package and is not meant to be: `LOCALHOSTS.md` carries one
    machine's names, paths and ids and is gitignored on purpose. An installing session does not go looking for
-   it — the equivalent answer here is `GET endpoint_registry`, which names this machine's slots.
+   one that is not there — but if a local `LOCALHOSTS.md` **does** exist on this machine, read it, and if not,
+   ask the operator which machine is kept off the lane. The package-local equivalent is `GET endpoint_registry`,
+   which names this machine's slots.
 2. **There is no guide above this package.** Item 1 is the only guide an installing session reads, and the
    read order below is the whole of what this procedure depends on. What a setup could ever want from a wider
    file — which machine the operator keeps off the lane — is a decision, so it is **asked of the person in front
@@ -44,7 +46,9 @@ read from the slot (§2 item 3, `AGENTS.md` 5.2):
 
 1. `GET endpoint_registry?fn=tts` and `?fn=stt` — what slots exist, which are enabled, which the operator
    is holding.
-2. `POST endpoint_health {fn,id}` — whether a slot answers. Liveness is `/health`, never `/status`.
+2. `POST endpoint_health {fn,id}` — whether a slot answers. Liveness is `/health`, never `/status`. Its answer
+   carries an `endpoints: [ … ]` array — one row per slot of that lane, not flat fields — so a reader that
+   expects flat fields reads all nulls.
 3. `POST endpoint_models {fn,id}` — what that engine actually serves. A dispatch naming a model that list
    does not carry is refused, so the list is the choice-maker and this file is not.
 4. `GET voice_modes?model=` and `GET voice_registry` — what kind of voice a model serves, and what voices
@@ -54,6 +58,8 @@ read from the slot (§2 item 3, `AGENTS.md` 5.2):
 6. `GET batch_text_list` — the presets that exist, and beside each one the model it was last run with and the side its
    folder names. A fresh install has never run a preset, so those fields are empty and a pick moves nothing: the pairing
    is written by a run, not by a document (`AGENTS.md` 5.18).
+
+These are the verb names; an agent holding the four audio tools reaches the same answers through them — `voice_registry` is `audio_voices {what:"list"}`, `voice_modes` is `audio_voices {what:"modes", model}`, and the slot and store reads are `audio_status` (`slots`, `slot_health`, `slot_models`, `storage`).
 
 **And for anything about the ENGINE itself, the engine-s own repository is the better source — read it before
 re-deriving it.** `github.com/0xShug0/audio.cpp` carries no agent guide, and this package does not ship one either;
@@ -151,13 +157,24 @@ not asked for here.
 Local or remote is the setup's choice, and this plugin cannot tell the difference and does not care
 (`docs/FACTS.md`, "Where an audio.cpp engine runs"). What the plugin never does is start an engine,
 download a model or install a service — so a local setup is an **agent action outside the plugin**, and it
-needs the operator's word before a session does it. **And no helper script for any of it ships in this package** —
+needs the operator's word before a session does it. **When a setup installs or starts a service, ask the person
+whether it should be enabled on boot** (`systemctl enable` on that node): a unit that is not enabled does not come
+back after a reboot and its endpoint stays offline until someone starts it by hand — say that consequence plainly
+and record the answer either way, because a lane that silently drops every slot on the next reboot is the expensive
+version of this question. **And no helper script for any of it ships in this package** —
 not for starting an engine, not for restarting one, not for building one. Node administration lives outside the
 repository, on the node, with that node's own scripts; this package talks HTTP. The measured shape of that routine, from the run
 recorded in `CHANGELOG.md` T-840:
 
 1. **Build.** The engine is its own checkout and its own build tree; a built tree carries
-   `build/bin/audiocpp_server`. A node's version is read from that checkout, never from a document.
+   `build/bin/audiocpp_server`. **Check out the latest upstream release tag, not the main branch:**
+   list the tags with `git ls-remote --tags <remote>` and check out the highest one — a release is
+   the build a later session can name, rebuild and compare against, and a main-branch tip is a
+   moving target no two installs share. A node's version is read from that checkout, never from a
+   document. One reporting note, measured 2026-12-07: the engine's own version string is a CMake
+   default (`dev`) whatever the checkout is, so a build's identity is the `git` and `git_date`
+   fields its `/health` answers — a full clone with tags carries them; a shallow checkout may
+   answer neither, and the slot then reports a bare `dev` that tells two builds apart not at all.
 2. **Config.** The server **refuses to start without `--config`**, and a static config with an **empty
    `models` array is refused unless `ui_management` is enabled** — the engine's own answer says so.
    `ui_management` on a build that has the native model manager lets a server run with no models declared
@@ -170,7 +187,7 @@ recorded in `CHANGELOG.md` T-840:
    gained from a package load stays in the list after the engine has unloaded that model and returned its memory,
    and it is gone again after a restart of the unit. A model a person declares by hand in their own config sits in
    the same list and keeps working — that is their choice, not a fault to chase, and the shape asked for here only
-   means this package never depends on that list being populated. What lists the node's packages is the catalog door — `endpoint_library {fn, id}` answers the catalog
+   means this package never depends on that list being populated. What lists the node's packages is the catalog door — `endpoint_library` (a GET: `?fn=&id=`, no body; a POST answers 405) answers the catalog
    and every package installed under that root — and `load_model {package_id}` is what turns one of them into a model
    this lane can be given. Measured across four units on 2026-12-02, the day every hand-written row came out of this
    fleet's configs: each unit booted with `models: 0`, the catalog door answered 88 installed packages on one node
@@ -382,7 +399,9 @@ This section is the route, and the two walls on it, both measured that evening.
    its own server config.** That is how a package gets onto such a node today: the file placed on that node's
    model directory and named in that array, then the unit restarted. Where a node has no shared store mounted,
    the file has to travel to it — which is exactly the manual path this section exists to retire.
-3. **Do not turn the key on until the build supports it.** On a server binary built without the native model
+3. **Do not turn the key on until the build supports it.** The flag **defaults OFF** in the engine-s CMakeLists,
+   so a fresh build must pass `-DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON` explicitly or the install door is missing
+   and the plugin-s `model_install` has nothing to ask. On a server binary built without the native model
    manager, adding `"ui_management": true` to that node's config makes the unit **refuse to start** —
    `UI model management is not available in this build; reconfigure with -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON`
    — and the endpoint crash-loops until the config is restored. Measured 2026-11-29 on a CPU slot: the unit was
@@ -390,7 +409,7 @@ This section is the route, and the two walls on it, both measured that evening.
    order is: read `/health`; if the flag is absent, the build needs the model-manager flag before the config key;
    take a copy of the config first; and re-read `endpoint_health` and `endpoint_models` after any restart of a unit.
 4. **A package already installed on one node is not installed on another.** Catalogs are read per slot
-   (`endpoint_library {fn, id}`), and an installed list that names a package says nothing about the slot next to
+   (`endpoint_library`, a GET), and an installed list that names a package says nothing about the slot next to
    it. Ask the slot you mean to install on.
 
 
@@ -463,7 +482,7 @@ This section is the route, and the two walls on it, both measured that evening.
    versioned, updated and visible to the machine. A static build pulled off the internet is none of those: it is
    outside every update pipeline on that machine, and a later session cannot tell where it came from. So an agent
    never satisfies a dependency by downloading a binary. Where the rights to install a package are missing — no
-   `sudo`, a refused package command — the agent **stops and asks**, naming the package and the feature it gates, and
+   `sudo`, a refused package command — the agent **stops and asks**, naming the package and the feature it gates, and the lane runs without that feature until the person installs it.
 
    The one written exception, ruled 2026-11-30 at the operator's word (verbatim: "mark yt-dlp as an optional exception to be authorized by user prior
    to install"): the capture binary may come from upstream rather than the distro package, **but only after the person in front of the session authorises that
@@ -472,6 +491,6 @@ This section is the route, and the two walls on it, both measured that evening.
    reported (`checked_at` says when). That read is what tells a session whether a capture failure is a stale binary or a dead link — the row carries the
    version it ran with, and a failed capture carries the binary's own sentence unchanged. An empty path is the person's Settings field to fill; the refusal
    says so, and it carries a second field aimed at an agent (`agent_note`) telling it to ask rather than go looking for a binary.
-   the lane runs without that feature until the person installs it. Measured the same evening: an ffmpeg that had
+   Measured the same evening: an ffmpeg that had
    arrived as a static build was removed and replaced with the distro package by the operator, and nothing in this
    package's code or documents asked for anything other than the ordinary one.

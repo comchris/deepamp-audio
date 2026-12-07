@@ -16,7 +16,7 @@
   "main": "lib/index.js",
   "description": "deepamp-audio Cordis bundle — the browser audio panel, the host half that places audio jobs on an audio.cpp engine running multiple models on demand (local or remote, as the setup has it), and the agent-facing tools for it.",
   "scripts": {
-    "test": "rc=0; for f in tests/*.test.cjs; do echo \"=== SUITE $f ===\"; node \"$f\" || rc=1; done; exit $rc"
+    "test": "tmp=$(mktemp -d); rc=0; for f in tests/*.test.cjs; do b=$(basename \"$f\"); ( node \"$f\" > \"$tmp/$b.out\" 2>&1; echo $? > \"$tmp/$b.rc\" ) & done; wait; for f in tests/*.test.cjs; do b=$(basename \"$f\"); echo \"=== SUITE $f ===\"; cat \"$tmp/$b.out\"; [ \"$(cat \"$tmp/$b.rc\")\" -ne 0 ] && rc=1; done; [ -n \"$tmp\" ] && rm -rf \"$tmp\"; exit $rc"
   },
   "exports": {
     ".": {
