@@ -315,18 +315,21 @@ function makeToolCtx(lane, agents) {
   // ---- 6. bounded output, and a missing answer said as a fault ------------------------------
   console.log('--- T-715 f: bounded output ---');
   const wide715 = { ok: true, items: [], note: 'x'.repeat(1200) };
-  for (let i = 0; i < 40; i++) wide715.items.push({ id: 'ap-' + i });
+  for (let i = 0; i < 250; i++) wide715.items.push({ id: 'ap-' + i });
   const laneF = makeLane715(function () { return { status: 200, json: wide715 }; });
   const F = makeToolCtx(laneF);
   F.bag.newAgent('f');
   mod.apply(F.ctx, allOn715);
   const bounded715 = await F.bag.byName('audio_status').execute({ what: 'lane' }, {});
-  // 28 dropped array entries plus the one long string below = 29. The number counts every cut the
-  // bound made, which is the honest figure: a count of "what was array-only" would read as a complete
-  // answer to anyone wondering whether anything else was taken out.
-  ok('T-715 f1: a long list is cut short, and the answer says how much it left out',
-    bounded715.items.length === 12 && bounded715.bounded && bounded715.bounded.dropped === 29
-    && bounded715.bounded.array_max === 12, bounded715.bounded);
+  // (T-1025 contract change 2026-12-08) the bound widened to 200 per list and 200 per answer; the
+  // fixture grows past the new cap so the cut is still exercised. Operator: "the function call for
+  // agents should maybe be not 'cut at 40' -> make 200 maybe ?" 50 dropped array entries plus the
+  // one long string below = 51. The number counts every cut the bound made, which is the honest
+  // figure: a count of "what was array-only" would read as a complete answer to anyone wondering
+  // whether anything else was taken out.
+  ok('T-715 f1 (T-1025 contract change): a long list is cut short, and the answer says how much it left out',
+    bounded715.items.length === 200 && bounded715.bounded && bounded715.bounded.dropped === 51
+    && bounded715.bounded.array_max === 200, bounded715.bounded);
   ok('T-715 f2: a long string is cut, and the cut is visible as a cut',
     bounded715.note.length <= 404 && /\.\.\.$/.test(bounded715.note), String(bounded715.note).length);
   const laneG = makeLane715(function () { return { status: 502, json: null }; });
@@ -342,7 +345,7 @@ function makeToolCtx(lane, agents) {
   const many715 = { ok: true, groups: [] };
   for (let g715 = 0; g715 < 10; g715++) {
     const rows715 = [];
-    for (let i715 = 0; i715 < 12; i715++) rows715.push({ id: 'm-' + g715 + '-' + i715 });
+    for (let i715 = 0; i715 < 20; i715++) rows715.push({ id: 'm-' + g715 + '-' + i715 });
     many715.groups.push({ name: 'g' + g715, rows: rows715 });
   }
   const laneH2 = makeLane715(function () { return { status: 200, json: many715 }; });
@@ -350,12 +353,14 @@ function makeToolCtx(lane, agents) {
   H2.bag.newAgent('h2');
   mod.apply(H2.ctx, allOn715);
   const manyOut715 = await H2.bag.byName('audio_status').execute({ what: 'lane' }, {});
-  // The budget counts every entry the answer carries, containers included — 10 group objects plus the
-  // 30 rows that fit in what is left is 40, which is the whole point: the ANSWER has a limit.
+  // (T-1025 contract change 2026-12-08) the answer-wide cap moved 40 -> 200; the rows per group grow
+  // to 20 so the second limit still bites. The budget counts every entry the answer carries,
+  // containers included — 10 group objects plus the 190 rows that fit in what is left is 200, which
+  // is the whole point: the ANSWER has a limit.
   const inner715 = manyOut715.groups.reduce(function (n, g) { return n + g.rows.length; }, 0);
-  ok('T-715 f4: many lists are bounded as one answer, not twelve at a time, and the cut is still counted',
-    manyOut715.groups.length === 10 && inner715 === 30 && (manyOut715.groups.length + inner715) === 40
-    && manyOut715.bounded.dropped === 90 && manyOut715.bounded.items_max === 40,
+  ok('T-715 f4 (T-1025 contract change): many lists are bounded as one answer, not one list at a time, and the cut is still counted',
+    manyOut715.groups.length === 10 && inner715 === 190 && (manyOut715.groups.length + inner715) === 200
+    && manyOut715.bounded.dropped === 10 && manyOut715.bounded.items_max === 200,
     { inner: inner715, bounded: manyOut715.bounded });
   ok('T-715 f5: a bounded answer is smaller than the answer it came from, which is the point of the bound',
     JSON.stringify(manyOut715).length < JSON.stringify(many715).length,

@@ -110,7 +110,7 @@ save the voice from the panel) and the reference text is rebuilt through the tra
 
 ## "An answer looks short / a model is missing from a list"
 
-Answers are bounded — 12 entries per list, 40 per answer, 400 characters, depth 6 — and a cut answer says
+Answers are bounded — 200 entries per list, 200 per answer, 400 characters, depth 6 — and a cut answer says
 so with a `bounded` note naming what it left out. Ask narrowly: one id, one slot, one path. A bounded list
 read as a complete one is a repeated trap here .
 

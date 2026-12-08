@@ -66,8 +66,8 @@ function lane(audioPlay, verb, opts) {
 // that fits a context and the answer says how many it left out, so a partial read is never read as
 // a complete one. The id or the path a kept entry carries is how the rest is retrieved — that is
 // the point of the bound, not a side effect of it.
-var ARRAY_MAX715 = 12;
-var ITEMS_MAX715 = 40;
+var ARRAY_MAX715 = 200;
+var ITEMS_MAX715 = 200;
 var TEXT_MAX715 = 400;
 var DEPTH_MAX715 = 6;
 
@@ -76,11 +76,9 @@ function bounded715(value) {
   var kept715 = 0;
   function trim(v, depth) {
     if (Array.isArray(v)) {
-      // Two limits, and both are needed. Twelve out of any one list keeps a single list readable;
-      // ITEMS_MAX across the whole answer is what bounds the ANSWER, because a payload made of many
-      // lists is not bounded by a per-list limit — measured on the running lane, the model-catalog
-      // read has enough arrays inside it that 12 per list still lands near 17 KB. The count of what
-      // was left out is reported either way, so a short answer never reads like a complete one.
+      // Two limits, and both are needed: a per-list cap keeps one list readable, and the answer-wide
+      // cap bounds a payload made of many lists (T-1025 widened both). What was left out is counted
+      // either way, so a short answer never reads like a complete one.
       var room715 = Math.max(0, Math.min(ARRAY_MAX715, ITEMS_MAX715 - kept715));
       var keep715 = v.slice(0, room715);
       kept715 += keep715.length;

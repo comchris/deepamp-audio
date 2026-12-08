@@ -162,7 +162,7 @@ browser keys are `deepamp:*`.
    answers, whether a node's unit is running: read it in the session that needs it with
    `endpoint_registry`, `endpoint_health`, `endpoint_models`, `queue_status`. What a guide may carry is a
    rule and a pointer.
-4. **Answers are bounded** — 12 entries per list, 40 per answer, 400 characters of text, depth 6. A cut
+4. **Answers are bounded** — 200 entries per list, 200 per answer, 400 characters of text, depth 6. A cut
    answer carries a `bounded` note that says so and tells the reader to ask for one id, one slot, or one
    path. Ask narrowly instead of re-asking broadly. **A bounded answer is a preview, not the text.** A count, a comparison
 or a table computed from a preview measures the bound and not the work: a transcription's full text lands in its own file
