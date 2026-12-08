@@ -28479,6 +28479,40 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   }
 
 
+  // T-1026 (2026-12-08). The family+quant resolver is feedback-only: it never changes which job is
+  // refused, it only enriches a refusal that already exists. It reads the lane catalog warmed by
+  // get_models, so the fixture seeds it that way and pins a dispatch at a slot whose catalog is armed.
+  const MODELS1026 = { data: [
+    { id: 'testfam_one', family: 'testfam', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/testfam_one.gguf', loaded: false },
+    { id: 'testfam_two', family: 'testfam', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/testfam_two.gguf', loaded: false },
+    { id: 'singlefam_a', family: 'singlefam', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/singlefam_a.gguf', loaded: false }
+  ] };
+  const CTX1026 = makeCtx({ fastTimers: true, modelsPayload: MODELS1026 });
+  mod.apply(CTX1026.ctx);
+  await tick(40);
+  const api1026 = CTX1026.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J1026 = function (res) { return JSON.parse(res.body); };
+  await call(api1026, '/api/deepamp/get_models?fn=tts', 'GET');
+  const add1026 = J1026(await call(api1026, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://other1026.example:8963' }));
+  const id1026 = (add1026.endpoint && add1026.endpoint.id) || add1026.id || '';
+  await call(api1026, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: id1026 });
+  const dispAmb1026 = J1026(await call(api1026, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'testfam', text: 'a family name is not a member', endpoint_id: id1026 }));
+  ok('T-1026: a family name that resolves to several members is refused by naming them — the resolver-s sentence says how many matches the lane lists and which they are, so the caller can name one instead of meeting a bare not-listed',
+    dispAmb1026.ok === false && /2 matches for "testfam"/.test(String(dispAmb1026.error))
+    && /testfam_one/.test(String(dispAmb1026.error)) && /testfam_two/.test(String(dispAmb1026.error)),
+    { error: String(dispAmb1026.error || '').slice(0, 300) });
+  const dispDef1026 = J1026(await call(api1026, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'singlefam', text: 'a family name with one member', endpoint_id: id1026 }));
+  ok('T-1026: a family name that resolves to one member is refused by naming that member — the one-match sentence points the caller at the exact id the lane lists',
+    dispDef1026.ok === false && /one match for "singlefam"/.test(String(dispDef1026.error))
+    && /singlefam_a/.test(String(dispDef1026.error)),
+    { error: String(dispDef1026.error || '').slice(0, 300) });
+  const dispAbs1026 = J1026(await call(api1026, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'nosuchfam', text: 'nothing by this name at all', endpoint_id: id1026 }));
+  ok('T-1026: a name that resolves to nothing is refused exactly as before — no resolver sentence is appended when the lane lists no match, so the enrichment never invents a suggestion',
+    dispAbs1026.ok === false && /does not serve model nosuchfam/.test(String(dispAbs1026.error))
+    && !/match for/.test(String(dispAbs1026.error)),
+    { error: String(dispAbs1026.error || '').slice(0, 300) });
+  CTX1026.bag.release();
+
   // TODOS 227 (2026-12-03): the bound moved 24 -> 40, the bound this package states for an answer, so a node
   // holding 25 packages answers whole. A cut above 40 is still a cut and still says so; the honesty of a cut
   // answer (count, truncated, note) is pinned on the T-870 fixture.
