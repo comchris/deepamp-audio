@@ -40,6 +40,8 @@ function mkLs(seed) {
 }
 const MODELS = [
   { id: 'm1', loaded: true, task: 'tts', family: 'voxcpm2', quant: 'bf16' },
+  // T-1028: a second quant of voxcpm2 — the voice pick is keyed by family, so m1 and this quant share one.
+  { id: 'm1-q8', loaded: false, task: 'tts', family: 'voxcpm2', quant: 'q8' },
   { id: 'qwen3-tts', loaded: false, task: 'tts', family: 'qwen3_tts', quant: 'q8' },
   { id: 'qwen3_asr', loaded: false, task: 'stt', family: 'qwen3_asr' },
   { id: 'm2', loaded: false, task: 'clon', family: 'glm_tts', quant: 'q8' },
@@ -729,13 +731,13 @@ async function bootLane(seedSel) {
   check('T-317: an absurd cadence is refused rather than trusted (a panel that never refreshes is stalled, not paced)',
     !!c25e.num && String(c25e.num.props.value) === '5000', c25e.num && c25e.num.props.value);
 
-  // --- T-370 (user ruling 2026-10-14): when a model offers BOTH its own speakers and the stored voices,
-  // which one is already selected? The user chose "Remember per model": "First time you land on a model you
-  // get its own speaker; after you choose, your choice sticks for that model and is restored when you come
-  // back." These run against the live panel with the model select driven the way a person drives it. ---
-  console.log('\n--- T-370: the voice pick is remembered per model ---');
+  // --- T-370 (user ruling 2026-10-14), re-cut T-1028 (2026-12-08): when a model offers BOTH its own
+  // speakers and the stored voices, which one is selected? The pick is remembered per MODEL FAMILY, so every
+  // quant of one model shares a pick. These run against the live panel with the model select driven the way a
+  // person drives it. ---
+  console.log('\n--- T-370: the voice pick is remembered per model family ---');
   {
-    global.__TEST_BUILTINS = { m1: { voices: ['own_a', 'own_b'], default_voice: 'own_b' } };
+    global.__TEST_BUILTINS = { m1: { voices: ['own_a', 'own_b'], default_voice: 'own_b' }, 'm1-q8': { voices: ['q8_a', 'q8_b'], default_voice: 'q8_a' } };
     const REG370 = { voy_doctor: { ref_text: 'x', ref_wav: '/home/deepamp-test/.dsh/deepamp-audio/voices/voy_doctor.wav' } };
     const mem370 = function (raw) {
       let sel = null;
@@ -758,13 +760,13 @@ async function bootLane(seedSel) {
     check('T-370: and the dropdown shows both, the model speakers in their own group first',
       g370b.length === 2 && /own speakers \(2\)/.test(g370b[0]) && /stored voices \(/.test(g370b[1]),
       g370b);
-    check('T-370: an automatic landing is NOT remembered as a choice — the per-model memory is still empty for this model',
-      !mem370(b370.raw()) || mem370(b370.raw()).m1 === undefined,
+    check('T-370: an automatic landing is NOT remembered as a choice — the per-family memory is still empty for this family',
+      !mem370(b370.raw()) || mem370(b370.raw()).voxcpm2 === undefined,
       mem370(b370.raw()));
     await b370.pick('voy_doctor');
     const r370c = b370.read();
-    check('T-370: a pick a person made IS remembered, under the model it was made on',
-      r370c.value === 'voy_doctor' && mem370(b370.raw()) && mem370(b370.raw()).m1 === 'voy_doctor',
+    check('T-370: a pick a person made IS remembered, under the family it was made on',
+      r370c.value === 'voy_doctor' && mem370(b370.raw()) && mem370(b370.raw()).voxcpm2 === 'voy_doctor',
       { value: r370c.value, memory: mem370(b370.raw()) });
     await b370.setModel('qwen3-tts');
     const r370d = b370.read();
@@ -773,19 +775,19 @@ async function bootLane(seedSel) {
       { value: r370d.value, labels: b370.groupLabels() });
     await b370.setModel('m1');
     const r370e = b370.read();
-    check('T-370: coming back to the model restores the choice made THERE, not the model default',
+    check('T-370: coming back to the model restores the choice made on its family, not the model default',
       r370e.value === 'voy_doctor', { value: r370e.value, memory: mem370(b370.raw()) });
     await b370.pick(NO_VOICE);
     await b370.setModel('qwen3-tts');
     await b370.setModel('m1');
     const r370f = b370.read();
-    check('T-370: an intentional NO VOICE is remembered per model too, and is not snapped back to a name on return',
-      r370f.value === NO_VOICE && mem370(b370.raw()).m1 === NO_VOICE,
+    check('T-370: an intentional NO VOICE is remembered per family too, and is not snapped back to a name on return',
+      r370f.value === NO_VOICE && mem370(b370.raw()).voxcpm2 === NO_VOICE,
       { value: r370f.value, memory: mem370(b370.raw()) });
     const b370r = await bootVoice({ 'deepamp:sel': b370.raw() }, REG370);
     const r370g = b370r.read();
     check('T-370: the memory survives a reload, and the model that was last selected comes back with the pick made on it',
-      r370g.value === NO_VOICE && mem370(b370r.raw()) && mem370(b370r.raw()).m1 === NO_VOICE,
+      r370g.value === NO_VOICE && mem370(b370r.raw()) && mem370(b370r.raw()).voxcpm2 === NO_VOICE,
       { value: r370g.value, memory: mem370(b370r.raw()) });
     const b370h = await bootVoice({ 'deepamp:sel': JSON.stringify({ tts: 'm1', tts_voice: 'voy_doctor', tts_voice_by_model370: '{ this is not json' }) }, REG370);
     const r370h = b370h.read();
@@ -793,11 +795,21 @@ async function bootLane(seedSel) {
       r370h.value === 'voy_doctor', { value: r370h.value, raw: b370h.raw() });
     // Reached by a SWITCH, which is the path the ruling is about: boot has no pending model and keeps the
     // rules it has always had.
-    const b370i = await bootVoice({ 'deepamp:sel': JSON.stringify({ tts: 'qwen3-tts', tts_voice: 'voy_doctor', tts_voice_by_model370: JSON.stringify({ m1: 'gone_voice_370' }) }) }, REG370);
+    const b370i = await bootVoice({ 'deepamp:sel': JSON.stringify({ tts: 'qwen3-tts', tts_voice: 'voy_doctor', tts_voice_by_model370: JSON.stringify({ voxcpm2: 'gone_voice_370' }) }) }, REG370);
     await b370i.setModel('m1');
     const r370i = b370i.read();
     check('T-370: a remembered voice the store no longer holds does not stick — the declared default of the model takes the pick',
       r370i.value === 'own_b', { value: r370i.value, offered: b370i.voiceValues() });
+    // T-1028: the pick is keyed by the family, so a second quant of the same family restores it instead of
+    // falling to that quant's own speaker.
+    {
+      const b370q = await bootVoice({ 'deepamp:sel': JSON.stringify({ tts: 'm1', tts_voice: 'own_b' }) }, REG370);
+      await b370q.pick('voy_doctor');
+      await b370q.setModel('m1-q8');
+      const r370q = b370q.read();
+      check('T-1028: a pick made on one quant is restored on another quant of the same family — the memory is keyed by family, not by model',
+        r370q.value === 'voy_doctor', { value: r370q.value, memory: mem370(b370q.raw()) });
+    }
     global.__TEST_BUILTINS = null;
   }
 

@@ -2458,15 +2458,15 @@ const timer = {
     check('T-760: and the panel says it did it, in the same sentence it already uses for the model and the settings',
       /model clon1 re-selected from this row/.test(toast560()) && /voice v1 re-selected from this row/.test(toast560()),
       toast560().slice(0, 300));
-    check('T-760: the pick is remembered for the model it was made on, so the model-change landing agrees instead of overwriting it',
+    check('T-760 (T-1028 contract change, 2026-12-08: the voice memory is keyed by model family, not model id): the pick is remembered for the family the row was made on, so the model-change landing agrees instead of overwriting it',
       (function () {
         // The memory is stored the way the panel stores it — a JSON string inside the selection object, the same
         // double-encode `onSelectVoice` writes for a person's pick. Reading it back is the only way to ask whether
-        // the key is the model THIS press landed on.
+        // the key is the family THIS press landed on.
         let sel = null; try { sel = JSON.parse(memLS760['deepamp:sel'] || ''); } catch (e) {}
         const mem = sel && sel.tts_voice_by_model370;
         let parsed = null; try { parsed = (typeof mem === 'string') ? JSON.parse(mem) : mem; } catch (e) {}
-        return !!(parsed && parsed.clon1 === 'v1');
+        return !!(parsed && parsed.glm_tts === 'v1');
       })(),
       String(memLS760['deepamp:sel'] || '').slice(-260));
     arm560();
