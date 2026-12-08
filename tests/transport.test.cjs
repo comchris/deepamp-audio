@@ -52,7 +52,7 @@ function host(url, opts) {
   if (/get_endpoints/.test(u)) body = { tts: { url: 'http://cpu1.test:8963', route: 'speech' }, stt: { url: 'http://cpu1.test:8962', route: 'tasks' } };
   else if (/server_status/.test(u)) body = { tts: { ok: true, loaded_model: 'm1' }, stt: { ok: true } };
   else if (/get_models/.test(u)) body = { models: [{ id: 'm1', loaded: true }] };
-  else if (/refresh_voices/.test(u)) body = { voices: ['voy_janeway'], builtins: ['alba'], builtins_source: 'mirror', default_voice: '' };
+  else if (/refresh_voices/.test(u)) body = { voices: ['voy_janeway'], builtins: ['alba'], builtins_source: 'capability', default_voice: '' };
   else if (/playlist_list/.test(u)) {
     body = {
       items: (plOverride || PL_FIXED).slice(),

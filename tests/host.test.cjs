@@ -8421,11 +8421,15 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       // buttons ... we can get rid of the risk" — and that line is now `batch_allowed: true,`. The
       // guard's job is unchanged: it proves this chunk did not reach into placement, the planner, the
       // capability reader or the voice tables.
-      ok('T-253 (h) guard: placement, batch_allowed, the batch planner, max_frames, the capability reader, FAMILY_CAPS and BUILTIN_VOICES are untouched by this chunk - the only lines the diff adds are in the stage leg and the row view',
-        /var FAMILY_CAPS = \{/.test(SRC253) && /var BUILTIN_VOICES = \{/.test(SRC253)
+      // RE-CUT 2026-12-08 (T-1027 contract change): the `var BUILTIN_VOICES = {` literal this clause
+      // required is GONE — the operator ruled the package-kept built-in-voice mirror out (built-in names
+      // come from the engine's own rows, never a list kept here). The guard's job is unchanged; it now
+      // pins the mirror's absence and the capability reader's presence.
+      ok('T-253 (h) guard: placement, batch_allowed, the batch planner, max_frames, the capability reader and FAMILY_CAPS are untouched by this chunk, and the built-in-voice mirror is gone (T-1027) - the only lines the diff adds are in the stage leg and the row view',
+        /var FAMILY_CAPS = \{/.test(SRC253) && !/var BUILTIN_VOICES = \{/.test(SRC253)
         && /batch_allowed: true,/.test(SRC253)
         && /var MAX_DIALOGUE_SPEAKERS = 5;/.test(SRC253) && /options = \{ voice_samples: dlgSamples \};/.test(SRC253),
-        { family_caps: (SRC253.match(/var FAMILY_CAPS = \{/g) || []).length, builtin: (SRC253.match(/var BUILTIN_VOICES = \{/g) || []).length });
+        { family_caps: (SRC253.match(/var FAMILY_CAPS = \{/g) || []).length, builtin_gone: !/var BUILTIN_VOICES = \{/.test(SRC253) });
     }
   }
 
@@ -13732,7 +13736,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       (names248(F248.qwen3_tts, 'request_options') || []).indexOf('instruction') >= 0, names248(F248.qwen3_tts, 'request_options'));
     ok('T-248a pocket_tts params include frames_after_eos',
       (names248(F248.pocket_tts, 'params') || []).indexOf('frames_after_eos') >= 0, names248(F248.pocket_tts, 'params'));
-    ok('T-248a pocket_tts is reported as a built-in-voice family: builtin_voices ["alba"] + default_voice "alba" — the fact the hand-written BUILTIN_VOICES mirror carries by hand today',
+    ok('T-248a pocket_tts is reported as a built-in-voice family: builtin_voices ["alba"] + default_voice "alba" — read from the page record the engine serves, which now carries this fact alone (the package-kept mirror is gone, T-1027)',
       JSON.stringify(arr248(F248.pocket_tts, 'builtin_voices')) === '["alba"]' && (F248.pocket_tts || {}).default_voice === 'alba',
       { builtin_voices: arr248(F248.pocket_tts, 'builtin_voices'), default_voice: (F248.pocket_tts || {}).default_voice });
     ok('T-248a kokoro_tts params include speed',
@@ -14119,8 +14123,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(apiM248, '/api/deepamp/get_models?fn=tts', 'GET');            // seed rawModels
     const rrM248 = await call(apiM248, '/api/deepamp/refresh_voices?fn=tts&model=pocket-tts', 'GET');
     const jjM248 = JSON.parse(rrM248.body);
-    ok('T-248a guard: BUILTIN_VOICES / FAMILY_CAPS behaviour is untouched — refresh_voices still answers a pocket_tts model from the local mirror (["alba"]), not from the reader',
-      rrM248.code === 200 && JSON.stringify(jjM248.builtins) === '["alba"]', jjM248);
+    // RE-CUT 2026-12-08 (T-1027 contract change): this clause required refresh_voices to answer a pocket_tts
+    // model with the package-kept mirror's ["alba"]. The operator ruled that mirror out — built-in names come
+    // from the engine's own rows. With the capability cache cold (no catalog door has read this endpoint's
+    // page) the honest answer is now an empty list and a "none" source, not a fabricated name.
+    ok('T-248a guard: refresh_voices no longer answers from a package-kept mirror (T-1027) — a pocket_tts model with a cold capability cache gets an empty built-in list and a "none" source, the honest no-answer',
+      rrM248.code === 200 && JSON.stringify(jjM248.builtins) === '[]' && jjM248.builtins_source === 'none', jjM248);
   }
 
   // ---- T-252 (2026-10-07): the capability reader ACTUALLY RECEIVES THE PAGE (transport) ----
@@ -17884,8 +17892,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       hCap.ok === true && hWarm.builtins.join(',') === 'af_heart,bf_vista' && hWarm.builtins_source === 'capability'
       && hWarm.default_voice === 'af_heart' && H258.bag.capabilityCalls.length === 1,
       { builtins: hWarm.builtins, source: hWarm.builtins_source, default_voice: hWarm.default_voice, reads: H258.bag.capabilityCalls.length });
-    ok('T-295 (h): a family the record answers with NO built-in voices falls back to the mirror table and reports "mirror" — the fallback stays visible, never presented as a live fact:',
-      hMirror.builtins.join(',') === 'alba' && hMirror.builtins_source === 'mirror',
+    // RE-CUT 2026-12-08 (T-1027 contract change): the mirror fallback this clause pinned is gone. A family
+    // whose record answers with an EMPTY built-in list now gets the honest empty answer (source "none"),
+    // never a package-kept name presented as the engine's.
+    ok('T-295 (h): a family the record answers with NO built-in voices gets the honest empty answer (builtins_source:"none") — the package-kept mirror fallback is gone (T-1027), so no name is invented:',
+      hMirror.builtins.length === 0 && hMirror.builtins_source === 'none',
       { builtins: hMirror.builtins, source: hMirror.builtins_source });
     const H2b = mk258();
     await call(H2b.api, '/api/deepamp/get_models?fn=tts', 'GET');
@@ -19735,7 +19746,15 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && /dialogue: parsed\.lines\.map/.test(SRC298) && /script: batchScript585\(parsed\.lines\)/.test(SRC298),
       null);
     // (m) T-297: the cast editor's read-only question — names in, names out, never a path.
-    const cvMix = await T298.post('/api/deepamp/cast_preview', { model: 'pocket_tts_en_q8', speakers: ['voice1', 'alba', 'nobody_here'] });
+    // T-1027 re-cut: cast_preview reads engine presets from the held capability record now, so this clause
+    // runs against its own context carrying the captured fixture (whose pocket_tts record declares ["alba"]),
+    // the record held before the read — the engine_preset case survives the mirror's removal.
+    const fsCP = require('fs');
+    const CP298 = mk298({ capabilityPage: fsCP.readFileSync(path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8') });
+    await call(CP298.api, '/api/deepamp/get_models?fn=tts', 'GET');
+    await call(CP298.api, '/api/deepamp/model_capabilities?fn=tts&family=pocket_tts', 'GET');
+    await tick(40);
+    const cvMix = await CP298.post('/api/deepamp/cast_preview', { model: 'pocket_tts_en_q8', speakers: ['voice1', 'alba', 'nobody_here'] });
     const cvDlg = await T298.post('/api/deepamp/cast_preview', { model: 'moss_ttsd', dialogue: scene298 });
     const cvBig = await T298.post('/api/deepamp/cast_preview', { model: 'moss_ttsd', speakers: ['a', 'b', 'c', 'd', 'e', 'f'] });
     const cvNone = await T298.post('/api/deepamp/cast_preview', { model: 'moss_ttsd' });
@@ -19746,14 +19765,16 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       presets: cvMix.engine_presets, plugin_voices: cvMix.plugin_voices, bytes: cvMix.sample_bytes_total,
       dlg_cast: cvDlg.cast.map(function (c) { return c.name; }), big: cvBig.cast_over_ceiling,
       get_code: cvGet.code, path_leak: new RegExp("\\.wav|" + SUITE_RE(SUITE_HOME) + "|ref_wav").test(cvJson) }));
-    ok('T-297 (m): cast_preview says what the lane actually has for each typed name — a registered voice, an engine preset this model declares, and a name that is neither (named in missing, with the sentence a composer can show) — and it reads the presets the same way the panel dropdown does (builtins_source named):',
+    // RE-CUT 2026-12-08 (T-1027 contract change): the preset source is the held engine record now — the
+    // package-kept mirror value this clause pinned ("mirror") is gone; alba stays an engine preset.
+    ok('T-297 (m) RE-CUT (T-1027): cast_preview says what the lane actually has for each typed name — a registered voice, an engine preset this model declares, and a name that is neither (named in missing, with the sentence a composer can show) — and it reads the presets the same way the panel dropdown does (builtins_source named "capability"):',
       cvMix.ok === true && cvMix.cast[0].kind === 'plugin_voice' && cvMix.cast[0].has_sample === true
       && cvMix.cast[0].ref_dur_s === 6
       && cvMix.cast[1].kind === 'engine_preset' && cvMix.cast[1].has_sample === false
       && /engine already owns this voice/.test(cvMix.cast[1].note)
       && cvMix.cast[2].kind === 'unknown' && cvMix.missing.join(',') === 'nobody_here'
       && /nothing this lane can clone/.test(cvMix.cast[2].note)
-      && cvMix.engine_presets_source === 'mirror' && cvMix.engine_presets.indexOf('alba') >= 0,
+      && cvMix.engine_presets_source === 'capability' && cvMix.engine_presets.indexOf('alba') >= 0,
       { cast: cvMix.cast, missing: cvMix.missing, src: cvMix.engine_presets_source });
     ok('T-297 (m): no path, no file name and no directory appears anywhere in the answer — a cast is a list of voices, and this is exactly the verb where a path would look most useful:',
       cvMix.ok === true && !/\.wav/.test(cvJson) && !new RegExp("" + SUITE_RE(SUITE_HOME) + "").test(cvJson) && !/ref_wav/.test(cvJson)
@@ -19768,7 +19789,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && cvBad.ok === false && /invalid model name/.test(String(cvBad.error || ''))
       && cvGet.code === 405,
       { none: String(cvNone.error || '').slice(0, 60), bad: String(cvBad.error || '').slice(0, 40), get: cvGet.code });
-    [P266, D298, T298, AG298].forEach(function (X) { X.bag.release(); });
+    [P266, D298, T298, AG298, CP298].forEach(function (X) { X.bag.release(); });
   }
 
   // ---- T-300 U-8b: log_tail — the lane's own log, read from the host ------------------------------
@@ -20060,10 +20081,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && !/: 'nemotron_asr';/.test(SRC880),
       { uses: (SRC880.match(/chainModelByFamily663\(/g) || []).length });
 
-    // (3) Item 46, measured behaviour: a capability record that DECLARES no built-in voices, while this
-    // plugin's dated mirror (BUILTIN_VOICES, mirrored from the engine's own model_specs) names one — the
-    // exact live shape that produced ap-1584 (`PocketTTS session prepare() requires a session voice via
-    // --voice-id or --voice-ref`, the load paid 1 654 ms first). The bar must now refuse before the row.
+    // (3) Item 46, measured behaviour: a built-in family dispatched with no voice is refused before the row.
+    // The fixture carries the live shape — a record that DECLARES its built-in voice (alba); the package-kept
+    // mirror is gone (T-1027). The case behind ap-1584 (`PocketTTS session prepare() requires a session voice
+    // via --voice-id or --voice-ref`, the load paid 1 654 ms first).
     // The reader carries a page-size floor ("served page too small to be a real engine page", floor 2048 B) —
     // a deliberate guard against answering from a stub — so this synthetic page carries filler past that floor.
     // The params map is written in the shape the real engine page carries it in (unquoted object keys — the
@@ -20074,7 +20095,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       + '{pocket_tts:[{name:"voice_id",type:"string"}],qwen3_tts:[{name:"reference_text",type:"string"}],'
       + 'moss_ttsd:[{name:"voice_ref",type:"string"}],kitten_tts:[{name:"voice_id",type:"string"}],'
       + 'omnivoice:[{name:"speed",type:"number"}]}'
-      + ' — {schema_version:1,family:"pocket_tts",tasks:["tts","clone"],capabilities:{},ui:{builtin_voices:[]}}'
+      + ' — {schema_version:1,family:"pocket_tts",tasks:["tts","clone"],capabilities:{},ui:{builtin_voices:["alba"],default_voice:"alba"}}'
       + '</body></html>';
     const WIRE880 = { object: 'list', data: [
       { id: 'pocket-tts', family: 'pocket_tts', task: 'tts', mode: 'streaming', path: '/mnt/llama/audio.cpp/pocket.gguf', loaded: false },
@@ -20092,24 +20113,34 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     };
     const V880 = mk880();
     await call(V880.api, '/api/deepamp/get_models?fn=tts', 'GET');
+    // RE-CUT 2026-12-08 (T-1027 contract change): the bar reads the built-in list from the engine's record,
+    // and pocket_tts is a hot family answered from the held record alone — so the record is held here (the
+    // panel reads capabilities before it dispatches) in place of the kept list that used to supply the names.
+    await call(V880.api, '/api/deepamp/model_capabilities?fn=tts&family=pocket_tts', 'GET');
     await tick(40);
     const noVoice880 = V880.J(await call(V880.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'pocket-tts', text: 'the engine will refuse this at prepare' }));
     await tick(60);
     const rows880 = await V880.rows();
     const speech880 = V880.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(String(c)); });
     const dbg880 = V880.J(await call(V880.api, '/api/deepamp/model_capabilities', 'POST', { fn: 'tts', id: 'primary', family: 'pocket_tts' }));
-    ok('T-880 (3): a family whose engine record declares no built-in voices is refused BEFORE the row when the plugin\'s dated mirror names one — the refusal says where the names came from and what was measured (ap-1584), and no engine call is made',
+    // RE-CUT 2026-12-08 (T-1027 contract change): the mirror this clause leaned on is gone, so the fixture
+    // now carries what the live page carries — a record that DECLARES its built-in voice. The invariant is
+    // unchanged and stronger: a built-in family dispatched with no voice is refused before the row, from the
+    // engine's own record. The old shape (record declares none, a kept list names one) is now permissive at
+    // the bar and fails at the engine; it does not arise on today's page, which carries alba.
+    ok('T-880 (3): a family whose engine record DECLARES built-in voices is refused BEFORE the row when the dispatch names none — the refusal names the default and the read that lists the names, and no engine call is made',
       noVoice880.ok === false && !noVoice880.job_id && rows880.length === 0 && speech880.length === 0
       && /BUILT-IN engine voice/.test(String(noVoice880.error)) && /alba/.test(String(noVoice880.error))
-      && /model_specs/.test(String(noVoice880.error)) && /ap-1584/.test(String(noVoice880.error))
       && /model_capabilities\?fn=tts&family=pocket_tts/.test(String(noVoice880.error))
       && /force:true/.test(String(noVoice880.error)),
-      { error: String(noVoice880.error).slice(0, 160), rows: rows880.length, speech: speech880.length, dbg880: JSON.stringify(dbg880).slice(0, 1500) });
+      { error: String(noVoice880.error).slice(0, 200), rows: rows880.length, speech: speech880.length, dbg880: JSON.stringify(dbg880).slice(0, 1500) });
     const modes880 = V880.J(await call(V880.api, '/api/deepamp/voice_modes?fn=tts&model=pocket-tts&family=pocket_tts', 'GET'));
     const modesList880 = (modes880.voice_modes || []).map(function (m) { return m.mode; });
-    ok('T-880 (4): voice_modes answers the same names the gate refuses with — preset_speaker exists with its mirror stated, and the no_voice offer the engine disproved is gone',
+    // RE-CUT 2026-12-08 (T-1027 contract change): the reason now names the engine record the names came
+    // from, not a package-kept list. preset_speaker is offered off the record's built_in_voices.
+    ok('T-880 (4): voice_modes answers the same names the gate refuses with — preset_speaker exists, its reason names the engine record (built_in_voices), and the no_voice offer the engine disproved is gone',
       modesList880.indexOf('preset_speaker') >= 0 && modesList880.indexOf('no_voice') < 0
-      && String((modes880.voice_modes || []).map(function (m) { return m.because || ''; }).join(' ')).indexOf('model_specs') >= 0,
+      && String((modes880.voice_modes || []).map(function (m) { return m.because || ''; }).join(' ')).indexOf('built_in_voices') >= 0,
       { modes: modesList880 });
     // T-928 (`TODOS.md` part one item 105, at the operator's word of 2026-11-26): a list read from a FAMILY
     // record is not the set one checkpoint takes - one family's spec carries the union of two model generations

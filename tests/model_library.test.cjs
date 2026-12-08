@@ -67,7 +67,7 @@ function host(url) {
   } else if (/get_endpoints/.test(u)) body = { tts: { url: 'http://cpu1.test:8963', route: 'speech' }, stt: { url: 'http://cpu1.test:8962', route: 'tasks' } };
   else if (/server_status/.test(u)) body = { tts: { ok: true, loaded_model: 'm-voice' }, stt: { ok: true } };
   else if (/endpoint_registry/.test(u)) body = { ok: true, endpoints: [] };
-  else if (/refresh_voices/.test(u)) body = { voices: ['voy_janeway'], builtins: ['alba'], builtins_source: 'mirror', default_voice: '' };
+  else if (/refresh_voices/.test(u)) body = { voices: ['voy_janeway'], builtins: ['alba'], builtins_source: 'capability', default_voice: '' };
   else if (/voice_registry/.test(u)) body = { ok: true, voices: {
     voy_janeway: { local_copy: true, voice_origin: 'plugin', reference_text: 'shuttle two, on the double', reference_text_source: 'plugin', ref_dur_s: 13.1 },
     voy_doctor: { local_copy: false, voice_origin: 'plugin' },
