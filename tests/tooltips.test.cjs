@@ -213,7 +213,10 @@ const doc = {
   // LOWERED 2026-12-06 (item 29 hover round): the waveform-view hover was cut from 929 to ~340 chars and six
   // static hovers were made brief and user-facing, so the longest the measure returns is now 712 at the
   // visualizer strip. maxChars drops to that; over3 is left where it stands (the count did not move this pass).
-  const CEILING855 = { over3: 84, maxChars: 712 };
+  // LOWERED 2026-12-10 (T-1035, item 29 hover round): the named pinned dynamic hovers were cut to the brief -
+  // visualizer strip, auto-gen chain, rate, transport - so the longest is now 599 at the EQ button. maxChars
+  // drops to that; over3 is unchanged at 70, under its ceiling of 84.
+  const CEILING855 = { over3: 84, maxChars: 599 };
   check('T-855 ratchet: no change may add a hover over 3 lines, or a hover longer than the longest one measured 2026-11-14',
     over687.length <= CEILING855.over3 && longest687.chars <= CEILING855.maxChars,
     { read: scored687.length, over3: over687.length, ceiling_over3: CEILING855.over3,
