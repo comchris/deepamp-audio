@@ -108,6 +108,21 @@ const SPEC_PAGE_986 = function (opts) {
     pmap[f.family] = [{ name: 'voice', type: 'string', label: 'Voice', required: false },
       { name: 'speed', type: 'number', label: 'Speed', default: 1, minimum: 0.5, maximum: 2.0, required: false }];
   });
+  // T-1034: an opt-in seed puts reference_text on the option lists of the families whose engine specs
+  // declare it (qwen3_tts, moss_ttsd) - a test that wants the transcript to ride warms a record that
+  // names it. moss_ttsd is not among the base fixture families, so the seed adds it the way the
+  // engine-s own spec carries the family and the key.
+  if (opts.rtParamSeed447) {
+    var rtParam447 = { name: 'reference_text', type: 'string', label: 'Reference text', required: false };
+    if (pmap.qwen3_tts) pmap.qwen3_tts = pmap.qwen3_tts.concat([rtParam447]);
+    if (pmap.moss_ttsd) pmap.moss_ttsd = pmap.moss_ttsd.concat([rtParam447]);
+    else {
+      pmap.moss_ttsd = [rtParam447];
+      fams.push({ family: 'moss_ttsd', category: 'tts', tasks: ['tts', 'clone'], display_name: 'Moss TTSD',
+        packages: [{ id: 'moss_ttsd_bf16_codec_f16', precision: 'bf16_codec_f16', format: 'gguf', default: true,
+          target_directory: 'MOSS-TTSD-GGUF', files: ['MOSS-TTSD-GGUF/moss_ttsd_bf16_codec_f16.gguf'] }] });
+    }
+  }
   // T-986: opts.noParams986 builds the shape the live engine page actually has — the inlined specs and NO
   // family-params map. The reader takes its specs and packages from such a page.
   const specsLit986 = 'const specs = [' + fams.map(function (f) {
@@ -3675,10 +3690,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     modelsPayload: { data: [
       { id: 'omnivoice', loaded: true, task: 'tts' },
       { id: 'chatterbox', loaded: false, task: 'clon' },
+      // T-1034: the wire list carries family the way the nodes' own lists do - a row freezes it at dispatch.
+      { id: 'qwen3-tts', loaded: false, family: 'qwen3_tts', task: 'tts', path: '/x/qwen3-q8_0.gguf' },
       { id: 'qwen3_asr', loaded: true, task: 'asr' },
       { id: 'sortformer_diar', loaded: false, task: 'diar' },
       { id: 'legacy_model', loaded: false },
     ] },
+    rtParamSeed447: true,
+    capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); },
     // T-972: the reference text a clone dispatch carries comes from the voice registry, so a fixture that wants a
     // voice with a transcript SEEDS the registry — it no longer gets one from a sentence in the source.
     fsSeed: { [STATE]: JSON.stringify({ version: 3,
@@ -3699,8 +3718,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // multi-speaker view), the TTS pane only tts/clon (+ untagged).
   r = await call(apiE, '/api/deepamp/get_models?fn=tts', 'GET');
   const idsTts = JSON.parse(r.body).models.map(function (m) { return m.id; });
+  // T-1034 (2026-12-10, operator ruling "do the implementation fully according to your recommendation (b)"):
+  // the fixture list carries qwen3-tts with its family, the way the nodes' own lists do - the row freezes it.
   ok('get_models?fn=tts keeps tts+clon (+untagged), drops asr/diar',
-    idsTts.join(',') === 'omnivoice,chatterbox,legacy_model', idsTts);
+    idsTts.join(',') === 'omnivoice,chatterbox,qwen3-tts,legacy_model', idsTts);
   r = await call(apiE, '/api/deepamp/get_models?fn=stt', 'GET');
   const idsStt = JSON.parse(r.body).models.map(function (m) { return m.id; });
   ok('get_models?fn=stt keeps asr + diar (+untagged)',
@@ -3754,8 +3775,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // Voice reference text: qwen3-tts base is ICL clone mode and 500s without voice +
   // reference_text; a known voice gets the transcript attached, an unknown one
   // dispatches bare. (Real remote 500 observed 2026-09-16.)
+  // T-1034 contract change (2026-12-10, operator ruling "do the implementation fully according to your
+  // recommendation (b)"): the transcript rides only where the held record names the option - this check used to
+  // pass off the permissive default (a cold record sent the key). It now warms the record that names it, which
+  // is what the engine-s own spec does for the families that take the key.
   await call(apiE, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.10:8963', route: 'speech' });
   await tick(120);
+  await call(apiE, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
   await call(apiE, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'ref test', voice: 'bijan_0048' });
   await tick(150);
   const refSpec = E.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command) && / -o /.test(s.command); }).pop();
@@ -4012,6 +4038,53 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const ref = JSON.parse((await call(apiM, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'bijan_0048', text: 'with ref' })).body);
     ok('registered ref voice passes the guard', ref.ok === true, ref);
   }
+
+  // ---- T-1034 (2026-12-10, operator ruling "do the implementation fully according to your recommendation (b)"):
+  // reference_text rides only where the held record names it, and a package-loaded row takes its family from the
+  // census the slot already answered. One ctx, three branches: the key rides where the record declares it, drops
+  // with its note where the record does not, and drops with a note naming the read where no record is held.
+  const CT = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true,
+    usageCensus962: true, rtParamSeed447: true,
+    capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); },
+    modelsPayload: { object: 'list', data: [] },
+    fsSeed: { [STATE]: JSON.stringify({ version: 3,
+      endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' } },
+      voices: { bijan_0048: { ref_wav: '', ref_text: 'a fixture reference sentence for the registry voice' } } }) } });
+  mod.apply(CT.ctx);
+  const apiT = apiOf953(CT);
+  await tick(40);
+  await call(apiT, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
+  await call(apiT, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
+  await call(apiT, '/api/deepamp/model_capabilities?fn=tts&family=mira_tts', 'GET');
+  const dRide = JSON.parse((await call(apiT, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'usage_tts_pkg', text: 'fill ride', voice: 'bijan_0048' })).body);
+  const dDrop = JSON.parse((await call(apiT, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'usage_gen_pkg', text: 'drop undeclared', voice: 'bijan_0048' })).body);
+  const dNoRec = JSON.parse((await call(apiT, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'usage_nospec_pkg', text: 'drop no record', voice: 'bijan_0048' })).body);
+  await tick(400);
+  const bodyOf447 = function (txt) {
+    let out = null;
+    CT.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+      try { const o = JSON.parse(s.stdin); if (o && o.input === txt) out = o; } catch (e) { /* not a speech body */ }
+    });
+    return out;
+  };
+  const rowOf447 = async function (d) {
+    return JSON.parse((await call(apiT, '/api/deepamp/job_status/' + d.job_id, 'GET')).body);
+  };
+  const bRide = bodyOf447('fill ride'); const bDrop = bodyOf447('drop undeclared'); const bNoRec = bodyOf447('drop no record');
+  const rowRide = await rowOf447(dRide); const rowDrop = await rowOf447(dDrop); const rowNoRec = await rowOf447(dNoRec);
+  ok('T-1034: a package-loaded row takes its family from the census, and the key rides where the record names it',
+    dRide.ok === true && rowRide.family === 'qwen3_tts' && !!bRide
+    && bRide.reference_text === 'a fixture reference sentence for the registry voice'
+    && /package census/.test(rowRide.note || ''),
+    { family: rowRide.family, body: bRide && Object.keys(bRide), note: rowRide.note });
+  ok('T-1034: the key drops with its note where the held record does not name it',
+    dDrop.ok === true && !!bDrop && bDrop.reference_text === undefined
+    && /does not declare it on this endpoint/.test(rowDrop.note || ''),
+    { note: rowDrop.note, body: bDrop && Object.keys(bDrop) });
+  ok('T-1034: the key drops with a note naming the read where no record is held',
+    dNoRec.ok === true && !!bNoRec && bNoRec.reference_text === undefined
+    && /no capability record held/.test(rowNoRec.note || ''),
+    { note: rowNoRec.note, body: bNoRec && Object.keys(bNoRec) });
 
   // ---- a stopped endpoint must not look like a healthy catalog ------------------
   // 2026-09-17: both audio.cpp services were stopped and the panel still showed all
@@ -4538,6 +4611,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   {
     const V = makeCtx({
       b64: 'QUJDRA==', // decoded 'ABCD' — well under the 5 MiB engine cap
+      rtParamSeed447: true,
+      capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); },
       modelsPayload: { data: [
         { id: 'qwen3-tts', loaded: false, family: 'qwen3_tts', task: 'tts', path: '/x/qwen3-q8_0.gguf' },
         { id: 'qwen3-voicedesign', loaded: false, family: 'qwen3_tts', task: 'vdes', path: '/x/qwen3-vd-bf16.gguf' },
@@ -4565,6 +4640,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     u = await call(apiV, '/api/deepamp/save_voice', 'POST', { name: 'vd-voice', file_path: '/home/deepamp-test/talk.mp3', transcribe: false, ref_text: 'hello ref' });
     const svV = JSON.parse(u.body);
     ok('save_voice registered by reference (no ssh step)', svV.ok === true && svV.registered === true, u.body);
+    // T-1034 contract change (2026-12-10, operator ruling "do the implementation fully according to your
+    // recommendation (b)"): the transcript rides only where the held record names the option - warm the record
+    // that names it before the dispatch, the way a catalog read leaves it on a live lane.
+    await call(apiV, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
     await call(apiV, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'vd-voice', text: 'clone me' });
     await tick(400);
     let refBody = null;
@@ -5802,7 +5881,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
         voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
       } };
-    const D1 = makeCtx({ modelsPayload: MOSSWIRE, fsSeed: { [STATE]: JSON.stringify(VSEED) }, fastTimers: true });
+    const D1 = makeCtx({ modelsPayload: MOSSWIRE, fsSeed: { [STATE]: JSON.stringify(VSEED) }, fastTimers: true,
+      rtParamSeed447: true, capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); } });
     mod.apply(D1.ctx);
     const apiD = D1.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -5863,6 +5943,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       !D1.bag.specs.some(function (sp) { return /not_on_the_store/.test(String(sp.stdin || '')); }), D1.bag.shellCalls.slice(-2));
 
     console.log('\n--- T-155 dialogue: payload + row ---');
+    // T-1034: the transcript rides only where the held record names it - warm the record that names it
+    // before the dispatch, the way a catalog read leaves it on a live lane.
+    await call(apiD, '/api/deepamp/model_capabilities?fn=tts&family=moss_ttsd', 'GET');
     r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] first line\n[S2] second line', speakers: ['voice1', ''] });
     const dA = JSON.parse(r.body);
     await tick(200);
@@ -5899,11 +5982,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // T-217: the voice still has to be IN the store for this guard to be the one that
     // fires, so the fixture empties ref_text instead of deleting the entry.
     const VSEED1 = JSON.parse(JSON.stringify(VSEED)); VSEED1.voices.voice2.ref_text = '';
-    const D2 = makeCtx({ modelsPayload: MOSSWIRE, fsSeed: { [STATE]: JSON.stringify(VSEED1) }, fastTimers: true });
+    const D2 = makeCtx({ modelsPayload: MOSSWIRE, fsSeed: { [STATE]: JSON.stringify(VSEED1) }, fastTimers: true,
+      rtParamSeed447: true, capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); } });
     mod.apply(D2.ctx);
     const apiD2 = D2.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
     await call(apiD2, '/api/deepamp/get_models?fn=tts', 'GET');
+    // T-1034 (2026-12-10): the transcript rides only where the held record names it - warm it before the dispatch.
+    await call(apiD2, '/api/deepamp/model_capabilities?fn=tts&family=moss_ttsd', 'GET');
     r = await call(apiD2, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'voice2'] });
     const rejR = JSON.parse(r.body);
     ok('T-155: cloned speaker without reference_text refused (names the speaker)',
@@ -7345,7 +7431,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         no_sample_too: { ref_text: 'and another', ref_wav: '', remote_wav: '', remote_host: '', created: 1, source: 'test', ref_dur_s: 0, registered_remote: false },
       },
     };
-    const D217 = makeCtx({ fastTimers: true, modelsPayload: WIRE217, fsSeed: { [STATE]: JSON.stringify(GSEED217) } });
+    const D217 = makeCtx({ fastTimers: true, modelsPayload: WIRE217, fsSeed: { [STATE]: JSON.stringify(GSEED217) },
+      rtParamSeed447: true, capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); } });
     mod.apply(D217.ctx);
     const apiD217 = D217.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(40);
@@ -7353,6 +7440,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const mossRow217 = (gm217.models || []).find(function (x) { return x.id === 'moss_ttsd'; });
     ok('T-217: the guard still knows moss_ttsd is a samples_only family (catalog warm)',
       !!mossRow217 && mossRow217.samples_only === true, mossRow217);
+    // T-1034: the transcript rides only where the held record names it - warm the records that name it
+    // before the dispatches, the way a catalog read leaves them on a live lane.
+    await call(apiD217, '/api/deepamp/model_capabilities?fn=tts&family=moss_ttsd', 'GET');
+    await call(apiD217, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
     const rej217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
       fn: 'tts', model: 'moss_ttsd', text: '[S1] hello [S2] and you', speakers: ['voice1', 'no_sample'],
     }));
@@ -7672,9 +7763,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const N217 = mk217({ fsSeed: { [STATE]: JSON.stringify(Object.assign({}, SEED217B, {
       // T-972: a name this store describes but holds no sample for, so the name leg can be shown the way it is in
       // service — the registry carries the transcript, no WAV stands behind the entry.
-      voices: Object.assign({}, SEED217B.voices, { nosample972: { ref_text: 'a name with a transcript and no sample behind it', ref_wav: '', created: 1 } }) })) } });
+      voices: Object.assign({}, SEED217B.voices, { nosample972: { ref_text: 'a name with a transcript and no sample behind it', ref_wav: '', created: 1 } }) })) },
+      // T-1034 (2026-12-10): the transcript rides only where the held record names it - warm the record that
+      // names it before the dispatch, the way a catalog read leaves it on a live lane.
+      rtParamSeed447: true, capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); } });
     await tick(40);
     await call(N217.api, '/api/deepamp/get_models?fn=tts', 'GET');
+    await call(N217.api, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
     const n217 = J(await call(N217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'nosample972', text: 'a server-listed name' }));
     await tick(250);
     const nSpec217 = N217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /a server-listed name/.test(String(sp.stdin || '')); }).pop();
@@ -12233,10 +12328,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       typeof aRow.language_note === 'string' && /not sent/.test(aRow.language_note), aRow.language_note);
     const aNoteStr = typeof aRow.note === 'string' ? aRow.note : '';
     const aLangStr = typeof aRow.language_note === 'string' ? aRow.language_note : '';
-    ok('T-225 (a): the row note stays inside its 300-char budget AND the language sentence survives it WHOLE (the older note is what gets trimmed, never the refusal)',
+    // T-1034 recut (2026-12-10, operator ruling "do the implementation fully according to your recommendation (b)"):
+    // the language sentence is no longer necessarily the TAIL of the note - a note written after the language gate
+    // (the reference_text gate's drop) can follow it, and the 300-char clip trims the newest text. The position
+    // claim moved; the survival claim is kept: the refusal is whole inside the budget, never cut.
+    ok('T-225 (a): the row note stays inside its 300-char budget AND the language sentence survives it WHOLE (a later note is what the clip trims, never the refusal)',
       aLangStr.length > 0 && aNoteStr.length <= 300 && aLangStr.length <= 300
-      && aNoteStr.slice(-aLangStr.length) === aLangStr,
-      { note_len: aNoteStr.length, lang_len: aLangStr.length });
+      && aNoteStr.indexOf(aLangStr) >= 0,
+      { note_len: aNoteStr.length, lang_len: aLangStr.length, lang_at: aNoteStr.indexOf(aLangStr) });
     ok('T-225 (a): the perf record says plainly that the plugin refused to send it (ev language_gate, requested English, sent empty)',
       perf25(A25, 'language_gate').length === 1
       && /"requested":"English"/.test(perf25(A25, 'language_gate')[0])
