@@ -197,6 +197,16 @@ recorded in `CHANGELOG.md` T-840:
    `--ui-management` on; with neither, the engine answers `UI uploads are disabled`, the sample never gets there,
    and no voice can be registered or converted against that slot (`CHANGELOG.md` T-908). A setup that is going to
    clone turns one of the two on — and a setup that will not can leave both off.
+   **One placement rule for the Vulkan backend on a UMA machine — a GPU that shares system memory with the
+   CPU, as an integrated GPU does — worth knowing before the first big compute model: prefer host-visible/GTT
+   memory over device-local placement. On these machines device-local and GTT are the same system RAM, so the
+   host-visible path costs nothing here, and it is what avoids the compute-ring wedge that device-local
+   placement causes under sustained generation load — measured on a weak iGPU node in 2026-12: a large q8
+   generation hung the compute ring and lost the Vulkan context four times with device-local placement, and
+   rendered clean, transcribed to real speech, on the host-visible path. The engine-s env knob that does this,
+   the drop-in shape that applies it, and the fleet-s measurement are in `LOCALHOSTS.md` §12 on this machine;
+   this guide names no env key, because a knob-s name and value are fleet state, and the rule — prefer
+   host-visible memory for large compute models on a UMA Vulkan backend — is the part that travels.**
 3. **Model root.** With `ui_management` on, the model root defaults to **`<directory of the binary>/models`**,
    and the server **fails at boot if a file sits at that path** ("cannot create directories: Not a
    directory"). Measured on a checkout where `build/bin/models` was a 0-byte file.
@@ -494,3 +504,24 @@ This section is the route, and the two walls on it, both measured that evening.
    Measured the same evening: an ffmpeg that had
    arrived as a static build was removed and replaced with the distro package by the operator, and nothing in this
    package's code or documents asked for anything other than the ordinary one.
+
+## The engine's idle-unload knob — off by default, and a setup turns it on
+
+Added 2026-12-10 at the operator's word: idle unload is "already a feature we just have to set," and it belongs in
+this guide. It returns a model's memory after the model has sat idle, and the ruling for this lane pairs it with
+`max_loaded_models 1` (`AGENTS.md` §5.21, the operator's word of 2026-11-15; the card is `CHANGELOG.md` T-1019).
+The mechanism is measured in the engine's source and on the node — `docs/FACTS.md`, "How a node notices a model
+file changed, and what the engine's load and unload knobs do" — and a setup needs three facts from it:
+
+1. **It is off by default.** The engine's own default is `idle_unload_ms = 0` (`app/server/config.h`). A setup that
+   wants the memory returned sets the value; the value ruled for this lane is read on the node, not carried here.
+2. **It sits on the unit's `ExecStart` as `--idle-unload-ms <ms>`, not in the server JSON** — so a reader who checks
+   only the JSON reports it unset. Before calling any knob unset, read the node in both places (the server JSON and
+   `systemctl cat <unit>` / the live process cmdline), and a drop-in edit needs `daemon-reload` before a restart
+   sees it (`AGENTS.md` §5.21).
+3. **Only a load or a run resets the idle clock.** A catalog read (`GET /v1/models`) and a health probe do not, so
+   this plugin's own polling never holds a model resident — and a model that is busy is never unloaded
+   mid-inference; the next idle pass retries it.
+
+The cost of turning it on is one cold reload — a few seconds on a CPU node, measured in `docs/FACTS.md` — on the
+first ask after a quiet period.

@@ -70,11 +70,11 @@ vdes 1, vc 1, s2s 1. Wording of task = wire token from the catalog.
 
 Key new wiring beyond the original 13: `qwen3-voicedesign` (vdes — voice design),
 `qwen3-customvoice`, `qwen3-tts-bf16`, `higgs_tts`, `index_tts2`, `moss_tts_nano`,
-`pocket_tts_en_bf16/q8`, `supertonic`, `vibevoice_7b`, `vibevoice_15b`, `voxcpm1`,
+`pocket_tts_english_q8_0`, `supertonic`, `vibevoice_7b`, `vibevoice_15b`, `voxcpm1`,
 `omnivoice_f16`, `canary_asr`, `citrinet_asr`, `kroko_asr`, `vibevoice_asr`,
 `voxtral_realtime`, `sortformer_diar_f16`, `vevo2` (vc), `personaplex` (s2s),
 `controlfoley` (gen), `stable_audio_medium` / `stable_audio_sfx` (gen),
-`bs_roformer` / `mel_band_roformer` / `mel_band_roformer_q8` / `htdemucs_q8` / `htdemucs_f16` (sep).
+`bs_roformer` / `mel_band_roformer` / `mel_band_roformer_q8` / `htdemucs_q8_0` / `htdemucs_6stems_q8_0` (sep).
 `mel_band_roformer_q8` was added on 2026-10-13: the GGUF was installed onto the shared NFS shelf with
 `audio.cpp/tools/model_manager_v2.py install mel_band_roformer_q8_0 --models-root /mnt/llama/audio.cpp`, the entry
 was written into each node's server JSON (configs copied to `<name>.bak.20261013` first), and the engine units were
@@ -168,9 +168,9 @@ Shelf free space after this: 396 G of 2.8 T.
 From `model_manager_v2.py installed`: `vevo2_f16`, `voxcpm2_bf16`, `voxcpm1_0_5b_q8_0`, `chatterbox_q8_0`,
 `cosyvoice3_q8_0`, `fish_audio_s2_pro_q8_0`, `glm_tts_q8_0`, `higgs_audio_tts_4b_q8_0`, `index_tts2_f16`,
 `qwen3_tts_1_7b_base_q8_0`, `qwen3_tts_1_7b_customvoice_q8_0`, `qwen3_tts_1_7b_voicedesign_bf16`,
-`qwen3_asr_1_7b_f16`, `fun_asr_nano_2512_f16`, `kroko_asr_community_q8_0`, `sensevoice_small_q8`, `vibevoice_1_5b_q8_0`,
+`qwen3_asr_1_7b_q8_0`, `fun_asr_nano_2512_f16`, `kroko_asr_community_q8_0`, `sensevoice_small_q8`, `vibevoice_1_5b_q8_0`,
 `vibevoice_7b_q8_0`, `vibevoice_asr_q8_0`, `voxtral_realtime_q8_0`, `controlfoley_large_44k_q8_0`,
-`stable_audio_3_medium_q8_0`, `stable_audio_3_small_sfx_q8_0`, `supertonic_3_q8_0`, `htdemucs_q8_0`, `htdemucs_f16`,
+`stable_audio_3_medium_q8_0`, `stable_audio_3_small_sfx_q8_0`, `supertonic_3_q8_0`, `htdemucs_q8_0`, `htdemucs_6stems_q8_0`,
 `mel_band_roformer_f16`. A model that is on the shelf but not in the JSON cannot be dispatched, and "we have no
 alternative" is not something to conclude from the plugin's model list alone.
 
@@ -300,7 +300,7 @@ Drift cases the records should carry, all measured on the same slots: `htdemucs_
 `qwen3_asr` recorded as `f16` where the engine holds `qwen3_asr_0_6b_q8_0` and `qwen3_asr_1_7b_q8_0`; `fun_asr_nano` recorded
 as `f16` where both `fun_asr_nano_2512_f16` and `fun_asr_nano_2512_q8_0` are installed. Open half: `TODOS.md` part one item 41
 (the records re-read) gains this pass; the ids a record names are written as the engine spells them, and a record that names a
-quant the node does not hold is dated, not corrected away.
+quant the node does not hold is corrected to the package id the engine holds (operator ruling 2026-12-10: correct outdated information).
 
 ## Re-read 2026-12-04 (Berlin) — one node-s census, and two doors that answer `configured` differently
 

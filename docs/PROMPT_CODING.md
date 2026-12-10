@@ -23,6 +23,10 @@ docs as PROMPT_... and point at it from AGENTS.md").
 6. `PROMPT_DOC_UPDATE.md` if the change touches what a document claims - a verb, a control, a Config field, a
    refusal. A document that describes a thing that did not change is noise; a document that no longer matches a
    thing that did change is a defect.
+7. **Where work lives.** Open work - everything this plugin can still take on - is indexed in `TODOS.md` part one;
+   done work is in `CHANGELOG.md` and a measured number in `FACTS.md`. `TODOS.md` and `LOCALHOSTS.md` are gitignored,
+   the local half of the package that no clone carries: a session working from a clone has no open-work index and
+   asks the person in front of it instead of reading a file it does not have (`AGENTS.md` section 1).
 
 ## 2. The commands
 

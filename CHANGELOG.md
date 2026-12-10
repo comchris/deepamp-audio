@@ -188,6 +188,83 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
+## The primary slot-s capability check consults the installed-package census beside its catalog (T-1033)
+
+1. **What moved.** `TODOS.md` item 241. The primary slot-s model check answered from its own `/v1/models` list alone, so a package the node had installed — one that loads by package id (T-994) — was refused whenever that list did not carry it.
+2. **The fix.** `lib/index.js`, `endpointModelReason`, primary branch: the installed census (`installedHas994`) is consulted beside the catalog list, so a model the node holds is not refused; where that slot-s package listing has not been read here, the refusal says so and names `endpoint_library {fn,id}`.
+3. **Measured.** Full run green — 26 suites, exit 0. Pre-change copy `scratch/lib-index.js.before_T241_primary_census_20261210`.
+4. **State: BUILT — a harness restart puts it live.**
+
+## MODELS_REMOTE.md is corrected to the package ids the engines spell; the dated-not-corrected rule is reversed (T-1032)
+
+1. **What moved.** `TODOS.md` item 167, at the operator-s word of 2026-12-10 ("correct outdated information") — the follow-up `T-1031` had flagged for this file.
+2. **The corrections.** The rule that a record naming a quant the node does not hold "is dated, not corrected away" is reversed: it is corrected to the package id the engine holds. Shelf list: `qwen3_asr_1_7b_f16`→`qwen3_asr_1_7b_q8_0`, `htdemucs_f16`→`htdemucs_6stems_q8_0`. Wiring list: `pocket_tts_en_bf16/q8`→`pocket_tts_english_q8_0`, `htdemucs_q8`/`htdemucs_f16`→`htdemucs_q8_0`/`htdemucs_6stems_q8_0`. `fun_asr_nano_2512_f16` stays — f16 is installed.
+3. **State: DONE (docs).** Pre-change copy `scratch/MODELS_REMOTE.md.before_167_upstream_names_20261210`.
+
+## The model matrix is swept to the package naming the engines list; the id-keying gap closes (T-1031)
+
+1. **What moved.** `TODOS.md` item 258, at the operator-s word of 2026-12-09 ("change to current /
+   v 0.1.1 and do"). The hunt: two id spaces — the engine-s package id `<family>_<quant>` that the census,
+   `load_model` and the install door use, and the config-space short names the records were keyed on. The
+   live census (86 installed packages, read over ssh on the shared store-s `.audiocpp-package-*.json`
+   manifests) is the authority the sweep resolved against.
+2. **Re-expressed: 35 rows, 33 ids.** The `docs/MODELS_TEST_MATRIX.csv` model_id column, every target
+   verified against the census: bs-roformer→bs_roformer_q8_0, chatterbox→chatterbox_q8_0,
+   chatterbox-turbo→chatterbox_turbo_q8_0, controlfoley→controlfoley_large_44k_q8_0,
+   cosyvoice3→cosyvoice3_q8_0, dramabox→dramabox_q8_0, fireredtts3-instruct→fireredtts3_instruct_q8_0,
+   fish-audio-s2-pro→fish_audio_s2_pro_q8_0, glm-tts→glm_tts_q8_0, htdemucs→htdemucs_q8_0,
+   index-tts2→index_tts2_q8_0, kokoro-tts→kokoro_82m_q8_0, kugelaudio→kugelaudio_0_open_q8_0,
+   lfm2-audio-tts→lfm2_audio_1_5b_q8_0, mel-band-roformer→mel_band_roformer_q8_0,
+   moss-tts-local→moss_tts_local_v1_5_q8_0, moss-tts-nano→moss_tts_nano_100m_q8_0,
+   omnivoice→omnivoice_q8_0, personaplex→personaplex_7b_v1_q4_k, pocket-tts→pocket_tts_english_q8_0,
+   qwen3-forced-aligner→qwen3_forced_aligner_0_6b_q8_0, qwen3-tts-1.7b-vdesign→qwen3_tts_1_7b_voicedesign_q8_0,
+   qwen3-voicedesign→qwen3_tts_1_7b_voicedesign_bf16, rvc→rvc_f16,
+   sortformer-diar→sortformer_diar_4spk_v1_q8_0, stable-audio-small-sfx→stable_audio_3_small_sfx_q8_0,
+   supertonic→supertonic_3_q8_0, tf-gridnet→tf_gridnet_wsj0_2mix_f32, vibevoice-7b→vibevoice_7b_q8_0,
+   vibevoice-asr→vibevoice_asr_q8_0, voxcpm1→voxcpm1_0_5b_q8_0, voxcpm2→voxcpm2_q8_0,
+   voxtral-realtime→voxtral_realtime_q8_0.
+3. **Annotated, short name kept: 10 rows.** breeze-tts-clone, kitten-tts, moss-ttsd, qwen3-tts,
+   qwen3-tts-0.6b, qwen3-tts-bf16, seed-vc, sense-asr, vevo2, vibevoice — each carries a dated note on the
+   row saying what it resolves to and why the row was not re-keyed (uncertain variant, quant mismatch, or
+   not in the census).
+4. **The package-space rows checked: 42 rows, 37 ids, 19 not in the current census.** Classified: family-level
+   records (higgs_tts, kitten_tts2, nemotron_transcribe, sam_audio_small, sortformer_diar_f16,
+   stable_audio_sfx), catalog-only or retired packages (moss_ttsd and its quants, qwen3_asr_0_6b_q8_0,
+   pocket_tts_small_english_18m_refl_f32, nemotron_transcribe_q4_k), the config-space leftover
+   `qwen3_tts_clone`, one composite row (nemotron_3_diar+nemotron_asr), the two voice-isolator rows, and one
+   naming variant worth naming: `pocket_tts_en_bf16` against the census-s `pocket_tts_english_bf16`.
+5. **The records beside the matrix.** `docs/FACTS.md` carries a dated correction at its id-keying entry (the
+   2026-12-03 preparation said the matrix keys on short names; it no longer does). `MODELS_TABLE.md` and
+   `MODELS_REMOTE.md` still carry their dated config-space keys — `MODELS_TABLE.md` is read by the host suite,
+   which pins its content (one pin documents its staleness as a finding), so re-keying it needs assertion
+   re-cuts and the operator-s word; flagged as follow-up, not done here.
+6. **State: DONE (docs) — matrix swept and verified (88 rows, 17 fields, CRLF preserved); item 258 CLOSED.**
+
+## The setup guide carries the UMA Vulkan placement rule; the wedge closes solved (T-1030)
+
+1. **What moved.** `TODOS.md` items 257 and 260, at the operator-s word of 2026-12-09 ("mark as done,
+   solved"; "change to current / v 0.1.1 and do"). Item 257: the 1.7B q8 TTS package that hung the weak
+   iGPU-s compute ring under generation load. Item 260: the setup-guide half of the same finding.
+2. **The fix, measured.** `GGML_VK_PREFER_HOST_MEMORY=1` — host-visible/GTT placement instead of
+   device-local — cleared the wedge: with the drop-in on all six services the same model+voice rendered
+   clean on all three Vulkan TTS nodes (ap-0525/0527/0528, ~104 s each, transcribed to real speech,
+   2026-12-08), after four ErrorDeviceLost failures and one 124 s mid-generation context loss. Drop-in
+   verified live 2026-12-09 on all six (tts+stt x three nodes). The `GGML_VK_DISABLE_F16=1` experiment
+   was tested and dropped (ap-0501 still hung).
+3. **The guide rule.** `docs/PROMPT_FIRST_SETUP.md` §5 item 2 now carries the rule — prefer host-visible/GTT
+   memory for large compute models on a UMA Vulkan backend — with the measurement and a pointer to
+   `LOCALHOSTS.md` §12 for the knob and the drop-in shape. No env key value, no machine name: the rule is
+   the part that travels (`AGENTS.md` 5.3, 8.10).
+4. **State: DONE (docs) — guide edit in the tree; item 257 CLOSED (solved), item 260 CLOSED.**
+
+## Five open tracker lines close by the operator's word; two of them were found already closed by a card (T-1029)
+
+1. **The instruction, verbatim** (the operator, 2026-12-09, item by item): item 80 — "verify, mark done, move to changelog"; part two item 4 — "verify, mark done, move to changelog"; item 7 — "mark done, move to changelog"; item 8 — "mark done, move to changelog"; item 146 — "verify, mark done, move to changelog". Items 13 and 69 were marked "do next after discussion" and are untouched by this card.
+2. **What the verification found, before anything was marked.** Item 80's channel half was not open: `T-898` built it on 2026-11-20 — that card's own title names item 80 as the ask — and the restart-tracker refresh of 2026-12-03 (`TODOS.md` part one item 23) names only T-1005 as waiting, so both halves (T-895 door, T-898 channel) are live; the line still said "the channel half is filed v0.1.0". Part two item 4's question was answered by the operator's own word of 2026-11-15, recorded on the line itself — v0.1.0 is a git-only release, the registry publish is tracked as part two item 18 (v0.1.2), and that item's rename half is built (`T-936`); the line still opened "This line is open". Items 7 and 8 were folded into the operator's one review task by the ruling of 2026-11-26 (`T-928`); the reads were human work and the operator closes them with this word. Item 146's hunt ran: what it found so far is items 147 to 151 (`T-941`), the T-904 family claim was re-counted at the specs mirror (`T-980`), and the class caught a guide sentence contradicting shipped behaviour (`T-977`); the line carried no state word.
+3. **What changed.** Five `TODOS.md` lines carry dated closure notes; items 80 and part two 4 point at the cards that closed them (T-895, T-898; the 2026-11-15 word and part two item 18). No code changed, so nothing is owed to a browser refresh or a harness restart.
+4. **State: DONE — tracker only.**
+
+
 ## The remembered voice pick is keyed by the model family, so every quant of one model shares a voice (T-1028)
 
 1. **Instruction** (operator, 2026-12-08): supersede the earlier per-model ruling — "If a user has different quants per model he would like to compare the quality result, so using the same voice across quants is way more likely to be expected by the user!" The remembered voice pick moves from the model id to the model's **family**, so a user comparing quants of one model keeps the same voice across them.
@@ -1248,7 +1325,7 @@ register carries no key at all, and the host's own wording that the sentence poi
 ## The private-data sweep run fresh across the whole package, and the rule given a check that runs, 2026-11-26 (Berlin) (T-926)
 
 1. **Instruction** (operator, verbatim): **"then do 38, priv-sweep, but start fresh fully across the repo"**, with two standing things said in the same breath: **"set a session goal accordingly"** and **"track README.md as user edited and needs verify on changes by user first"** (filed as `TODOS.md` part one item 115 and written into the document map of `AGENTS.md`, which is where a rule belongs). "Start fresh" was taken literally: nothing was carried from the 2026-11-15 numbers that `TODOS.md` item 38 still printed.
-2. **The fresh measurement** (`scratch/priv_sweep_T926_measure_20261126.txt`, `git grep -c -I -P` over the 97 tracked files, the pattern list named with each count). Machine names (`mintiger`, `bender`, `dllamaN`): **0 files**. The local domain (`.lan`): 9 lines, all invented fixture hosts in two suites (`third.lan`, `gone.lan`). The account handle: 14 lines, every one of them the package scope `@mepaw/…` (its published name — package.json, the two composition rows, the client id, three suite mocks). This machine-s home (`/home/mepaw`): **0 lines**; the wider `/home/` is 194 lines in suites, all on the invented home `/home/deepamp-test/.dsh/…`. The workspace backup directory as a path: 0. Non-loopback addresses: 269 lines, 262 in suites (the mock map `cpu1.test / 10.0.0.x`, the RFC-5737 example block `192.0.2.x`), and the rest are loopback addresses inside commands that run **on the node itself**. So the class (b)/(c)/(d) passes of 2026-11-18 did hold: **the tracked tree names no machine and no home of this machine**, and the item-s 2026-11-15 counts (476 lines narrow / 1 050 in tests) are history.
+2. **The fresh measurement** (`scratch/priv_sweep_T926_measure_20261126.txt`, `git grep -c -I -P` over the 97 tracked files, the pattern list named with each count). Machine names: **0 files**. The local domain (`.lan`): 9 lines, all invented fixture hosts in two suites (`third.lan`, `gone.lan`). The account handle: 14 lines, every one of them the package scope `@comchris/…` (its published name — package.json, the two composition rows, the client id, three suite mocks). This machine-s home: **0 lines**; the wider `/home/` is 194 lines in suites, all on the invented home `/home/deepamp-test/.dsh/…`. The workspace backup directory as a path: 0. Non-loopback addresses: 269 lines, 262 in suites (the mock map `cpu1.test / 10.0.0.x`, the RFC-5737 example block `192.0.2.x`), and the rest are loopback addresses inside commands that run **on the node itself**. So the class (b)/(c)/(d) passes of 2026-11-18 did hold: **the tracked tree names no machine and no home of this machine**, and the item-s 2026-11-15 counts (476 lines narrow / 1 050 in tests) are history.
 3. **What the fresh pass changed.** (a) **One real hit, found by the check rather than by eye:** `TODOS.md` item 110 carried the node-s name inside a quoted operator sentence. It now carries the quote with the name elided and the pointer in its place — the form `AGENTS.md` §5.20 already uses ("the sentence names the machine, and that name is in `LOCALHOSTS.md` §2"). (b) **The rule is now executable** (`tests/host.test.cjs`, five new assertions): it reads every file a reader reaches — README, the agent guide, CHANGELOG, `TODOS.md`, both `lib` halves, the tools component, every `docs/*.md` including the section guides, `examples/` and `scripts/` — and refuses the account handle or its home path, a fleet machine name, a `.lan` hostname, and the backup directory named as a path. Four things are allowed **by construction**, each written in the check so a later session sees the reasoning rather than an exception: the package scope, a general path form (`<home>/…`, `~/.dsh/…`, the invented `/home/deepamp-test/…`), the invented fixture names whose map to any real machine is the gitignored `LOCALHOSTS.md` §8, and a loopback inside a command that runs on the node. One further shape is allowed and named in code: **a line that records the removal may name the word it removed** — the two class-(c)/(d) cards are that case, and the check says so. (c) **One fact the pass surfaced about the tracker itself:** the measurement above covers the 97 files git tracks, and `git ls-files` carries **no `TODOS.md`** — this package-s `.gitignore` names it at line 30, under the heading of the local and private half, beside `LOCALHOSTS.md`. The check reads it anyway, so the local tracker is guarded too, and the literal at item 110 was a local-file fix rather than a tracked-file breach. What is **not** settled is the guide-s side of that fact: `AGENTS.md` §1 and §10 present `TODOS.md` as open work that is in this package and say nowhere that a clone does not carry it — the same class as item 97, and filed as item 116 rather than edited, since this session-s one `AGENTS.md` edit was already spent. **Applied later the same day at the operator-s explicit word (“do the AGENTS.md edits”): §1 carries the paragraph and the §10 row carries the qualification, `AGENTS.md` 56 528 B → 57 379 B, and `host` was re-run green at 2 758 pass / 0 fail with the new guide text in it.**
 4. **Three grey classes looked at and kept, stated rather than quietly passed over.** (a) `~/.dsh/deepamp-audio/…` in three document lines and seven code comments: **reviewed and kept** — it names no account and no machine, so it is a general form of the kind the rule asks for, just spelled the way a shell spells it. `<home>/…` stays the form for anything newly written; the existing lines were not rewritten for spelling alone. (b) Node unit and node-config file names (`audio-cpp-cpu`, `audio-cpp-vk-server.json`) in the measured records: they are how those records are re-runnable, and replacing them would make dated measurements unresolvable — that is the "huge change" the operator ruled to skip. (c) `docs/PROMPT_CODING.md` naming `audio-play-cordis/scripts/model_sweep.py`: it says in the sentence that this is the source-tree form and not the package runner, which is the marked form item 97 asked for.
 5. **Measured.** `host` **2 758 pass, 0 fail** (five new checks; the first run of the new check went red on exactly the two lines described above, which is what found item 110-s literal). Full run of the shipped tree, both cards of today in it: **26 suites, 6 307 pass, 0 fail, exit 0** (`scratch/npm_test_T926_20261126.log`). Copy before the check: `scratch/host.test.cjs.bak_20261126_pre_T926_priv_check`.
