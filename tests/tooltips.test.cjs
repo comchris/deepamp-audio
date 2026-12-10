@@ -216,7 +216,10 @@ const doc = {
   // LOWERED 2026-12-10 (T-1035, item 29 hover round): the named pinned dynamic hovers were cut to the brief -
   // visualizer strip, auto-gen chain, rate, transport - so the longest is now 599 at the EQ button. maxChars
   // drops to that; over3 is unchanged at 70, under its ceiling of 84.
-  const CEILING855 = { over3: 84, maxChars: 599 };
+  // LOWERED 2026-12-11 (T-1036, item 29 hover round, batch 3): the remaining wall hovers were cut to the brief -
+  // EQ, PL, takes-limit mode, clear-rows, import-file, batch-board, cap-owner; two pinned contracts kept whole.
+  // Longest is now 568 at the lane-pin select (pinned), over-3-line count fell to 68; both ceilings drop to that.
+  const CEILING855 = { over3: 68, maxChars: 568 };
   check('T-855 ratchet: no change may add a hover over 3 lines, or a hover longer than the longest one measured 2026-11-14',
     over687.length <= CEILING855.over3 && longest687.chars <= CEILING855.maxChars,
     { read: scored687.length, over3: over687.length, ceiling_over3: CEILING855.over3,
