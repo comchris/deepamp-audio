@@ -14692,13 +14692,19 @@ check('T-388 source: the navigation controls open the window with the same calls
       lastBody(/stt_feed/) === '{"rate":24000}' && /stt feed 24000 Hz/.test(st662(tree662))
       && /source/.test(st662(tree662)) && /your setting/.test(st662(tree662)),
       { body: lastBody(/stt_feed/), line: st662(tree662) });
+    find662(tree662, 'audio-play-stt-feed-defaults662').props.onClick();
+    await flush();
+    tree662 = render195();
+    const fBody1 = lastBody(/stt_feed/), fLine1 = st662(tree662);
     find662(tree662, 'audio-play-stt-feed-source662').props.onClick();
     await flush();
     tree662 = render195();
-    check('T-662 (f), RE-CUT 2026-12-11 (T-1037 contract change; the mode selector this used to drive retired): the source preset button posts both keys at once, and the shape the host kept stays visible beside it',
-      lastBody(/stt_feed/) === '{"rate":"source","channels":"source"}' && /stt feed source/.test(st662(tree662))
+    check('T-662 (f), RE-CUT 2026-12-11 (T-1037 contract change; the mode selector this used to drive retired): the two preset buttons each post their whole shape at once — the follow-up ruling of 2026-12-11 ("change \\"defaults\\" -> \\"default conversion\\" and make it set to mono,16kHz ... but track \\"our default / for install\\" to be \\"source\\"") moved the first button off the host-default read onto a fixed 16 kHz mono preset — and the printed line repaints from the host answer each time',
+      fBody1 === '{"rate":16000,"channels":"mono"}' && /stt feed 16000 Hz/.test(fLine1)
+      && /mono/.test(fLine1) && /your setting/.test(fLine1)
+      && lastBody(/stt_feed/) === '{"rate":"source","channels":"source"}' && /stt feed source/.test(st662(tree662))
       && /shipped default/.test(st662(tree662)),
-      { body: lastBody(/stt_feed/), line: st662(tree662) });
+      { defaults: { body: fBody1, line: fLine1 }, source: { body: lastBody(/stt_feed/), line: st662(tree662) } });
     sttFeed662Refusal = 'channels must be one of mono | source';
     const rBefore662 = callsOf(/stt_feed/).length;
     find662(tree662, 'audio-play-stt-feed-channels662').props.onChange({ target: { value: 'bogus' } });
