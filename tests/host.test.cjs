@@ -9179,9 +9179,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       ok('T-473: the family rule is applied to the family name, so sortformer_diar_v2_q8_0 reads sortformer_diar_v2 and not sortformer_diar',
         dFam2_473.read_as === 'sortformer_diar_v2' && dFam2_473.asked_as === 'sortformer_diar_v2_q8_0'
         && dFam2_473.family_rule === true, dFam2_473);
-      ok('T-473: nothing is swept into a relative denial — a family that declares the option, and a model the gate has never seen, both pass',
+      ok('T-473: nothing is swept into a relative denial — a family that declares the option, and a model the gate has never seen, both pass; a known-incapable family is denied (T-1038 contract change 2026-12-11, "fix the spec problem": moss_transcribe_diarize joined the deny map — the engine confirmed the option live and its spec never declared it at any version — asserted denied here and in T-1038)',
         SA.speakerAsrDiarDenial473('nemotron_3_diar') === null && SA.speakerAsrDiarDenial473('nemotron_3_diar_f16') === null
-        && SA.speakerAsrDiarDenial473('moss_transcribe_diarize_q8_0') === null
+        && SA.speakerAsrDiarDenial473('moss_transcribe_diarize_q8_0') !== null
         && SA.speakerAsrDiarDenial473('sortformer_diar_v3') === null, [SA.speakerAsrDiarDenial473('nemotron_3_diar'),
         SA.speakerAsrDiarDenial473('moss_transcribe_diarize_q8_0'), SA.speakerAsrDiarDenial473('sortformer_diar_v3')]);
       ok('T-473: junk in the diar_model slot answers null rather than inventing a family (empty, a bare suffix, undefined)',
@@ -9594,6 +9594,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       e473.ok === false && e473.error === 'diar_model sortformer_diar does not declare return_frame_probabilities '
       + '(model_specs/sortformer_diar.json), so it cannot produce the speaker_probabilities artifact this chain needs — use nemotron_3_diar',
       e473.error);
+    const m473 = JSON.parse((await call(C473.api, '/api/deepamp/dispatch_speaker_asr', 'POST', {
+      file_path: WAV191, diar_model: 'moss_transcribe_diarize_q8_0',
+    })).body);
+    ok('T-1038: a diar model whose spec never declared the option is refused the same way — the family rule resolves the quant suffix, no row, no load',
+      m473.ok === false && /is the moss_transcribe_diarize family/.test(String(m473.error))
+      && /model_specs\/moss_transcribe_diarize\.json/.test(String(m473.error))
+      && /no build of it, whatever quant or precision suffix it wears/.test(String(m473.error))
+      && /nemotron_3_diar/.test(String(m473.error)) && !m473.job_id, m473.error);
+    const m473q4 = JSON.parse((await call(C473.api, '/api/deepamp/dispatch_speaker_asr', 'POST', {
+      file_path: WAV191, diar_model: 'moss_transcribe_diarize_q4_k',
+    })).body);
+    ok('T-1038: the q4_k variant is caught too — the quant regex strips q4_k so the family rule reaches it (the gap that let it through before)',
+      m473q4.ok === false && /is the moss_transcribe_diarize family/.test(String(m473q4.error)) && !m473q4.job_id, m473q4.error);
     const ok473 = JSON.parse((await call(C473.api, '/api/deepamp/dispatch_speaker_asr', 'POST', {
       file_path: WAV191, diar_model: 'nemotron_3_diar',
     })).body);
