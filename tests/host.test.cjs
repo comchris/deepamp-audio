@@ -22219,6 +22219,35 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && ['wq-w1-', 'wq-w2-', 'wq-w3-'].every(function (pfx483) {
         return dw483.runs.some(function (r483) { return String(r483.label).indexOf(pfx483) === 0; });
       }), { labels: dw483.runs.map(function (r483) { return r483.label + '@' + r483.start; }) });
+    // T-1039: the pin rides to every window. diar_to_chunks forwards its endpoint_id to each window's
+    // diar step, so the windows stay on the named endpoint instead of node-first to the primary — the
+    // candidate-order default when every endpoint is last_used 0, as in a fresh fixture.
+    {
+      const P1039 = mk483();
+      await tick(30);
+      const addB1039 = JSON.parse((await call(P1039.api, '/api/deepamp/endpoint_add', 'POST', {
+        fn: 'stt', url: 'http://stt2.test:8962', label: 'STT-PIN', models: ['nemotron_3_diar'],
+      })).body);
+      const bId1039 = (addB1039.endpoint && addB1039.endpoint.id) || addB1039.id || '';
+      ok('T-1039: a second stt endpoint is registered, so the pin has somewhere other than the primary to go',
+        addB1039.ok === true && !!bId1039, { id: bId1039, err: addB1039.error });
+      const dp1039 = JSON.parse((await call(P1039.api, '/api/deepamp/diar_to_chunks', 'POST', {
+        source_job_id: 'ap-0001', diar_model: 'nemotron_3_diar', label_prefix: 'pin', window_s: 30,
+        endpoint_id: bId1039,
+      })).body);
+      ok('T-1039: windowed diar carrying a pin completes every window',
+        dp1039.ok === true && dp1039.windows_done === 3, { err: dp1039.error, done: dp1039.windows_done });
+      await tick(400);
+      const rowsNow1039 = P1039.rows();
+      const diarJobs1039 = rowsNow1039.filter(function (r1039) {
+        const m = String(r1039.model || '');
+        return m && m !== '(slice)' && r1039.id !== 'ap-0001';
+      });
+      ok('T-1039: the pin rode through diarStep483 to every window diar - all three ran on the pinned endpoint, not the node-first primary',
+        diarJobs1039.length === 3 && diarJobs1039.every(function (r1039) { return r1039.endpoint_id === bId1039; }),
+        { diarEndpointIds: diarJobs1039.map(function (r1039) { return r1039.endpoint_id || '(none)'; }), want: bId1039,
+          firstJob: dp1039.job_id, rows: rowsNow1039.map(function (r1039) { return r1039.id + '/' + (r1039.model || '') + '/' + (r1039.endpoint_id || '-'); }) });
+    }
     const V483 = mk483();
     await tick(30);
     const baseRunV = V483.ctx.shell.run;

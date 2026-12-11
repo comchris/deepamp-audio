@@ -188,6 +188,14 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
+## The windowed diar step keeps the caller's pin; the windows stop going node-first to a node that may not carry the model (T-1039)
+
+1. **Ruling** (operator, 2026-12-11, verbatim): "do a,b , track c for v0.1.3+" — b being the offered fix for the diar window pin forwarding.
+2. **The fault.** `diar_to_chunks` with `window_s` cuts the source into windows and dispatches each window's diar through `diarStep483`, which built the window request as `{fn, model, source_job_id}` only — the caller's `endpoint_id` was dropped, so every window was placed node-first and could land on a node that does not carry the diar model.
+3. **What moved.** `lib/index.js`: `handleDiarToChunks` reads `body.endpoint_id` onto the diar request, and `diarStep483` forwards `req.endpoint_id` onto each window's dispatch. `handleDispatchStt` already evaluates `endpoint_id` as a `pinId` it never falls back from, so the pin now holds every window to the named endpoint; the non-window path is pinned by the same field. The slice step is local ffmpeg and takes no pin.
+4. **Test.** `tests/host.test.cjs`, T-483 block: a second stt endpoint is registered, windowed diar is pinned to it, and all three window diar jobs' `endpoint_id` is asserted to be the pin — in a fresh fixture both endpoints are last_used 0, so node-first takes the primary and the pin is the only thing that moves the jobs.
+5. **Measured + state.** Full matrix: 26 suites, exit 0, every suite at 0 fail (host 2 972 pass). **State: BUILT, host half — goes live on the harness restart already owed for the v0.1.1 push.** Pre-change copy `scratch/index.js.bak_20261211_pre_diar_pin`. Card id read from this file's newest card (T-1038).
+
 ## The chain refuses a diar model whose spec never declared the frame-probability option; moss joins the deny map (T-1038)
 
 1. **Ruling** (operator, 2026-12-11, verbatim): "fix the spec problem" — the speaker-ASR chain always carries `return_frame_probabilities`, and a diar model whose spec never declares it reached the engine and answered an unknown-option error after a model load, instead of a clean dispatch refusal.
