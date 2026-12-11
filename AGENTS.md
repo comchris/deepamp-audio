@@ -75,13 +75,16 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    `PROMPT_CODING.md`, `PROMPT_FIRST_SETUP.md`), and `docs/screenshots/`. The superseded form of the landing page is
    **not** carried in the package — `CHANGELOG.md` is the record of that change. A guide names only what the package
    actually ships: a pointer to a file that is not there sends an installing session to a dead end.
-9. `scripts/` — the helper scripts that drive this package's real-lane work (`agent_control.sh`,
-   `batch_export.py`, `batch_part_extract.py`, `batch_verify.py`, `voice_replace.sh`, `voice_solo_probe.py`,
-   `model_matrix.py`, and `canvas_log_preview.py`, which renders the canvas log a client suite records back into
-   a picture — the way a drawn face is reviewed when no browser is in the loop, and never a screenshot of the
-   panel). They are **not part of the plugin's runtime and no suite reads them**; `model_matrix.py` is
-   the two-node model runner added 2026-11-08, and it takes its origin from the session's environment rather than
-   from a constant in the file.
+9. `scripts/` — the helper scripts that drive this package's real-lane work: the batch tools
+   (`batch_export.py`, `batch_part_extract.py`, `batch_verify.py`), the voice tools (`voice_replace.sh`,
+   `voice_solo_probe.py`), the model runners (`model_matrix.py` for the TTS lane, added 2026-11-08, and
+   `stt_matrix.py` for the STT lane), the analysis tools (`script_budget.py` predicts whether a line fits
+   before the lane is asked; `transcript_to_script.py` turns a multi-speaker transcription into a script;
+   `cluster_check.py` is the read-only model-availability check, safe to run at any time), `agent_control.sh`,
+   and `canvas_log_preview.py`, which renders the canvas log a client suite records back into a picture — the
+   way a drawn face is reviewed when no browser is in the loop, and never a screenshot of the panel). They are
+   **not part of the plugin's runtime and no suite reads them**; the runners take their origin from the
+   session's environment rather than from a constant in the file.
 10. `scratch/` — this package's own working files: full-run logs, pre-change copies, measured dumps.
    Temp state, not a deliverable, and the first thing a `.gitignore` should keep out.
 11. `LOCALHOSTS.md` — **this machine's names and paths**, and it is in `.gitignore` on purpose: git never tracks

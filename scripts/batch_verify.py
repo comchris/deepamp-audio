@@ -66,7 +66,7 @@ WHAT IT MEASURES PER PART
 
   voice attribution   = per cast voice EXPECTED seconds (that voice's scripted characters /
                         --chars-per-sec) against the diar HEARD seconds. Default 15.0 chars/s
-                        is the plugin's own BATCH_CHARS_PER_SEC (lib/index.js:1382); the
+                        is the plugin's own BATCH_CHARS_PER_SEC in lib/index.js; the
                         measured band on this lane is 12-20 chars per second of speech
                         (b-343456 part 2 = 12.0, part 1 = 20.4), so an expectation is a BAND,
                         not a promise. nemotron_3_diar emits turns with NO text, so diar
@@ -135,13 +135,13 @@ API_BASE = API
 TURN_RE = re.compile(
     r"^SPEAKER\s+(\S+)\s+\[([\d.]+)s\s*-\s*([\d.]+)s\](?:\s*\(([^)]*)\))?", re.I)
 
-# Part text is tagged `[S1] ... [S2] ...` POSITIONALLY: lib/index.js:3586-3588 assigns tag k+1
+# Part text is tagged `[S1] ... [S2] ...` POSITIONALLY: lib/index.js assigns tag k+1
 # to cast slot k of THAT PART (part-local cast), so tag N is cast[N-1]. Same convention as
 # batch_part_extract.py:33.
 TAG_RE = re.compile(r"^\[S(\d+)\]\s?(.*)$")
 
 DEFAULT_MIN_SPEECH_RATIO = 0.70
-# 15.0 is the plugin's own split estimate (BATCH_CHARS_PER_SEC, lib/index.js:1382). It is the
+# 15.0 is the plugin's own split estimate (BATCH_CHARS_PER_SEC in lib/index.js). It is the
 # SLOW end of the measured band on this lane (12-20 chars per second of speech), so expected
 # seconds read as a floor-ish band, not a promise.
 DEFAULT_CHARS_PER_SEC = 15.0
@@ -479,7 +479,7 @@ def script_for_part(info, batch_id, rows):
 # that with the part's cast, and flag only the bad parts for a re-render. This code renders nothing,
 # re-renders nothing, and dispatches nothing except the audit lane itself.
 #
-# THE LANE (lib/index.js handleDispatchSpeakerAsr; route contract lib/index.js:7262-7268):
+# THE LANE (lib/index.js handleDispatchSpeakerAsr; its route contract):
 #   POST <api_base>dispatch_speaker_asr
 #   body {file_path, diar_model?, asr_model?, speaker_mode?, speaker_min_frames?,
 #         speaker_threshold?, speaker_pad_frames?, speaker_mask?, speaker_segment_gap_sec?,

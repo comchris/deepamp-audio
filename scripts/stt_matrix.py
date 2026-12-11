@@ -5,7 +5,7 @@ stt_matrix.py - run the transcription half of the lane across the CPU slots, one
 What it is: the STT counterpart of scripts/model_matrix.py, written as its own file on purpose. The two lanes are
 not the same job. A TTS row asks an engine to speak a text; an STT row asks an engine to listen to a file, and
 `dispatch_stt` resolves its HTTP response only when that row's turn completes (the plugin's own note at
-lib/index.js:16713 and the rule in the project guide). A runner written for one would get the other wrong.
+lib/index.js and the rule in the project guide). A runner written for one would get the other wrong.
 
 What it records per model, per slot: the row's status, its load time and its generation time, the length of the
 audio it was given, what the engine answered with (a transcript, or - for a diarization model - the shape of the
