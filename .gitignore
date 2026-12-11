@@ -3,6 +3,9 @@
 scratch/
 artifacts/
 
+# Superseded copies parked here instead of being deleted (operator word 2026-12-11).
+OLD_ignore/
+
 # Installed dependencies of the package.
 node_modules/
 

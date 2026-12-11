@@ -1553,3 +1553,30 @@ refused to build: `CMake Error: Not a file: .../CMakeFiles/VerifyGlobs.cmake`. T
 than the pull. **A stale CMake cache does not fail loudly at pull time; it fails at build time, with an error that
 names a missing file rather than the cause.** The fix is a reconfigure with the node-s own flags, and the node-s own
 script is the place those flags live — which is also why reading the script before rebuilding is the right first move.
+
+## The transcription feed is fed at source / source — the rate campaign that chose it (measured 2026-12-11, two nodes, 11 model rows) — cite this instead of re-deriving it
+
+The feed shape is rate + channels: the rate is `source` or one of eight fixed values (8 000 … 48 000), the channels are
+`mono | source`. The shipped default is **source / source — no processing** — on the operator ruling of 2026-12-11
+(`CHANGELOG.md` T-1037, which carries the ruling and the panel shape). The old `mode` key and the `stereo` channel
+value retired with it: "original" IS source/source, and a POST carrying mode is refused in words naming the
+replacement. A persisted old-format state (one carrying mode) maps to the shipped default when it is restored.
+
+**The measurement behind the default** (the campaign script and its 159 records live in this machine-s
+`scratch/stt_rate_campaign_20261211/`, which is temp state — the numbers are what this section carries): 156 real
+`dispatch_stt` legs, two nodes, 11 model rows. **Every model row answered a full transcript at every rate fed, except
+one** — a canary-named ASR model, which answered **EMPTY for one clone sample at 22 050 and 24 000 Hz only**,
+reproduced on a second run, identical; its second sample answered fine at those rates, and 44 100 Hz — a fractional
+ratio — answered fine, so no ratio rule predicts the drops and the earlier "fractional ratio" phrasing (T-661) is
+dead; the finding is the irregularity itself. On the channel axis the same runs found **mono and source behaving
+identically at a given rate** — the rate is what the outcome moves on. A third package errored at every rate with
+"requires text_input" — a task-wiring mismatch on its registration, filed as `TODOS.md` item 264, not a rate finding.
+
+**The diar lane is not covered by this setting at all: it is 16 kHz mono always**, whatever the Settings carry — the
+diarisation model answers "Nemotron 3 diarization requires 16 kHz audio" at 22 050 and 48 000, measured live
+2026-12-11. The T-163 forced-.wav rule survives the shape: a path curl cannot feed is still transcoded, at the source
+rate, landing as `_sttfeed.wav`.
+
+Two consequences a session should keep: an empty transcript from a canary-named model now carries a hint pointing at
+this setting, and **the ruling-s own close — more errors at source/source, and the issue is revisited.** A session
+with a safety reason to lower the shape says so and lowers it (`GET|POST stt_feed`).

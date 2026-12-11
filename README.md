@@ -37,7 +37,7 @@ Please verify its source and assess any risks before using it.
    3) A multi-voice scene, rendered as bounded takes across the "TTSD" endpoints —
       `audio_render {kind:"scene", dialogue:[{"voice":"voy_doctor","text":"…"},{"voice":"voy_janeway","text":"…"}]}` —
       every line names its speaker. 
-   4) A transcription, which separates the speakers and transcribes each one.
+   4) A transcription of an audio file, or an analysis that separates the speakers and transcribes each one.
    5) A preset under `texts/presets/<folder>/`: the prompt, the side its folder names, and the model that preset was
       last run with, reported back on the same listing that offered it.
 **A voice registry that belongs to this front-end.** Voices are registered from a WAV the plugin can read, the
@@ -111,8 +111,9 @@ Please verify its source and assess any risks before using it.
    to 2.5 s. Your agent can help ;D
 
 6. **A page must be this page.** `/api/deepamp/*` answers the panel-s own same-origin calls and any caller that sends no
-   `Origin` (a script, `curl`, another process), and refuses a page from another address with 403. Not authentication
-   (`CHANGELOG.md` T-931).
+   `Origin` (a script, `curl`, another process), and refuses a page from another address with 403. The serve route
+   enforces the same door, and a `Host` that is neither loopback nor the address the lane was addressed as is refused
+   too (`CHANGELOG.md` T-931, T-983, T-1018). Not authentication.
 
 ## 3. What changed recently
    see [CHANGELOG.md](CHANGELOG.md)
