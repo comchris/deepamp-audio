@@ -4792,11 +4792,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('sessions_list carries NO log contents', JSON.stringify(sl).indexOf('bit') < 0 && JSON.stringify(sl).indexOf('answer') < 0, JSON.stringify(sl));
     const slPost = await call(apiV4, '/api/deepamp/sessions_list', 'POST', {});
     ok('sessions_list refuses POST (GET-only)', slPost.code === 405, slPost.code);
-    // Dictation flow: dispatch_stt on a webm transcodes to 16k wav first.
+    // Dictation flow: dispatch_stt on a webm transcodes to a wav first. T-1037 (2026-12-11): the shipped
+    // default is source/source, so the transcode keeps the source rate and lands in the _sttfeed file.
     await call(apiV4, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: '/home/deepamp-test/talk.webm' });
     await tick(300);
-    ok('webm stt runs ffmpeg 16k transcode', V4.bag.shellCalls.some(function (c) { return /ffmpeg .*-ar 16000 .*_stt16k\.wav/.test(c); }), 'no transcode call');
-    ok('transcription posts the transcoded wav', V4.bag.shellCalls.some(function (c) { return /audio\/transcriptions/.test(c) && /_stt16k\.wav/.test(c); }), 'no transcribe-with-wav');
+    ok('webm stt runs ffmpeg transcode at the source shape (T-1037 contract change, 2026-12-11; operator ruling: "move our default to send source for all options" — the leg carries no -ar and the feed is the _sttfeed file)',
+      V4.bag.shellCalls.some(function (c) { return /ffmpeg .*-c:a pcm_s16le .*_sttfeed\.wav/.test(c); })
+      && !V4.bag.shellCalls.some(function (c) { return /^ffmpeg .*-ar /.test(c); }), 'no transcode call');
+    ok('transcription posts the transcoded wav', V4.bag.shellCalls.some(function (c) { return /audio\/transcriptions/.test(c) && /_sttfeed\.wav/.test(c); }), 'no transcribe-with-wav');
   }
 
   // ---- multi-speaker transcription pipeline (T-162 / T-163, 2026-10-02) ----------------
@@ -4822,8 +4825,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const apiMS = MS.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;    const msDispatch = JSON.parse((await call(apiMS, '/api/deepamp/dispatch_stt', 'POST',
       { fn: 'stt', model: 'vibevoice_asr', file_path: '/home/deepamp-test/Scene 01 | ent_data, ent_worf.wav' })).body);
     await tick(400);
-    ok('T-163: a comma in the source name is staged to the job-id 16k feed',
-      MS.bag.shellCalls.some(function (c) { return /ffmpeg .*-ar 16000 .*_stt16k\.wav/.test(c); }), 'no staging for a comma path');
+    ok('T-163: a comma in the source name is staged to the job-id feed (T-1037 contract change, 2026-12-11: the shipped default is source/source, so the staged file keeps the source rate and is named _sttfeed.wav)',
+      MS.bag.shellCalls.some(function (c) { return /ffmpeg .*-c:a pcm_s16le .*_sttfeed\.wav/.test(c); }), 'no staging for a comma path');
     ok('T-162: ASR asks /v1/audio/transcriptions/details, not the plain route',
       MS.bag.shellCalls.some(function (c) { return /audio\/transcriptions\/details/.test(c); }), 'plain route still used');
     const msRow = JSON.parse((await call(apiMS, '/api/deepamp/job_status/' + msDispatch.job_id, 'GET')).body);
@@ -26102,23 +26105,25 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       perf658(E658.bag).map(function (p) { return p.ev; }));
     E658.bag.release();
     // ---- T-783 (2026-11-11): the ratio the engine was fed is named ON the row, not only in the perf event ----
-    ok('T-783 (a): the empty row carries its own account of what it was given — empty_answer names the lane, the feed shape, and says plainly whether a feed shape was declared at all',
+    ok('T-783 (a), RE-CUT 2026-12-11 (T-1037 contract change; operator ruling: "move our default to send source for all options" — mode retired): the empty row carries its own account of what it was given — empty_answer names the lane, the feed shape as rate + channels, and says plainly whether a feed shape was declared at all',
       !!erow658.empty_answer && (erow658.empty_answer.lane || '') === 'transcript'
-      && erow658.empty_answer.feed_declared === true && !!erow658.empty_answer.feed_mode
-      && typeof erow658.empty_answer.feed_rate === 'number' && !!erow658.empty_answer.feed_channels,
+      && erow658.empty_answer.feed_declared === true
+      && (erow658.empty_answer.feed_rate === 'source' || typeof erow658.empty_answer.feed_rate === 'number')
+      && !!erow658.empty_answer.feed_channels
+      && erow658.empty_answer.feed_mode === undefined,
       { empty_answer: erow658.empty_answer });
-    ok('T-783 (b): the row says in words what it was fed, so an empty answer is not read as "this model heard nothing" — the error names the shape the engine was given beside the model and the slot',
-      /fed as /.test(erow658.error || '') && /Hz/.test(erow658.error || '')
-      && new RegExp(String((erow658.empty_answer || {}).feed_mode || 'zzz')).test(erow658.error || '')
+    ok('T-783 (b), RE-CUT 2026-12-11 (T-1037 contract change): the row says in words what it was fed, so an empty answer is not read as "this model heard nothing" — the error names the shape the engine was given beside the model and the slot; at the source default the shape is named "the source shape, no processing"',
+      /fed as /.test(erow658.error || '') && /the source shape, no processing/.test(erow658.error || '')
       && /returned an empty answer/.test(erow658.error || ''),
       { error: erow658.error });
-    ok('T-783 (c): the perf event and the row agree — the same feed shape is written to both, and the verdict that turns the take into a failure is unchanged',
+    ok('T-783 (c), RE-CUT 2026-12-11 (T-1037 contract change; mode retired — rate + channels are the shape written to both): the perf event and the row agree — the same feed shape is written to both, and the verdict that turns the take into a failure is unchanged',
       (function () {
         const evs = perf658(E658.bag).filter(function (p) { return p.ev === 'stt_empty_transcript'; });
         if (evs.length !== 1) return false;
         const ev = evs[0];
-        return ev.feed_mode === ((erow658.empty_answer || {}).feed_mode) && ev.feed_rate === ((erow658.empty_answer || {}).feed_rate)
-          && ev.feed_channels === ((erow658.empty_answer || {}).feed_channels) && erow658.status === 'error';
+        return ev.feed_rate === ((erow658.empty_answer || {}).feed_rate) && ev.feed_channels === ((erow658.empty_answer || {}).feed_channels)
+          && ev.feed_mode === undefined && ((erow658.empty_answer || {}).feed_mode === undefined)
+          && erow658.status === 'error';
       })(),
       { row: erow658.empty_answer, events: perf658(E658.bag).filter(function (p) { return p.ev === 'stt_empty_transcript'; }) });
     const C783 = mk658({ text: 'one honest sentence that the engine really transcribed', speaker_turns: [] });
@@ -26209,15 +26214,17 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       return X;
     };
 
-    // (a) The shipped default is today's behaviour, stated out loud, together with the diar limit the
-    // setting cannot move and the measurement that justifies the default.
+    // (a) The shipped default is the source shape, stated out loud, together with the diar limit the
+    // setting cannot move and the measurement that justifies the default. T-1037 (2026-12-11): the
+    // default moved from resample/16000/mono to source/source at the operator's ruling.
     const A662 = mk662();
     const a0 = await A662.get();
-    ok('T-662 (a): GET stt_feed answers the shipped default as resample / 16000 / mono, names the diar limit it cannot move, and carries the measurement that chose the default',
-      a0.ok === true && a0.mode === 'resample' && a0.rate === 16000 && a0.channels === 'mono'
-      && a0.is_default === true && /16 kHz mono, always/.test(String(a0.diar_is_forced))
+    ok('T-662 (a), RE-CUT 2026-12-11 (T-1037 contract change; operator ruling: "move our default to send source for all options" — mode retired): GET stt_feed answers the shipped default as source / source, names the diar limit it cannot move, carries the code default for the panel\'s "defaults" press, and carries the measurement that chose the default',
+      a0.ok === true && a0.rate === 'source' && a0.channels === 'source' && a0.mode === undefined
+      && a0.is_default === true && a0.default && a0.default.rate === 'source' && a0.default.channels === 'source'
+      && /16 kHz mono, always/.test(String(a0.diar_is_forced))
       && /canary_asr/.test(String(a0.note)),
-      { mode: a0.mode, rate: a0.rate, channels: a0.channels, is_default: a0.is_default });
+      { rate: a0.rate, channels: a0.channels, is_default: a0.is_default });
 
     // (b) Untouched, the lane behaves exactly as it did: a .wav curl can feed is fed as it is, no ffmpeg
     // leg — and the row now says what it fed, in the row and in its perf line.
@@ -26225,113 +26232,125 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     await tick(700);
     const brow = await A662.row(b0.job_id);
     const bperf = perf662(A662.bag).filter(function (p) { return p.ev === 'stt_done'; });
-    ok('T-662 (b): with the setting untouched a clean .wav is still fed as it is (no ffmpeg leg) and the row and its perf line both name the shape that left this host',
-      A662.ffmpeg().length === 0 && brow.status === 'ok' && brow.stt_feed && brow.stt_feed.mode === 'resample'
-      && brow.stt_feed.rate === 16000 && brow.stt_feed.channels === 'mono'
+    ok('T-662 (b), RE-CUT 2026-12-11 (T-1037 contract change; mode retired — the row names rate + channels): with the setting untouched a clean .wav is still fed as it is (no ffmpeg leg) and the row and its perf line both name the shape that left this host',
+      A662.ffmpeg().length === 0 && brow.status === 'ok' && brow.stt_feed && brow.stt_feed.mode === undefined
+      && brow.stt_feed.rate === 'source' && brow.stt_feed.channels === 'source'
       && brow.stt_feed.feed_path === '/home/deepamp-test/feed_test.wav' && !brow.stt_feed.forced
-      && bperf.length === 1 && bperf[0].feed_rate === 16000 && bperf[0].feed_channels === 'mono'
+      && bperf.length === 1 && bperf[0].feed_rate === 'source' && bperf[0].feed_channels === 'source'
       && bperf[0].feed_forced === false,
       { legs: A662.ffmpeg().length, feed: brow.stt_feed, perf: bperf[0] });
     A662.bag.release();
 
     // (c) The T-163 rule survives the setting: at the default a path curl cannot read is still transcoded
-    // into the job-id-named 16 kHz mono file.
+    // into the job-id-named file — at the source shape, so the leg carries no -ar.
     const C662 = mk662();
     const c0 = await C662.press('/home/deepamp-test/feed, comma.wav');
     await tick(700);
     const crow = await C662.row(c0.job_id);
     const cff = C662.ffmpeg();
-    ok('T-662 (c): at the default a path curl cannot feed is still transcoded to the job-id 16 kHz mono file — the T-163 fix survives the new setting',
-      cff.length === 1 && /-ar 16000 -ac 1 -c:a pcm_s16le/.test(cff[0]) && /_stt16k\.wav/.test(cff[0])
-      && crow.stt_feed && crow.stt_feed.feed_path === '/home/deepamp-test/' + c0.job_id + '_stt16k.wav'
-      && crow.stt_feed.rate === 16000 && crow.stt_feed.channels === 'mono',
+    ok('T-662 (c), RE-CUT 2026-12-11 (T-1037 contract change; the shipped default is source/source, so the forced feed keeps the source rate): at the default a path curl cannot feed is still transcoded to the job-id file — the T-163 fix survives the new default',
+      cff.length === 1 && /-c:a pcm_s16le/.test(cff[0]) && !/-ar /.test(cff[0]) && /_sttfeed\.wav/.test(cff[0])
+      && crow.stt_feed && crow.stt_feed.feed_path === '/home/deepamp-test/' + c0.job_id + '_sttfeed.wav'
+      && crow.stt_feed.rate === 'source' && crow.stt_feed.channels === 'source',
       { leg: cff[0], feed: crow.stt_feed });
     C662.bag.release();
 
-    // (d) The selectors are honoured by the next take, and the row says so.
+    // (d) The selectors are honoured by the next take, and the row says so. T-1037: stereo retired, so
+    // the explicit shape tested here is rate 24000 + mono.
     const D662 = mk662();
-    const d0 = await D662.set({ rate: 24000, channels: 'stereo' });
+    const d0 = await D662.set({ rate: 24000, channels: 'mono' });
     const d1 = await D662.get();
     const d2 = await D662.press('/home/deepamp-test/feed_test.wav');
     await tick(700);
     const drow = await D662.row(d2.job_id);
     const dff = D662.ffmpeg();
-    ok('T-662 (d): a chosen rate and channel mode is honoured on the next take — the ffmpeg leg carries them, the feed is the job-id file, and the row and its perf line name the shape it fed',
-      d0.ok === true && d1.mode === 'resample' && d1.rate === 24000 && d1.channels === 'stereo'
-      && d1.is_default === false && dff.length === 1 && /-ar 24000 -ac 2 -c:a pcm_s16le/.test(dff[0])
-      && /_sttfeed\.wav/.test(dff[0]) && drow.stt_feed.rate === 24000 && drow.stt_feed.channels === 'stereo'
+    ok('T-662 (d), RE-CUT 2026-12-11 (T-1037 contract change; stereo retired — the operator ruling: "move our default to send source for all options"): a chosen rate and channel shape is honoured on the next take — the ffmpeg leg carries them, the feed is the job-id file, and the row and its perf line name the shape it fed',
+      d0.ok === true && d1.rate === 24000 && d1.channels === 'mono' && d1.mode === undefined
+      && d1.is_default === false && dff.length === 1 && /-ar 24000 -ac 1 -c:a pcm_s16le/.test(dff[0])
+      && /_sttfeed\.wav/.test(dff[0]) && drow.stt_feed.rate === 24000 && drow.stt_feed.channels === 'mono'
       && !drow.stt_feed.forced && perf662(D662.bag).some(function (p) {
-        return p.ev === 'stt_done' && p.feed_rate === 24000 && p.feed_channels === 'stereo';
+        return p.ev === 'stt_done' && p.feed_rate === 24000 && p.feed_channels === 'mono';
       }),
       { leg: dff[0], feed: drow.stt_feed });
     D662.bag.release();
 
-    // (e) 'original' means what the operator asked for: the source goes into audio.cpp as it is.
+    // (e) T-1037: mode is retired — a POST carrying it is refused in words that name the replacement,
+    // and the lane still feeds the source as it is.
     const E662 = mk662();
-    await E662.set({ mode: 'original' });
+    const eSet = await E662.set({ mode: 'original' });
     const e0 = await E662.press('/home/deepamp-test/feed_test.wav');
     await tick(700);
     const erow = await E662.row(e0.job_id);
-    ok('T-662 (e): mode original feeds the source file untouched — no ffmpeg leg, and the row names the source itself as the feed',
-      E662.ffmpeg().length === 0 && erow.status === 'ok' && erow.stt_feed && erow.stt_feed.mode === 'original'
+    ok('T-662 (e), RE-CUT 2026-12-11 (T-1037 contract change; the old "mode original" case became the shipped default): mode is retired — a POST carrying it is refused in words that name the replacement, and the lane feeds the source file untouched',
+      eSet.ok === false && /mode retired/.test(String(eSet.error)) && /rate:"source"/.test(String(eSet.error))
+      && E662.ffmpeg().length === 0 && erow.status === 'ok' && erow.stt_feed && erow.stt_feed.rate === 'source'
       && erow.stt_feed.feed_path === '/home/deepamp-test/feed_test.wav' && !erow.stt_feed.forced,
-      { legs: E662.ffmpeg().length, feed: erow.stt_feed });
+      { refused: eSet.error, legs: E662.ffmpeg().length, feed: erow.stt_feed });
 
-    // (f) …but 'original' cannot beat curl: a path curl cannot read still becomes a .wav, and the row says
-    // out loud that the limit overrode the setting.
+    // (f) …but the shipped shape cannot beat curl: a path curl cannot read still becomes a .wav, and the row
+    // says out loud that the limit overrode the setting.
     const e1 = await E662.press('/home/deepamp-test/feed, comma.wav');
     await tick(700);
     const erow2 = await E662.row(e1.job_id);
     const eff = E662.ffmpeg();
-    ok('T-662 (f): "original" cannot feed a path curl cannot read, so the limit wins and the row records that it was forced',
-      eff.length === 1 && /_stt16k\.wav/.test(eff[0]) && erow2.stt_feed.mode === 'original'
+    ok('T-662 (f), RE-CUT 2026-12-11 (T-1037 contract change; the forced case now lives at the shipped default, where "original" used to): the source shape cannot feed a path curl cannot read, so the limit wins and the row records that it was forced',
+      eff.length === 1 && /_sttfeed\.wav/.test(eff[0]) && erow2.stt_feed.rate === 'source'
       && /curl can feed/.test(String(erow2.stt_feed.forced)),
       { leg: eff[0], forced: erow2.stt_feed.forced });
     E662.bag.release();
 
     // (g) Persistence, the same discipline as the other settings switches: silence when untouched, a saved
-    // value when changed, and a restarted harness keeps it.
+    // value when changed, and a restarted harness keeps it. T-1037: the saved shape carries no mode.
     const H0 = mk662();
     await tick(200);
     const untouched662 = JSON.parse(String(H0.bag.fsMap[STATE] || '{}'));
     H0.bag.release();
     const H662 = mk662();
-    await H662.set({ mode: 'original', rate: 32000, channels: 'source' });
+    await H662.set({ rate: 32000, channels: 'source' });
     await tick(200);
     const saved662 = JSON.parse(String(H662.bag.fsMap[STATE] || '{}'));
     H662.bag.release();
     const H2 = mk662({ seed: JSON.stringify(saved662) });
     await tick(60);
     const h1 = await H2.get();
-    ok('T-662 (g): the setting is persisted the way limit_one_per_host and prefer_primary are — an untouched plugin writes no stt_feed key, a changed one writes it, and a restarted harness restores it',
-      !('stt_feed' in untouched662) && !!saved662.stt_feed && saved662.stt_feed.mode === 'original'
-      && saved662.stt_feed.rate === 32000 && h1.mode === 'original' && h1.rate === 32000
+    ok('T-662 (g), RE-CUT 2026-12-11 (T-1037 contract change; the saved shape carries no mode): the setting is persisted the way limit_one_per_host and prefer_primary are — an untouched plugin writes no stt_feed key, a changed one writes it, and a restarted harness restores it',
+      !('stt_feed' in untouched662) && !!saved662.stt_feed && saved662.stt_feed.mode === undefined
+      && saved662.stt_feed.rate === 32000 && h1.mode === undefined && h1.rate === 32000
       && h1.channels === 'source' && h1.is_default === false,
-      { untouched: 'stt_feed' in untouched662, saved: saved662.stt_feed, restored: { m: h1.mode, r: h1.rate, c: h1.channels } });
+      { untouched: 'stt_feed' in untouched662, saved: saved662.stt_feed, restored: { r: h1.rate, c: h1.channels } });
 
-    // (h) A state file is a disk artifact, not a trust boundary: a saved feed shape is revalidated.
-    const H3 = mk662({ seed: JSON.stringify({ stt_feed: { mode: 'sideways', rate: 99999, channels: 'bogus' } }) });
+    // (h) A state file is a disk artifact, not a trust boundary: a saved feed shape is revalidated, and an
+    // OLD-FORMAT state (carrying the retired mode) maps to the shipped default (T-1037).
+    const H3 = mk662({ seed: JSON.stringify({ stt_feed: { rate: 99999, channels: 'bogus' } }) });
     await tick(60);
     const h3 = await H3.get();
-    ok('T-662 (h): a corrupt saved feed shape cannot become a rate a lane obeys — each part is revalidated against the allowed lists and the default stands',
-      h3.mode === 'resample' && h3.rate === 16000 && h3.channels === 'mono' && h3.is_default === true,
-      { mode: h3.mode, rate: h3.rate, channels: h3.channels });
+    const H4 = mk662({ seed: JSON.stringify({ stt_feed: { mode: 'resample', rate: 22050, channels: 'source' } }) });
+    await tick(60);
+    const h4 = await H4.get();
+    ok('T-662 (h), RE-CUT 2026-12-11 (T-1037 contract change): a corrupt saved feed shape cannot become a rate a lane obeys — each part is revalidated against the allowed lists and the default stands; and an old-format state carrying the retired mode maps to the shipped default',
+      h3.rate === 'source' && h3.channels === 'source' && h3.is_default === true
+      && h4.rate === 'source' && h4.channels === 'source' && h4.is_default === true,
+      { corrupt: { r: h3.rate, c: h3.channels }, old_format: { r: h4.rate, c: h4.channels } });
 
     // (i) The verb refuses in words, names the allowed list, and a POST that asks for nothing says so.
+    // T-1037: mode and stereo are the retired keys, and rate:"source" is a legal value.
     const I662 = mk662();
     const i0 = await I662.set({ rate: 12345 });
     const i1 = await I662.set({ mode: 'sometimes' });
     const i2 = await I662.set({});
     const i3 = await I662.get();
     const i4 = await I662.set({ channels: 'stereo' });
-    const i5 = await I662.get();
-    ok('T-662 (i): the verb refuses a rate or a mode it does not know, in words and naming the allowed list; a POST that asks for nothing refuses too; and a partial POST changes only what it names',
+    const i5 = await I662.set({ rate: 'source', channels: 'source' });
+    const i6 = await I662.get();
+    ok('T-662 (i), RE-CUT 2026-12-11 (T-1037 contract change; mode and stereo are the retired keys): the verb refuses a rate it does not know and the retired keys, in words and naming the allowed list; a POST that asks for nothing refuses too; and a partial POST changes only what it names',
       i0.ok === false && /rate must be one of/.test(String(i0.error)) && !!i0.allowed
-      && i1.ok === false && /mode must be one of/.test(String(i1.error))
+      && i1.ok === false && /mode retired/.test(String(i1.error))
       && i2.ok === false && /nothing to change/.test(String(i2.error))
       && i3.ok === true && i3.is_default === true
-      && i4.ok === true && i5.mode === 'resample' && i5.rate === 16000 && i5.channels === 'stereo',
-      { rate_err: i0.error, mode_err: i1.error, empty_err: i2.error, after: { m: i5.mode, r: i5.rate, c: i5.channels } });
+      && i4.ok === false && /channels must be one of/.test(String(i4.error))
+      && i5.ok === true && i5.is_default === true && i6.rate === 'source' && i6.channels === 'source',
+      { rate_err: i0.error, mode_err: i1.error, empty_err: i2.error, chan_err: i4.error,
+        after: { r: i6.rate, c: i6.channels } });
     I662.bag.release();
 
     // (j) The shape of the code: one plan function, applied at the lane, and the diar lane's 16 kHz mono
@@ -26757,8 +26776,24 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   ok('T-805: the clamp the audit named is the value the plugin actually runs with',
     gJob805.seconds === 7200, gJob805);
   const gFeed805 = await jsonOf716(apiOf716(G805.bag), 'stt_feed');
-  ok('T-805: the two feed fields that were accepted are in force, and the refused rate stayed at the default',
-    gFeed805.mode === 'resample' && gFeed805.channels === 'stereo' && gFeed805.rate === 16000, gFeed805);
+  // T-805, RE-CUT 2026-12-11 (T-1037 contract change; operator ruling: "move our default to send source for
+  // all options"). The fixture above declares all three fields the plugin no longer carries — mode retired,
+  // stereo retired, an unknown rate — so every one is named as rejected and the lane stays at its shipped
+  // default. The second declaration carries only legal fields and is in force, which keeps the original
+  // claim ("what is accepted is in force") alive under the new shape.
+  ok('T-805: a declaration the plugin no longer carries — mode retired, stereo retired, an unknown rate — is named field by field as rejected and leaves the lane at its shipped default',
+    gFeed805.mode === undefined && gFeed805.rate === 'source' && gFeed805.channels === 'source'
+    && gFeed805.is_default === true, gFeed805);
+  const cfg805b = mod.Config['~standard'].validate({
+    store_dir: `${SUITE_STORE}`,
+    stt_feed: { rate: 22050, channels: 'mono' },
+  }).value;
+  const G805b = makeCtx({ audit: true });
+  mod.apply(G805b.ctx, cfg805b);
+  await tick(80);
+  const gFeed805b = await jsonOf716(apiOf716(G805b.bag), 'stt_feed');
+  ok('T-805: a declaration carrying only legal fields is in force — the rate and channels a lane obeys are the ones declared',
+    gFeed805b.rate === 22050 && gFeed805b.channels === 'mono' && gFeed805b.is_default === false, gFeed805b);
 
 
   // ---- T-715 (host half): the service this host declares, and the feed it owns ----------------

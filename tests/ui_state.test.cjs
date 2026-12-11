@@ -245,7 +245,7 @@ let preferPrimRefusal = null;   // when set, the POST is refused with this sente
 let preferPrimMissing = false;  // true: this host has no such route at all
 // T-662 (2026-10-27): the STT feed setting, mirrored from lib/index.js sttFeedPlan662 and the stt_feed
 // route. The host's default IS today's behaviour, so the mock starts at resample / 16000 / mono.
-let sttFeed662State = { mode: 'resample', rate: 16000, channels: 'mono' };
+let sttFeed662State = { rate: 'source', channels: 'source' };
 let sttFeed662Refusal = null;   // when set, the POST is refused with this sentence
 let sttFeed662Missing = false;  // true: this host has no such route at all
 // T-801 (2026-11-12): the save-path answer, held by the T-801 block only. While it is null the fixture
@@ -1028,54 +1028,52 @@ function host(url, opts) {
       }
     }
   }
-  // T-662 (2026-10-27): GET / POST stt_feed, mirrored from lib/index.js sttFeedPlan662 and its route.
-  // GET answers the three values plus is_default / diar_is_forced / allowed / note. POST takes a SUBSET:
-  // a key it does not receive keeps its current value, and a value outside the allowed lists is refused
-  // in words naming the allowed list.
+  // T-662 (2026-10-27; T-1037 re-cut 2026-12-11): GET / POST stt_feed, mirrored from lib/index.js
+  // sttFeedPlan662 and its route. GET answers rate + channels plus is_default / default / diar_is_forced /
+  // allowed / note. POST takes a SUBSET: a key it does not receive keeps its current value, mode is refused
+  // in words (retired 2026-12-11), and a value outside the allowed lists is refused naming the allowed list.
   else if (/stt_feed/.test(u)) {
     if (sttFeed662Missing) body = { ok: false, error: 'unknown route' };
     else if (method === 'GET') {
       body = Object.assign({ ok: true }, sttFeed662State, {
-        is_default: sttFeed662State.mode === 'resample' && sttFeed662State.rate === 16000
-          && sttFeed662State.channels === 'mono',
+        is_default: sttFeed662State.rate === 'source' && sttFeed662State.channels === 'source',
+        default: { rate: 'source', channels: 'source' },
         diar_is_forced: '16 kHz mono, always — nemotron diarization rejects any other rate',
-        allowed: { mode: ['resample', 'original'],
-          rate: [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000],
-          channels: ['mono', 'stereo', 'source'] },
-        note: 'measured 2026-10-27 on e-12: canary_asr answered http 200 with an EMPTY transcript at 24 kHz '
-          + 'and at 22 050 Hz and transcribed the same audio at 16, 32 and 48 kHz',
+        allowed: { rate: ['source', 8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000],
+          channels: ['mono', 'source'] },
+        note: 'measured 2026-12-11 across two nodes: every model answered a full transcript at every rate '
+          + 'fed except canary_asr, which answered EMPTY at 22050 and 24000 Hz for one sample',
       });
     } else {
       const fb662 = JSON.parse(String((opts && opts.body) || '{}'));
       const cur662 = Object.assign({}, sttFeed662State);
       let bad662 = '';
       if (fb662.mode !== undefined) {
-        if (['resample', 'original'].indexOf(fb662.mode) < 0) bad662 = 'mode must be one of resample | original';
-        else cur662.mode = fb662.mode;
+        bad662 = 'mode retired 2026-12-11 — the feed shape is rate + channels; no processing is '
+          + 'rate:"source" with channels:"source"';
       }
       if (!bad662 && fb662.rate !== undefined) {
-        if ([8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000].indexOf(fb662.rate) < 0) {
-          bad662 = 'rate must be one of 8000 | 11025 | 16000 | 22050 | 24000 | 32000 | 44100 | 48000';
+        if (['source', 8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000].indexOf(fb662.rate) < 0) {
+          bad662 = 'rate must be one of source | 8000 | 11025 | 16000 | 22050 | 24000 | 32000 | 44100 | 48000';
         } else cur662.rate = fb662.rate;
       }
       if (!bad662 && fb662.channels !== undefined) {
-        if (['mono', 'stereo', 'source'].indexOf(fb662.channels) < 0) bad662 = 'channels must be one of mono | stereo | source';
+        if (['mono', 'source'].indexOf(fb662.channels) < 0) bad662 = 'channels must be one of mono | source';
         else cur662.channels = fb662.channels;
       }
-      if (!bad662 && fb662.mode === undefined && fb662.rate === undefined && fb662.channels === undefined) {
-        bad662 = 'nothing to change — send mode, rate or channels';
+      if (!bad662 && fb662.rate === undefined && fb662.channels === undefined) {
+        bad662 = 'nothing to change — send rate or channels';
       }
       if (bad662) body = { ok: false, error: bad662 };
       else if (sttFeed662Refusal) body = { ok: false, error: sttFeed662Refusal };
       else {
         sttFeed662State = cur662;
         body = Object.assign({ ok: true }, sttFeed662State, {
-          is_default: sttFeed662State.mode === 'resample' && sttFeed662State.rate === 16000
-            && sttFeed662State.channels === 'mono',
+          is_default: sttFeed662State.rate === 'source' && sttFeed662State.channels === 'source',
+          default: { rate: 'source', channels: 'source' },
           diar_is_forced: '16 kHz mono, always — nemotron diarization rejects any other rate',
-          allowed: { mode: ['resample', 'original'],
-            rate: [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000],
-            channels: ['mono', 'stereo', 'source'] },
+          allowed: { rate: ['source', 8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000],
+            channels: ['mono', 'source'] },
         });
       }
     }
@@ -9927,12 +9925,18 @@ check('T-388 source: the navigation controls open the window with the same calls
     // and 9 numeric boxes. The numeric count is untouched because an option list is not a numeric box. The pin's
     // point is unchanged and it did its job again: the count moved because a control was added, and it wears the
     // box the check after this one measures.
+    // T-603 RE-POINT (2026-12-11, T-1037 contract change; operator ruling: "move our default to send source for
+    // all options"): the feed row's mode selector retired with the setting rework, so the measured inventory is
+    // 8 dropdowns and 9 numeric boxes. The two preset buttons the rework added are buttons, which this collector
+    // does not count. The pin's point is intact, and the count moved for the same reason it always moves: a
+    // control changed what it is.
     check('T-603 RE-POINT, re-pointed by T-752 twice on 2026-11-07 (first "add the qwen and whale icons as options '
         + '(setting)", then "I am still missing the mode selector in the visualizer settings matrix to show different '
-        + 'dancing effect icons and the switch for swimming whale") and by T-794 (2026-11-11, "with a setting option '
-        + 'added"): the inventory is MEASURED from the drawing, not from the source — the Settings section holds 9 '
-        + 'dropdowns and 9 numeric boxes, so a control added later without the shared box fails here rather than looking fine',
-      sel510.length === 9 && num510.length === 9,
+        + 'dancing effect icons and the switch for swimming whale"), by T-794 (2026-11-11, "with a setting option '
+        + 'added") and by T-1037 (2026-12-11, "move our default to send source for all options"): the inventory is '
+        + 'MEASURED from the drawing, not from the source — the Settings section holds 8 dropdowns and 9 numeric '
+        + 'boxes, so a control added later without the shared box fails here rather than looking fine',
+      sel510.length === 8 && num510.length === 9,
       { selects: sel510.length, numbers: num510.length });
     // T-752 RE-POINT (2026-11-07, second half of the card): the section's control count is 17, not 19, because the
     // two drawing settings this card added are no longer dropdowns in this section -- they are press boxes on their
@@ -10019,7 +10023,7 @@ check('T-388 source: the navigation controls open the window with the same calls
     // endpoint's feature set…"): the new slot-read control is one more control, and it wears the SAME shared
     // input style as its neighbours on the row rather than inventing one. Nothing about the harmonization rule
     // moved — the counts moved because the panel gained a control, which is what these two numbers are for.
-    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603 and T-752 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 19 controls, and the 12px inputStyle family is still what everything outside Settings uses (42 adopts measured since T-924 added its two slot-read controls, T-947 its model-scope select and T-978 the transcription section\'s copy of that select; the quick music dropdown is the one control that left it, and why is recorded above)',
+    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603, T-752 and T-1037 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word; 2026-12-11: the feed row\'s mode selector left with the mode retired): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 18 controls, and the 12px inputStyle family is still what everything outside Settings uses (42 adopts measured since T-924 added its two slot-read controls, T-947 its model-scope select and T-978 the transcription section\'s copy of that select; the quick music dropdown is the one control that left it, and why is recorded above)',
       // T-830 contract change (2026-11-13, operator: "we only need a single load field, and it should have same
       // size as the other fields above ... uniform across the different engine types"). Four per-form preset boxes
       // (two pickers, two clear selects, each with its own width in its own drawing) became TWO shared boxes used
@@ -10057,7 +10061,10 @@ check('T-388 source: the navigation controls open the window with the same calls
         // T-1004 RE-POINT (2026-12-03, the operator's word: "explore \"picking the quant elsewhere\""): 42 -> 43.
         // The package-variant control joins the row beside the model select and wears the same 12px box as the
         // selects beside it. The adopted-by-the-shared-box count is unchanged at 19.
-        return adopted510 === 19 && outside510 === 41
+        // T-1037 RE-POINT (2026-12-11, the operator's ruling: "move our default to send source for all options"):
+        // 19 -> 18. The feed row's mode selector retired with the mode, and it wore the shared box; the two
+        // preset buttons the rework added wear the panel's btnStyle, which this scan does not count.
+        return adopted510 === 18 && outside510 === 41
           && src510.indexOf('var selectStyle510 = settingBox510') > 0
           && src510.indexOf('var numStyle510 = settingBox510') > 0
           // The two shared preset boxes are part of the same family, which is the point of the card: the load
@@ -14646,18 +14653,20 @@ check('T-388 source: the navigation controls open the window with the same calls
     // Get to a known state: the row must be on screen before anything about it can be read off the tree.
     let tree662 = render195();
     for (let g662 = 0; g662 < 3 && !rowIn662(tree662); g662++) tree662 = await toggle662();
-    const modeSel662 = find662(tree662, 'audio-play-stt-feed-mode662');
     const rateSel662 = find662(tree662, 'audio-play-stt-feed-rate662');
     const chanSel662 = find662(tree662, 'audio-play-stt-feed-channels662');
-    check('T-662 (a): the row renders three selectors, and opening Settings reads it as a GET — the panel\'s call() switch knows stt_feed, so a read is not a POST with an empty body',
-      !!modeSel662 && !!rateSel662 && !!chanSel662
+    const defBtn662 = find662(tree662, 'audio-play-stt-feed-defaults662');
+    const srcBtn662 = find662(tree662, 'audio-play-stt-feed-source662');
+    check('T-662 (a), RE-CUT 2026-12-11 (T-1037 contract change; operator ruling: "move our default to send source for all options" — the mode selector retired with the mode): the row renders two selectors and two preset buttons, and opening Settings reads it as a GET — the panel\'s call() switch knows stt_feed, so a read is not a POST with an empty body',
+      !!rateSel662 && !!chanSel662 && !!defBtn662 && !!srcBtn662
+      && !find662(tree662, 'audio-play-stt-feed-mode662')
       && callsOf(/stt_feed/).length >= 1 && callsOf(/GET ~stt_feed/).length >= 1
       && callsOf(/POST ~stt_feed/).length === 0,
       callsOf(/stt_feed/).slice(0, 4));
-    check('T-662 (b): the selectors and the printed line are painted off the host\'s answer — resample, 16000 Hz, mono, said to be the shipped default',
-      modeSel662.props.value === 'resample' && String(rateSel662.props.value) === '16000'
-      && chanSel662.props.value === 'mono' && /stt feed resample/.test(st662(tree662))
-      && /16000 Hz/.test(st662(tree662)) && /mono/.test(st662(tree662)) && /shipped default/.test(st662(tree662)),
+    check('T-662 (b), RE-CUT 2026-12-11 (T-1037 contract change): the selectors and the printed line are painted off the host\'s answer — source, source, said to be the shipped default',
+      String(rateSel662.props.value) === 'source'
+      && chanSel662.props.value === 'source' && /stt feed source/.test(st662(tree662))
+      && /source · source/.test(st662(tree662)) && /shipped default/.test(st662(tree662)),
       st662(tree662));
     const hover662 = String((((find662(tree662, 'audio-play-stt-feed-label662') || {}).props || {}).title || ''));
     // RE-CUT 2026-12-06 (operator rule, verbatim: "the tooltipps should not be too long and not explain
@@ -14679,18 +14688,18 @@ check('T-388 source: the navigation controls open the window with the same calls
     rateSel662.props.onChange({ target: { value: '24000' } });
     await flush();
     tree662 = render195();
-    check('T-662 (e): a rate change posts ONLY the key that changed, and the printed line repaints from the host\'s answer',
-      lastBody(/stt_feed/) === '{"rate":24000}' && /stt feed resample/.test(st662(tree662))
-      && /24000 Hz/.test(st662(tree662)) && /mono/.test(st662(tree662)) && /your setting/.test(st662(tree662)),
+    check('T-662 (e), RE-CUT 2026-12-11 (T-1037 contract change): a rate change posts ONLY the key that changed, and the printed line repaints from the host\'s answer',
+      lastBody(/stt_feed/) === '{"rate":24000}' && /stt feed 24000 Hz/.test(st662(tree662))
+      && /source/.test(st662(tree662)) && /your setting/.test(st662(tree662)),
       { body: lastBody(/stt_feed/), line: st662(tree662) });
-    find662(tree662, 'audio-play-stt-feed-mode662').props.onChange({ target: { value: 'original' } });
+    find662(tree662, 'audio-play-stt-feed-source662').props.onClick();
     await flush();
     tree662 = render195();
-    check('T-662 (f): the mode selector posts only the mode, and the shape the host kept stays visible beside it',
-      lastBody(/stt_feed/) === '{"mode":"original"}' && /stt feed original/.test(st662(tree662))
-      && /24000 Hz/.test(st662(tree662)) && /mono/.test(st662(tree662)),
+    check('T-662 (f), RE-CUT 2026-12-11 (T-1037 contract change; the mode selector this used to drive retired): the source preset button posts both keys at once, and the shape the host kept stays visible beside it',
+      lastBody(/stt_feed/) === '{"rate":"source","channels":"source"}' && /stt feed source/.test(st662(tree662))
+      && /shipped default/.test(st662(tree662)),
       { body: lastBody(/stt_feed/), line: st662(tree662) });
-    sttFeed662Refusal = 'channels must be one of mono | stereo | source';
+    sttFeed662Refusal = 'channels must be one of mono | source';
     const rBefore662 = callsOf(/stt_feed/).length;
     find662(tree662, 'audio-play-stt-feed-channels662').props.onChange({ target: { value: 'bogus' } });
     await flush();
@@ -14698,7 +14707,7 @@ check('T-388 source: the navigation controls open the window with the same calls
     check('T-662 (g): a refused selector names the host\'s own sentence, re-reads the host, and repaints from its truth — the refused pick does not stay painted',
       /stt feed setting refused/.test(String(toastText())) && /channels must be one of/.test(String(toastText()))
       && callsOf(/stt_feed/).length >= rBefore662 + 2
-      && find662(tree662, 'audio-play-stt-feed-channels662').props.value === 'mono',
+      && find662(tree662, 'audio-play-stt-feed-channels662').props.value === 'source',
       { toast: String(toastText()).slice(0, 76), reads: callsOf(/stt_feed/).length - rBefore662,
         value: find662(tree662, 'audio-play-stt-feed-channels662').props.value });
     sttFeed662Refusal = null;
@@ -14706,24 +14715,26 @@ check('T-388 source: the navigation controls open the window with the same calls
     // about it. It never invents a value and never blanks the row into a guess.
     sttFeed662Missing = true;
     const mBefore662 = callsOf(/stt_feed/).length;
-    find662(tree662, 'audio-play-stt-feed-mode662').props.onChange({ target: { value: 'resample' } });
+    find662(tree662, 'audio-play-stt-feed-rate662').props.onChange({ target: { value: '48000' } });
     await flush();
     tree662 = render195();
-    check('T-662 (h): against a host with no stt_feed route the row keeps the last shape it was given and invents nothing — the refusal is said out loud',
+    check('T-662 (h), RE-CUT 2026-12-11 (T-1037 contract change; the mode selector this used to drive retired — the rate selector drives it now): against a host with no stt_feed route the row keeps the last shape it was given and invents nothing — the refusal is said out loud',
       /stt feed setting refused/.test(String(toastText())) && callsOf(/stt_feed/).length >= mBefore662 + 2
-      && /stt feed original/.test(st662(tree662)) && /24000 Hz/.test(st662(tree662)),
+      && /stt feed source/.test(st662(tree662)) && /shipped default/.test(st662(tree662)),
       { toast: String(toastText()).slice(0, 60), line: st662(tree662) });
     sttFeed662Missing = false;
-    check('T-662 contract: the row is read in the same Settings batch as the other host-backed values, its state starts UNKNOWN rather than at a default, its POST function does not take the name the React state setter already owns, and the client posts only what it was given',
+    check('T-662 contract, RE-CUT 2026-12-11 (T-1037 contract change): the row is read in the same Settings batch as the other host-backed values, its state starts UNKNOWN rather than at a default, its POST function does not take the name the React state setter already owns, the client posts only what it was given, the two preset buttons carry their own class names exactly once, and the mode class is gone with the mode',
       /refreshSttFeed662\(\);/.test(CL662) && (CL662.match(/function postSttFeed662\(patch\)/g) || []).length === 1
       && (CL662.match(/function setSttFeed662/g) || []).length === 0
       && (CL662.match(/function refreshSttFeed662\(\)/g) || []).length === 1
       && /var sf0 = React\.useState\(null\)/.test(CL662)
       && (CL662.match(/case 'stt_feed'/g) || []).length === 1
       && !/setInterval\([^)]*[Ss]tt[Ff]eed/.test(CL662)
-      && (CL662.match(/className: "audio-play-stt-feed-mode662"/g) || []).length === 1
+      && (CL662.match(/className: "audio-play-stt-feed-mode662"/g) || []).length === 0
       && (CL662.match(/className: "audio-play-stt-feed-rate662"/g) || []).length === 1
-      && (CL662.match(/className: "audio-play-stt-feed-channels662"/g) || []).length === 1,
+      && (CL662.match(/className: "audio-play-stt-feed-channels662"/g) || []).length === 1
+      && (CL662.match(/className: "audio-play-stt-feed-defaults662"/g) || []).length === 1
+      && (CL662.match(/className: "audio-play-stt-feed-source662"/g) || []).length === 1,
       { batch_reads: (CL662.match(/refreshSttFeed662\(\)/g) || []).length,
         posts: (CL662.match(/postSttFeed662\(\{/g) || []).length });
   }
@@ -15326,7 +15337,8 @@ check('T-388 source: the navigation controls open the window with the same calls
 
     // A known starting shape for all three sections, and a save path the host is asked for. The fixture
     // answers get_save_paths only while this holds an answer, so nothing earlier in this suite changes.
-    sttFeed662State = { mode: "resample", rate: 16000, channels: "mono" };
+    // T-1037 (2026-12-11): the seed is the shipped default shape — mode retired.
+    sttFeed662State = { rate: "source", channels: "source" };
     sttFeed662Refusal = null;
     sttFeed662Missing = false;
     takesLimit449State = { mode: "off", max_bytes: 2147483648 };
@@ -15387,36 +15399,36 @@ check('T-388 source: the navigation controls open the window with the same calls
       { in_header: !!label662c801 && desc801(label662c801, "audio-play-stt-feed-state662"),
         in_control_row: !!ctrlRow662c801 && desc801(ctrlRow662c801, "audio-play-stt-feed-state662") });
 
-    check("T-801 (f): the read-out says the same thing it always said, in one line beside the title - mode, rate, channels and which default it is",
-      /stt feed resample/.test(stateText801(list801)) && /16000 Hz/.test(stateText801(list801))
-      && /mono/.test(stateText801(list801)) && /shipped default/.test(stateText801(list801)),
+    check("T-801 (f), RE-CUT 2026-12-11 (T-1037 contract change; the operator ruling: \"move our default to send source for all options\"): the read-out says the same thing it always said, in one line beside the title - rate, channels and which default it is (mode retired with the mode)",
+      /stt feed source/.test(stateText801(list801))
+      && /source · source/.test(stateText801(list801)) && /shipped default/.test(stateText801(list801)),
       stateText801(list801));
 
-    const modeOpts801 = opts801(find801(list801, "audio-play-stt-feed-mode662"));
     const rateOpts801 = opts801(find801(list801, "audio-play-stt-feed-rate662"));
     const chanOpts801 = opts801(find801(list801, "audio-play-stt-feed-channels662"));
-    check("T-801 (g): the three selectors carry bare words now, which is what lets them sit on one line - every explanation those labels used to print is already on that control hover",
-      modeOpts801.map(function (o801) { return o801.text; }).join(",") === "resample,original"
-      && rateOpts801.length === 8 && rateOpts801.every(function (o801) { return /^\d+ Hz$/.test(o801.text); })
-      && chanOpts801.map(function (o801) { return o801.text; }).join(",") === "mono,stereo,source",
-      { mode: modeOpts801.map(function (o801) { return o801.text; }), rate: rateOpts801.map(function (o801) { return o801.text; }),
+    check("T-801 (g), RE-CUT 2026-12-11 (T-1037 contract change; the mode selector retired — the operator ruling: \"move our default to send source for all options\"): the two selectors carry bare words now, which is what lets them sit on one line - the rate box leads with source, the channel box with mono and source, and every explanation those labels used to print is already on that control hover",
+      rateOpts801.map(function (o801) { return o801.text; }).join(",") === "source,8000 Hz,11025 Hz,16000 Hz,22050 Hz,24000 Hz,32000 Hz,44100 Hz,48000 Hz"
+      && chanOpts801.map(function (o801) { return o801.text; }).join(",") === "mono,source"
+      && !find801(list801, "audio-play-stt-feed-mode662"),
+      { rate: rateOpts801.map(function (o801) { return o801.text; }),
         channels: chanOpts801.map(function (o801) { return o801.text; }) });
 
-    sttFeed662State = Object.assign({}, sttFeed662State, { mode: "original" });
+    sttFeed662State = { rate: "source", channels: "source" };
     const listOrig801 = await press801("audio-play-settings-reread768");
     const rateOrig801 = find801(listOrig801, "audio-play-stt-feed-rate662");
-    check("T-801 (h): with the mode original the sample-rate box is shut - in that mode the file is sent as it is and the rate is not consulted - and the number you chose stays stored, printed, and explained on the box",
-      !!rateOrig801 && rateOrig801.props.disabled === true
-      && /16000 Hz/.test(stateText801(listOrig801))
-      && /changes nothing about the feed/.test(String((rateOrig801 || {}).props.title || "")),
-      { disabled: rateOrig801 ? rateOrig801.props.disabled : null, state: stateText801(listOrig801) });
+    check("T-801 (h), RE-CUT 2026-12-11 (T-1037 contract change; the mode-driven disabling of this box retired with the mode — the operator ruling: \"move our default to send source for all options\"): with the source shape the rate box shows source and is open — no mode exists that can shut it",
+      !!rateOrig801 && String(rateOrig801.props.value) === "source"
+      && (rateOrig801.props.disabled === false || rateOrig801.props.disabled === undefined)
+      && /stt feed source/.test(stateText801(listOrig801)),
+      { value: rateOrig801 ? rateOrig801.props.value : null, disabled: rateOrig801 ? rateOrig801.props.disabled : null, state: stateText801(listOrig801) });
 
-    sttFeed662State = Object.assign({}, sttFeed662State, { mode: "resample" });
+    sttFeed662State = { rate: 22050, channels: "source" };
     const listBack801 = await press801("audio-play-settings-reread768");
     const rateBack801 = find801(listBack801, "audio-play-stt-feed-rate662");
-    check("T-801 (i): and it is open again the moment the mode is resample - the box is shut by the mode the host reports, not by anything the panel assumes",
-      !!rateBack801 && (rateBack801.props.disabled === false || rateBack801.props.disabled === undefined),
-      { disabled: rateBack801 ? rateBack801.props.disabled : null });
+    check("T-801 (i), RE-CUT 2026-12-11 (T-1037 contract change): and a chosen rate paints the same box open at that rate - the box is painted by the shape the host reports, not by anything the panel assumes",
+      !!rateBack801 && String(rateBack801.props.value) === "22050"
+      && (rateBack801.props.disabled === false || rateBack801.props.disabled === undefined),
+      { value: rateBack801 ? rateBack801.props.value : null, disabled: rateBack801 ? rateBack801.props.disabled : null });
 
     const batchAt801 = CL801.indexOf("function readSettingsHostBatch511()");
     const batchBody801 = batchAt801 >= 0 ? CL801.slice(batchAt801, batchAt801 + 1400) : "";

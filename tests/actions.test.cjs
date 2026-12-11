@@ -2296,7 +2296,7 @@ const timer = {
     check('T-771 (the refusal is a sentence, not a silent no-op, and it changes nothing): the panel says the row carries no audio this lane can be fed, and the file field is left exactly as it was',
       String((b560.SttBox || {}).sttFile || '') === fileWas771 && said771(/carries no audio file this lane can be fed/),
       [String((b560.SttBox || {}).sttFile), fileWas771]);
-    row771.stt_feed = { mode: 'original', rate: 48000, channels: 'source', feed_path: FEED771 };
+    row771.stt_feed = { rate: 48000, channels: 'source', feed_path: FEED771 };
     row771.file_path = SRC771;
     b560 = commit(); await flush();
     check('T-771 (the same row, now carrying the audio it was fed, IS offered, and the label says what it is): id, the kind, and the name of the file this entry would actually feed the lane',
@@ -2346,7 +2346,7 @@ const timer = {
     };
     // The element log is cumulative across the whole suite, so a per-render count is taken from the slice this
     // render appended. That is what makes the gate measurable as a difference rather than as a presence.
-    row771.stt_feed = { mode: 'original', rate: 48000, channels: 'source', feed_path: FEED771 };
+    row771.stt_feed = { rate: 48000, channels: 'source', feed_path: FEED771 };
     row771.file_path = SRC771;
     await closeSection560('STT (transcription)');   // it is open at this point in the block: the header toggle closes it
     b560 = commit(); await flush();

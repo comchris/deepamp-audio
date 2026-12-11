@@ -317,6 +317,11 @@ carry them.** The node-s own spec directory is the authority for
    route is added with `route: "tasks"`, and a transcription slot needs no such decision. Read which route that
    engine answers on — do not read it off a version number, and do not append `/speech` or `/tasks` to an address:
    measured 2026-12-04 on every slot of this fleet, the engine answers `unknown endpoint` to both (`docs/FACTS.md`).
+   **The audio shape the transcription lane is fed is a setting** (`GET|POST stt_feed`, or the panel's
+   transcription-feed control), and since 2026-12-11 its shipped default is the source's own shape — the source's
+   rate and channels, no processing (`CHANGELOG.md` T-1037). A diarisation ignores that setting and is fed 16 kHz
+   mono always. An empty transcript names the shape it was fed, and for a model measured answering empty at some
+   rates the error hints at the setting.
    **A promote drops that slot's catalog read.** `endpoint_promote {fn,id}` moves the entry to the primary lane
    and discards the model list read against `e-<n>`, so the procedure **ends** with `POST endpoint_models
    {fn:"tts", id:"primary"}` and the same for `stt` — the list every later step reads is `primary`.
