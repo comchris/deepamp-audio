@@ -481,7 +481,10 @@ new one, for a dated transition, and the boot audit names which key actually ans
 
 13. **Nothing is restored without the operator's word (ruled 2026-11-29; CHANGELOG.md T-1019).** A `git checkout` / `git restore` over a working file, a `git pull` that would move working-tree
     state, a `git stash`, and any copy back out of `scratch/` are asked for first and named exactly — which
-    command, on which files, losing what. What is always allowed is the read: `git status`, `git diff`, `git log`,
+    command, on which files, losing what. **Destructive git is never run without the operator-s explicit authorization
+    in the moment it is used (operator word 2026-12-12, verbatim: "YOU MUST NOT USE destructive GIT without user auth") —
+    `checkout --`, `restore`, `reset`, `clean`, `stash` and any pull that moves working-tree state are all inside it,
+    and naming a command in a plan is not authorization.** What is always allowed is the read: `git status`, `git diff`, `git log`,
     `git stash list`, and reading a `scratch/` copy to compare. A file that comes back damaged is reported as
     damaged, with the reads that show its state, and the choice of what to restore and from where stays the
     operator's. Item 1's rule is the same shape from the other side: a session never reconstructs a file from
