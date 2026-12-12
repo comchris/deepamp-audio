@@ -2,7 +2,7 @@
 
 The DEEPAMP audio plugin: a browser panel, the host half that places audio jobs on an audio.cpp engine running
 multiple models on demand — **local or remote as the setup has it** — and a component that puts that front-end in front
-of an agent as four tools. This file is the **agent-facing** guide. It carries the rules and the pointers. It does not
+of an agent as five tools. This file is the **agent-facing** guide. It carries the rules and the pointers. It does not
 carry fleet state, measured history, or the operator's machine preferences — those have their own homes, named in
 section 10.
 
@@ -20,7 +20,7 @@ section 10.
    Everything else in this read order **is** package-local.
 2. This file — what the plugin does, what it refuses, and how to work inside it.
 3. `README.md` — the landing page for the plugin: what it is (one front-end for an audio.cpp engine running multiple
-   models on demand) and how it is used through the panel, the four tools and the verbs, and where each document lives.
+   models on demand) and how it is used through the panel, the five tools and the verbs, and where each document lives.
    It carries no coding quick start (operator ruling 2026-11-08: "the page should focus on the plugin and it's usage").
 4. `docs/PROMPT_CODING.md` — **the doorway for coding work.** The suites and what a green run does and does not say,
    what a change needs in order to go live, the read order for a coding pass. It points at the sections of this file
@@ -60,7 +60,7 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    dispatch, voice registry, media capture, the audio store, the HTTP surface. Runs in the host fiber.
 2. `lib/client.js` — the browser half: the DEEPAMP panel. Ships through the `./client` export and is
    loaded by the client-module scan, not by a patch row.
-3. `tools/index.js` — the agent-facing component: four tools plus one scoped system-prompt section.
+3. `tools/index.js` — the agent-facing component: five tools plus one scoped system-prompt section.
    Optional: the panel and every verb work without it.
 4. `tools/locale/en.json` — the title and description the Bundle page shows for that component row.
 5. `cordis.patch.yml` — two composition rows: `deepamp-host` and `tool-deepamp-audio`.
@@ -140,12 +140,14 @@ browser keys are `deepamp:*`.
    and `tests/host.test.cjs` pins the gate. `endpoint_promote {fn,id}` is the one
    set-as-primary verb. Registry ids are a global sequence and are never reused, so a number carries no
    meaning beyond the entry it names.
-5. The four agent tools: `audio_render` (take, generate, scene, plan, transcribe, analysis, convert — the last one
+5. The five agent tools: `audio_render` (take, generate, scene, plan, transcribe, analysis, convert — the last one
    turns a row that already holds audio into a registered voice, and it asks the same task route the verbs ask),
    `audio_status` (lane,
    slots, slot health and models, one job, store, recent), `audio_voices` (list, register, remove,
    modes, measure), `audio_control` (play a row, stop, clear the playlist, arm or disengage the panel's
-   auto-generation chain). Each is independently
+   auto-generation chain), and `audio_registry` (add, update, remove — the registry-mutation door: a slot the
+   operator has named is registered, a slot-s own flags are changed, a slot is taken out; which slot is primary
+   is not this tool). Each is independently
    switchable through the tool row's Config.
 
 ## 5. Rules that stop a session doing work twice

@@ -45,9 +45,9 @@
     # It is a package SUBPATH (`./tools`), so it is a second host entry with its own name and its
     # own id: a subpath row never reads a package.json, which is why tools/locale/en.json carries
     # its title and description and package.json exports ./tools/icon.
-    # The per-tool choice lives in THIS row's own Config (render / status / voices / control /
+    # The per-tool choice lives in THIS row's own Config (render / status / voices / control / registry /
     # scene_guard), and that is what the Bundle page shows as the tool selection. Nothing is
-    # declared below on purpose: four fields default to true, and scene_guard defaults to FALSE since T-903
+    # declared below on purpose: five fields default to true, and scene_guard defaults to FALSE since T-903
     # (2026-11-20), so the shipped shape is the whole tool set without an ask in front of a scene render.
     # An operator who wants a smaller set writes `config: { control: false }` here — a config block
     # replaces the row config wholesale, it is not deep-merged, and the fields it does not name keep

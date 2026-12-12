@@ -1,4 +1,4 @@
-// DEEPAMP audio tools: four model-facing tools that drive the audio lane through the
+// DEEPAMP audio tools: five model-facing tools that drive the audio lane through the
 // service the host half of this package provides (`ctx.provide('audioPlay', ...)` in
 // lib/index.js).
 //
@@ -45,6 +45,8 @@ export const Config = z.object({
   status: z.boolean().default(true).description('Offer the read-only tool that reports what the lane is doing.'),
   voices: z.boolean().default(true).description('Offer the voice-registry tool.'),
   control: z.boolean().default(true).description('Offer the tool that asks the browser panel to play, stop, or clear.'),
+  // T-1041 (2026-12-12): the registry-mutation door, a standalone switch, default ON.
+  registry: z.boolean().default(true).description('Offer the tool that adds, updates or removes an endpoint slot.'),
   // T-903 (2026-11-20, at the operator's word): the default moved to OFF. The ask duplicated a decision the operator
   // had already made by naming the scene and the model, and the rule it stood for — a scene is never re-rendered
   // without the operator saying so — is what their own request satisfies. A row that wants the ask declares
@@ -380,6 +382,62 @@ function controlTool715(audioPlay) {
   };
 }
 
+// T-1041 (2026-12-12): the registry-mutation door — add / update / remove, a standalone switch,
+// default ON at the operator's word. The verbs it reaches are the panel's own, with their validation
+// untouched; reads stay in audio_status, and which slot is primary is not carried: that is a
+// placement decision, and endpoint_promote is not one of its kinds.
+function registryTool715(audioPlay) {
+  return {
+    name: 'audio_registry',
+    description:
+      'The endpoint registry this plugin holds — the slots a lane places work on. add registers a slot the operator has named; update changes a slot-s own flags; remove takes one out. A write decides where the lane can send work, so it is for machines the operator has admitted: never add a slot to work around a hold, and a held or disabled slot takes its whole machine with it. Reads — what slots exist, whether one answers, what one serves — are in audio_status; this tool changes the registry and nothing else.',
+    parameters: {
+      what: {
+        type: 'string', required: true,
+        enum: ['add', 'update', 'remove'],
+        description:
+          'add registers a new slot on one lane. update changes a slot-s own flags. remove takes a slot out; on the primary it needs clear:true and UNSETS the primary — the fresh-install state. Which slot is primary is not a field of this tool.',
+      },
+      fn: { type: 'string', enum: ['tts', 'stt'], description: 'Which lane the slot is on — tts or stt. Every kind needs it.' },
+      url: { type: 'string', description: 'For add: the engine-s own address, http://host[:port]. A url that IS the primary, or that another entry already holds, is refused — one url is one endpoint. For update: moves the slot to a new address.' },
+      route: { type: 'string', enum: ['speech', 'tasks'], description: 'For add and update: which route the engine answers on — "speech" (the default) or "tasks".' },
+      id: { type: 'string', description: 'For update and remove: the slot to act on — "primary" or an e-<digits> id, from audio_status (slots). On the primary only its flags move here; its url and route belong to another door.' },
+      enabled: { type: 'boolean', description: 'For update: true puts the slot back in placement and clears its hold; false takes it out and signs the hold as the operator-s own. Its queued rows stay queued — a disabled slot is a wait, not a failure.' },
+      batch_allowed: { type: 'boolean', description: 'For update: whether the slot may take batch work. Leave it out to leave it as it is.' },
+      models: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'For add and update: a declared model list — only what the operator has named; the usual answer is to leave it out and let audio_status (slot_models) read the engine-s own.',
+      },
+      clear: { type: 'boolean', description: 'For remove on the primary: true unsets the primary — the fresh-install state. Without it the primary cannot be removed.' },
+    },
+    output: jsonOut715(),
+    execute: function (args) {
+      var what = args.what;
+      if (what === 'add') {
+        if (typeof args.url !== 'string' || !args.url.trim()) {
+          return Promise.resolve({ ok: false, error: 'add needs a url — the engine-s own address, http://host[:port]. A url that IS the primary, or that another entry already holds, is refused; one url is one endpoint. The registry as it stands is audio_status {what:"slots"}.' });
+        }
+        return lane(audioPlay, 'endpoint_add', {
+          method: 'POST',
+          body: { fn: args.fn, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models },
+        }).then(laneAnswer715);
+      }
+      if (what === 'update' || what === 'remove') {
+        if (typeof args.id !== 'string' || !args.id) {
+          return Promise.resolve({ ok: false, error: what + ' needs the slot to act on — id, "primary" or an e-<digits> id, from audio_status {what:"slots"}.' });
+        }
+        var verb715 = what === 'update' ? 'endpoint_update' : 'endpoint_remove';
+        var body715 = what === 'update'
+          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models }
+          : { fn: args.fn, id: args.id, clear: args.clear };
+        return lane(audioPlay, verb715, { method: 'POST', body: body715 }).then(laneAnswer715);
+      }
+      return Promise.resolve({ ok: false, error: 'what is one of add, update, remove — this tool changes the registry and nothing else.' });
+    },
+  };
+}
+
 // --- the standing rule that is enforced rather than remembered --------------------------------
 // A scene or an episode is never re-rendered without the operator's word, and the rule is enforced
 // rather than remembered: a `tools/pre-execute` listener is where that belongs — it may await, and it
@@ -436,11 +494,12 @@ function install(agent, ctx, config) {
   try {
     // The section is about the tools. With none of them mounted it would describe a lane this agent
     // has no way to touch, so it is registered only when at least one tool is.
-    if (config.render || config.status || config.voices || config.control) register(laneSection715(scoped));
+    if (config.render || config.status || config.voices || config.control || config.registry) register(laneSection715(scoped));
     if (config.render) register(scoped.tools.register(renderTool715(audioPlay)));
     if (config.status) register(scoped.tools.register(statusTool715(audioPlay)));
     if (config.voices) register(scoped.tools.register(voicesTool715(audioPlay)));
     if (config.control) register(scoped.tools.register(controlTool715(audioPlay)));
+    if (config.registry) register(scoped.tools.register(registryTool715(audioPlay)));
   } catch (e) {
     for (var i = disposers.length - 1; i >= 0; i--) { try { disposers[i](); } catch (e2) { /* already gone */ } }
     throw e;
@@ -456,6 +515,7 @@ function apply(ctx, config) {
     status: config.status !== undefined ? config.status : true,
     voices: config.voices !== undefined ? config.voices : true,
     control: config.control !== undefined ? config.control : true,
+    registry: config.registry !== undefined ? config.registry : true,
     scene_guard: config.scene_guard !== undefined ? config.scene_guard : false,   // T-903: off unless a row declares it
   };
   var installed = new Map();

@@ -94,7 +94,10 @@ function makeToolCtx(lane, agents) {
     if (cond) { pass++; console.log('  PASS  ' + label); }
     else { fail++; console.log('  FAIL  ' + label + (extra !== undefined ? '  -> ' + JSON.stringify(extra).slice(0, 300) : '')); }
   }
-  const NAMES = ['audio_control', 'audio_render', 'audio_status', 'audio_voices'];
+  // T-1041 contract change (2026-12-12): the tool set grew from four to five — the registry-mutation
+  // door, at the operator's settled defaults: "another standalone group ... default to on for
+  // installation - the security risk is minor." The defaults, counts and name lists below move with it.
+  const NAMES = ['audio_control', 'audio_registry', 'audio_render', 'audio_status', 'audio_voices'];
 
   // ---- 1. the Config, through the door the loader actually uses -----------------------------
   console.log('--- T-715 a: the Config the loader validates ---');
@@ -109,7 +112,8 @@ function makeToolCtx(lane, agents) {
   // The four tool switches keep their `true`. The switch this card moved is `scene_guard`, and it moved to OFF.
   ok('T-715 a3 (T-903 contract change): a row that declares nothing gets the whole tool set, and the scene ask is off',
     !empty715.issues && empty715.value.render === true && empty715.value.status === true
-    && empty715.value.voices === true && empty715.value.control === true && empty715.value.scene_guard === false, empty715);
+    && empty715.value.voices === true && empty715.value.control === true
+    && empty715.value.registry === true && empty715.value.scene_guard === false, empty715);
   const oneOff715 = mod.Config['~standard'].validate({ control: false });
   ok('T-715 a4: one switch off is honoured, and the fields it does not name keep their defaults',
     !oneOff715.issues && oneOff715.value.control === false && oneOff715.value.render === true, oneOff715.value);
@@ -150,10 +154,10 @@ function makeToolCtx(lane, agents) {
   const created715 = B.bag.newAgent('fresh');
   await B.bag.fire('agent/created', { agent: created715 });
   ok('T-715 b4: an agent created later is given the same set on its own scope',
-    B.bag.registered.length === 8, B.bag.registered.length);
+    B.bag.registered.length === 10, B.bag.registered.length);
   await B.bag.fire('agent/disposed', { agent: created715 });
   ok('T-715 b5: disposing that agent removes what was registered on it, and only that',
-    B.bag.registered.length === 4, B.bag.registered.length);
+    B.bag.registered.length === 5, B.bag.registered.length);
   const teardownB = B.bag.effects.filter(function (e) { return /deepamp-tools/.test(String(e.label)); })[0];
   ok('T-715 b6: the component holds its own effect, named, so unloading it is a thing that can be seen',
     !!teardownB, B.bag.effects.map(function (e) { return e.label; }));
@@ -168,9 +172,9 @@ function makeToolCtx(lane, agents) {
   C.bag.newAgent('c');
   mod.apply(C.ctx, oneOff715.value);
   ok('T-715 c1: with control off the panel-control tool is not registered and the rest still is',
-    !C.bag.byName('audio_control') && ['audio_render', 'audio_status', 'audio_voices'].every(function (n) { return !!C.bag.byName(n); }),
+    !C.bag.byName('audio_control') && ['audio_render', 'audio_status', 'audio_voices', 'audio_registry'].every(function (n) { return !!C.bag.byName(n); }),
     C.bag.toolNames());
-  const allOff715 = mod.Config['~standard'].validate({ render: false, status: false, voices: false, control: false }).value;
+  const allOff715 = mod.Config['~standard'].validate({ render: false, status: false, voices: false, control: false, registry: false }).value;
   const laneC2 = makeLane715();
   const C2 = makeToolCtx(laneC2);
   C2.bag.newAgent('c2');
@@ -191,7 +195,7 @@ function makeToolCtx(lane, agents) {
   mod.apply(D.ctx, allOn715);
   const defs = NAMES.map(function (n) { return D.bag.byName(n); }).filter(Boolean);
   ok('T-715 d1: every definition carries the fields the tool runtime asks for',
-    defs.length === 4 && defs.every(function (d) {
+    defs.length === 5 && defs.every(function (d) {
       return typeof d.name === 'string' && typeof d.description === 'string' && d.description.length > 40
         && d.parameters && typeof d.parameters === 'object' && d.output && d.output.schema
         && typeof d.output.schema === 'object' && typeof d.output.render === 'function'
@@ -286,6 +290,51 @@ function makeToolCtx(lane, agents) {
     && agAsk715.length === 1 && agAsk715[0].args.mode === 'on'
     && /auto_gen \(armed, off, or unknown/.test(agSection715) && /auto_started/.test(agSection715),
     { enum: agTool715.parameters.what.enum, asks: laneE.asks.map(function (a715) { return a715.action; }), prompt_names_chain_state: /auto_gen/.test(agSection715), prompt_names_marked_rows: /auto_started/.test(agSection715), held: agCtl715 });
+
+  // ---- 5b. T-1041: the registry door routes to the panel's own verbs, and refuses at the door ----
+  console.log('--- T-1041: the registry-mutation door ---');
+  const laneR = makeLane715();
+  const R = makeToolCtx(laneR);
+  R.bag.newAgent('r');
+  mod.apply(R.ctx, allOn715);
+  const runR = function (args) { return R.bag.byName('audio_registry').execute(args, {}); };
+
+  const regOff715 = mod.Config['~standard'].validate({ registry: false }).value;
+  const laneR2 = makeLane715();
+  const R2 = makeToolCtx(laneR2);
+  R2.bag.newAgent('r2');
+  mod.apply(R2.ctx, regOff715);
+  ok('T-1041 a: the registry door is its own switch — a row that turns it off keeps the other four and loses this one',
+    !R2.bag.byName('audio_registry') && ['audio_control', 'audio_render', 'audio_status', 'audio_voices'].every(function (n) { return !!R2.bag.byName(n); }),
+    R2.bag.toolNames());
+
+  await runR({ what: 'add', fn: 'tts', url: 'http://node-audio-x.lan:8963' });
+  ok('T-1041 b: add is endpoint_add, POST, with the fields the verbs clean and nothing else',
+    laneR.calls[0].verb === 'endpoint_add' && laneR.calls[0].opts.method === 'POST'
+    && laneR.calls[0].opts.body.url === 'http://node-audio-x.lan:8963'
+    && laneR.calls[0].opts.body.fn === 'tts' && laneR.calls[0].opts.via === 'agent', laneR.calls[0]);
+  await runR({ what: 'update', id: 'e-4', enabled: true });
+  ok('T-1041 c: update is endpoint_update, POST, and carries the id and the flag',
+    laneR.calls[1].verb === 'endpoint_update' && laneR.calls[1].opts.body.id === 'e-4'
+    && laneR.calls[1].opts.body.enabled === true, laneR.calls[1]);
+  await runR({ what: 'remove', id: 'e-4' });
+  ok('T-1041 d: remove is endpoint_remove, POST, with the id',
+    laneR.calls[2].verb === 'endpoint_remove' && laneR.calls[2].opts.body.id === 'e-4'
+    && laneR.calls[2].opts.body.clear === undefined, laneR.calls[2]);
+  await runR({ what: 'remove', id: 'primary', clear: true });
+  ok('T-1041 e: the clear half rides only where the verb asks for it',
+    laneR.calls[3].verb === 'endpoint_remove' && laneR.calls[3].opts.body.clear === true, laneR.calls[3]);
+  const noUrl715 = await runR({ what: 'add', fn: 'tts' });
+  const noId715 = await runR({ what: 'update' });
+  const badWhat715 = await runR({ what: 'promote' });
+  ok('T-1041 f: a write missing its key is refused at the door, names the read that answers it, and costs the lane nothing',
+    noUrl715.ok === false && /needs a url/.test(noUrl715.error) && /audio_status/.test(noUrl715.error)
+    && noId715.ok === false && /needs the slot to act on/.test(noId715.error)
+    && badWhat715.ok === false && /add, update, remove/.test(badWhat715.error)
+    && laneR.calls.length === 4, { noUrl: noUrl715.error, noId: noId715.error, badWhat: badWhat715.error, calls: laneR.calls.length });
+  const regDesc715 = String(R.bag.byName('audio_registry').description || '');
+  ok('T-1041 g: the description carries the fleet rule — a write is for machines the operator admitted, never a way around a hold',
+    /machines the operator has admitted/.test(regDesc715) && /work around a hold/.test(regDesc715), regDesc715);
 
   // T-826 (2026-11-13): the operator asked what happens when a row still waiting in the queue is cleared without
   // being cancelled first, and their expectation — "that should result in a cancel prior to clear, right ?" — is what
