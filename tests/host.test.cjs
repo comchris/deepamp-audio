@@ -28975,6 +28975,40 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       { answer: ansE21045 });
     C21045.bag.release();
   }
+
+  // T-1046: an unmeasured census size is null on every row that carries it, never a claimed zero — the
+  // measured fault was one answer holding both shapes for one package (row zero, hint map real).
+  {
+    const SIZES1046 = [
+      { id: 'qwen3_tts_1_7b_base_q8_0', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+      { id: 'unmeasured_tts_q8_0', installed: true, size_bytes: null, version_state: 'unknown', state: 'ok', message: '', remote_revision: '', local_revision: '' },
+      { id: 'nested_tts_q8_0', installed: true, size_bytes: 256, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+    ];
+    const C1046 = makeCtx({ fastTimers: true, audit: true, modelsPayload: { object: 'list', data: [] }, sessSpecSeed952: true, sizesRows1045: SIZES1046 });
+    mod.apply(C1046.ctx);
+    await tick(30);
+    const api1046 = C1046.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const ansA1046 = JSON.parse((await call(api1046, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+    const notL1046 = ((ansA1046.availability || {}).not_loaded || []);
+    const rowU1046 = notL1046.filter(function (r) { return r.package_id === 'unmeasured_tts_q8_0'; })[0] || {};
+    const rowQ1046 = notL1046.filter(function (r) { return r.package_id === 'qwen3_tts_1_7b_base_q8_0'; })[0] || {};
+    ok('T-1046: an availability row for a package the census has not measured carries null, never zero',
+      rowU1046.size_bytes === null && rowQ1046.size_bytes === 4096,
+      { unmeasured: rowU1046, measured: rowQ1046 });
+    ok('T-1046: the hint map stays silent on the same package the row says null about',
+      !!ansA1046.package_sizes && ansA1046.package_sizes['unmeasured_tts_q8_0'] === undefined
+      && ansA1046.package_sizes['qwen3_tts_1_7b_base_q8_0'] === 4096,
+      { ps: ansA1046.package_sizes });
+    const ansL1046 = JSON.parse((await call(api1046, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET')).body);
+    const libU1046 = (ansL1046.installed || []).filter(function (r) { return r.id === 'unmeasured_tts_q8_0'; })[0] || {};
+    ok('T-1046: the library listing carries the same null on its installed row',
+      libU1046.size_bytes === null, { row: libU1046 });
+    const ansG1046 = JSON.parse((await call(api1046, '/api/deepamp/get_models?fn=tts&id=primary', 'GET')).body);
+    const pkgU1046 = (ansG1046.models || []).filter(function (r) { return r.id === 'unmeasured_tts_q8_0'; })[0] || {};
+    ok('T-1046: the get_models package row carries null too — one shape across all three doors',
+      pkgU1046.size_bytes === null && pkgU1046.state === 'installed_not_loaded', { row: pkgU1046 });
+    C1046.bag.release();
+  }
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
