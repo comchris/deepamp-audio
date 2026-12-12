@@ -495,6 +495,15 @@ new one, for a dated transition, and the boot audit names which key actually ans
     duration and size and still be silence or garbage (measured 2026-12-02: ok, 5.28 s, 226 604 bytes, every
     sample zero, transcription 0 words). The objective check is a transcription word count; levels catch silence
     but not garbage. Promoted from `TODOS.md` item 212.
+16. **Long-running jobs run as background jobs; the waiting time is worked.** A node build, a full-suite matrix, an
+    engine campaign — anything measured in minutes — starts as a background job (the shell tool-s own background flag)
+    and is never held as a blocking call while payable work exists. The turn that started it keeps doing: docs and
+    cards, tracker lines, the next region of code, or a report to the operator naming the job id. A finished job is
+    collected at its completion notice; a blocking wait is for when nothing else is payable and the answer is
+    genuinely needed now. (Operator instruction, 2026-12-12, verbatim: "do not get stuck in such long running bash
+    jobs, do those as background jobs and do update your docs while those run instead of waiting for those or do
+    something else useful or return to the user but try to optimise time usage during long running jobs globbaly,
+    update as your instruction somewhere".)
 
 ## 9. Tests
 
