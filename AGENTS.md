@@ -506,7 +506,10 @@ new one, for a dated transition, and the boot audit names which key actually ans
     genuinely needed now. (Operator instruction, 2026-12-12, verbatim: "do not get stuck in such long running bash
     jobs, do those as background jobs and do update your docs while those run instead of waiting for those or do
     something else useful or return to the user but try to optimise time usage during long running jobs globbaly,
-    update as your instruction somewhere".)
+    update as your instruction somewhere".) **A suite run is inside this rule by the operator-s repeat of 2026-12-12:**
+    `npm test` and every single-suite run — the host suite measures minutes — start as a background job writing its
+    log under `scratch/`, read by their exit code at the completion notice, never by a blocking wait; the turn that
+    started one keeps working — docs, cards, tracker lines, the next region of code — instead of holding it.
 
 ## 9. Tests
 

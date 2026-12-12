@@ -1407,6 +1407,13 @@ function makeCtx(opts) {
         // T-961 (2026-11-29): one unit's census with package roots, and the engine's own removal door. The
         // removal answers in the engine's own shape — {id, removed, message} — and it carries no guard for a
         // loaded model, which is what the measurement on the node showed.
+        if (opts.sizesRows1045 && /\/v1\/ui\/models\/package-sizes/.test(spec.command)) {
+          var tmpM1045 = / -o '([^']*)'/.exec(spec.command);
+          var bodyM1045 = JSON.stringify({ state: 'complete', message: '', data: opts.sizesRows1045 });
+          if (tmpM1045) bag.fsMap[tmpM1045[1]] = bodyM1045;
+          var nM1045 = Buffer.byteLength(bodyM1045, 'utf8');
+          return { exitCode: 0, stderr: { text: '' }, aborted: false, stdout: { text: '200 ' + nM1045 + ' ' + nM1045 } };
+        }
         if (opts.modelOpSeed961 && /\/v1\/ui\/models\/package-sizes/.test(spec.command)) {
           var tmp961 = / -o '([^']*)'/.exec(spec.command);
           var rows967 = [
@@ -28919,6 +28926,55 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     CDEAD1044.bag.release();
   }
 
+  // T-1045: size is a hint everywhere a caller picks, and nothing gates on it. The census sizes the sync already
+  // reads ride on every answer entry; the listing verbs carry the same field from the census they already hold.
+  {
+    const SIZES1045 = [
+      { id: 'qwen3_tts_1_7b_base_q8_0', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+      { id: 'multio_tts_q8_0', installed: true, size_bytes: 23410186240, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+      { id: 'nested_tts_q8_0', installed: true, size_bytes: 256, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+      { id: 'alignasr_asr_q8_0', installed: true, size_bytes: 999, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+    ];
+    const LISTED1045 = { data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts' }] };
+    const C1045 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1045, sessSpecSeed952: true, sizesRows1045: SIZES1045 });
+    mod.apply(C1045.ctx);
+    await tick(30);
+    const api1045 = C1045.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const ansS1045 = JSON.parse((await call(api1045, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
+    const byId1045 = {};
+    (ansS1045.synced || []).concat(ansS1045.failed || [], ansS1045.skipped_no_lane || []).forEach(function (e) { byId1045[e.package_id] = e.size_bytes; });
+    ok('T-1045: every sync answer entry carries the size the census named',
+      byId1045['multio_tts_q8_0'] === 23410186240 && byId1045['nested_tts_q8_0'] === 256 && byId1045['alignasr_asr_q8_0'] === 999,
+      { full: ansS1045 });
+    ok('T-1045: nothing gates on size — a 23 GB package still loads when the caller bulk-syncs',
+      (ansS1045.synced || []).some(function (s) { return s.package_id === 'multio_tts_q8_0'; }),
+      { synced: ansS1045.synced });
+    await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
+    const ansG1045 = JSON.parse((await call(api1045, '/api/deepamp/get_models?fn=tts&id=primary', 'GET')).body);
+    const rowQ1045 = (ansG1045.models || []).filter(function (r) { return r.id === 'qwen3_tts_1_7b_base_q8_0'; })[0];
+    const rowM1045 = (ansG1045.models || []).filter(function (r) { return r.id === 'multio_tts_q8_0'; })[0];
+    ok('T-1045: get_models rows carry size_bytes from the census half they already read',
+      rowQ1045 && rowQ1045.size_bytes === 4096 && rowM1045 && rowM1045.size_bytes === 23410186240,
+      { packages_state: ansG1045.packages_state, models: ansG1045.models });
+    const ansE1045 = JSON.parse((await call(api1045, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+    ok('T-1045: endpoint_models answers package_sizes additively from the held census',
+      ansE1045.package_sizes && ansE1045.package_sizes['multio_tts_q8_0'] === 23410186240
+      && ansE1045.package_sizes['alignasr_asr_q8_0'] === 999,
+      { ps: ansE1045.package_sizes, keys: Object.keys(ansE1045) });
+    C1045.bag.release();
+    const C21045 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1045, sessSpecSeed952: true, sizesRows1045: SIZES1045 });
+    mod.apply(C21045.ctx);
+    await tick(30);
+    const api21045 = C21045.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const ansE21045 = JSON.parse((await call(api21045, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary', packages: false })).body);
+    // (T-1045 contract change, 2026-12-12) The hint follows the census the answer itself reads or holds; the
+    // original pin asked for silence on a "cold" census, but a live listing door pays the census for its
+    // availability half, so the honest cold case is the skipped read (packages:false), which answers no hint.
+    ok('T-1045: a listing answer whose census read is skipped answers no size hint rather than zeros',
+      ansE21045.package_sizes === undefined,
+      { answer: ansE21045 });
+    C21045.bag.release();
+  }
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
