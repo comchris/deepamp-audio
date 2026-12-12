@@ -4086,6 +4086,55 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && /no capability record held/.test(rowNoRec.note || ''),
     { note: rowNoRec.note, body: bNoRec && Object.keys(bNoRec) });
 
+  // ---- T-1040 (2026-12-12, operator ruling, verbatim: "can't it trigger a pull on it's own instead of doing the 500 if never pulled before?"):
+  // the T-1034 gate drops reference_text when the family record is cold, and a clone family that requires the key
+  // answers the engine's 500. A clone whose record is cold now pulls it once, before the payload builds, so the
+  // gate answers from it instead. The family here is a HOT one (qwen3_tts) on purpose: the bar itself pays no page
+  // read for a hot family, so the one read measured below can only be the pull.
+  const CT4 = makeCtx({ fastTimers: true, healthOk: true,
+    rtParamSeed447: true,
+    capabilityPage: function () { return SPEC_PAGE_986({ rtParamSeed447: true }); },
+    modelsPayload: { object: 'list', data: [
+      { id: 'qwen3-tts', family: 'qwen3_tts', task: 'tts', mode: 'offline', loaded: false, path: '/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf' },
+      { id: 'moss_ttsd', family: 'moss_ttsd', task: 'tts', mode: 'offline', loaded: false, path: '/mnt/llama/audio.cpp/moss.gguf' },
+    ] },
+    fsSeed: { [STATE]: JSON.stringify({ version: 3,
+      endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' } },
+      voices: { bijan_0048: { ref_wav: '', ref_text: 'a fixture reference sentence for the registry voice' } } }) } });
+  mod.apply(CT4.ctx);
+  const apiT4 = apiOf953(CT4);
+  await tick(40);
+  await call(apiT4, '/api/deepamp/get_models?fn=tts', 'GET');
+  await tick(40);
+  const coldReads1040 = CT4.bag.capabilityCalls.length;
+  const dCold1040 = JSON.parse((await call(apiT4, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'cold-cache clone', voice: 'bijan_0048' })).body);
+  await tick(400);
+  const rowCold1040 = JSON.parse((await call(apiT4, '/api/deepamp/job_status/' + dCold1040.job_id, 'GET')).body);
+  const bodyCold1040 = (function () {
+    let out = null;
+    CT4.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+      try { const o = JSON.parse(s.stdin); if (o && o.input === 'cold-cache clone') out = o; } catch (e) { /* not a speech body */ }
+    });
+    return out;
+  })();
+  ok('T-1040: a clone whose family record is cold pulls the page ONCE before the payload builds — the reference_text key rides where the record names it, instead of dropping with the no-record note',
+    dCold1040.ok === true && !!bodyCold1040 && bodyCold1040.reference_text === 'a fixture reference sentence for the registry voice'
+    && CT4.bag.capabilityCalls.length - coldReads1040 === 1,
+    { reads: CT4.bag.capabilityCalls.length - coldReads1040, body: bodyCold1040 && Object.keys(bodyCold1040) });
+  ok('T-1040: the gate answered from the pulled record — the row keeps its family and carries no drop note',
+    rowCold1040.family === 'qwen3_tts' && !/dropped reference_text/.test(rowCold1040.note || ''),
+    { note: rowCold1040.note, family: rowCold1040.family });
+  const dWarm1040 = JSON.parse((await call(apiT4, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'warm-cache clone', voice: 'bijan_0048' })).body);
+  await tick(400);
+  ok('T-1040: a second clone on the same endpoint and family pays no further read — the held record answers; the pull is one read per record, never a poller',
+    dWarm1040.ok === true && CT4.bag.capabilityCalls.length - coldReads1040 === 1,
+    { reads: CT4.bag.capabilityCalls.length - coldReads1040 });
+  const dPlain1040 = JSON.parse((await call(apiT4, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'an ordinary take with no reference text' })).body);
+  await tick(400);
+  ok('T-1040: a dispatch carrying no reference text pays nothing — the pull is scoped to the clone shape',
+    dPlain1040.ok === true && CT4.bag.capabilityCalls.length - coldReads1040 === 1,
+    { reads: CT4.bag.capabilityCalls.length - coldReads1040 });
+
   // ---- a stopped endpoint must not look like a healthy catalog ------------------
   // 2026-09-17: both audio.cpp services were stopped and the panel still showed all
   // 9 models, because fetchModels silently falls back to its cache. It still falls
@@ -15258,9 +15307,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248b (f): a batch on a non-cloning model is still refused by the EXISTING batch gate (its own words, one record) — the bar did not add a second refusal in front of it',
       hBad.ok === false && /voice_samples family/.test(String(hBad.error)) && H.perf('dispatch_refuse').length === 1,
       { error: hBad.error, records: H.perf('dispatch_refuse').length });
-    ok('T-248b (f): an ordinary moss_ttsd scene is untouched by the bar — every part dispatched, zero refusals, and the bar cost no page read on the dialogue door',
+    // (T-1040 contract change, 2026-12-12): the cast carries reference text, so this scene is the clone shape
+    // the T-1040 pull serves - a cold family record is pulled once before the payload builds. Operator, verbatim:
+    // "can't it trigger a pull on it's own instead of doing the 500 if never pulled before?" The dialogue-door
+    // bound moved 0 -> at most 1; the bar itself still pays none - the one read IS the pull.
+    ok('(T-1040 contract change) an ordinary moss_ttsd scene is untouched by the bar — every part dispatched, zero refusals, and the dialogue door pays at most ONE bounded page read (the T-1040 clone pull for the cast-s reference text)',
       hGood.ok === true && hGood.dispatched === hGood.parts_planned && (hGood.refusals || []).length === 0
-      && H.bag.capabilityCalls.length === 0 && hRows.length >= 1,
+      && H.bag.capabilityCalls.length <= 1 && hRows.length >= 1,
       { planned: hGood.parts_planned, dispatched: hGood.dispatched, reads: H.bag.capabilityCalls.length });
 
     // ---- (g) static contracts over the bar section -------------------------------------------
