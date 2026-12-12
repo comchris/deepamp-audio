@@ -1498,6 +1498,7 @@ function makeCtx(opts) {
             { id: 'broken_remote_pkg', installed: false, size_bytes: null, version_state: 'not_installed', state: 'error', message: 'remote file is not accessible: X/Y/z.gguf (HTTP 404)', remote_revision: '', local_revision: '' },
           ];
           if (opts.installSeed953) rowsC641.push({ id: 'installme_pkg', installed: false, size_bytes: 2048, version_state: 'not_installed', state: 'ok', message: '', remote_revision: 'r1', local_revision: '' });
+          if (opts.syncCensusSeed1044) opts.syncCensusSeed1044.forEach(function (id1044) { rowsC641.push({ id: id1044, installed: true, size_bytes: 512, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' }); });
           // T-870 seam (2026-11-15): the real census rows carry a `load_target` the engine built for that package.
           // Measured on two units the same evening, `GET <engine>/v1/ui/models/package-sizes` answered e.g.
           //   {load_target:{session_options:{},load_options:{},model_path:"<root>/ACE-Step1.5-GGUF/xl-turbo-q8dit/
@@ -28817,15 +28818,22 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const syncAns1042 = JSON.parse((await call(apiSync1042, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
     const syncBodies1042 = syncLoadBodies1042();
     const syncIds1042 = syncBodies1042.map(function (b) { return b.package_id; }).sort();
-    ok('T-1042: sync loads exactly the installed packages the engine does not list, by package id, and skips the one already listed',
-      syncAns1042.ok === true && syncAns1042.installed_count === 4 && syncAns1042.already_listed_count === 1
-      && syncAns1042.synced.length === 3 && syncAns1042.failed.length === 0
-      && syncIds1042.join(',') === 'nested_tts_q8_0,rogue_shelf_pkg,update_pkg'
+    // (T-1044 contract change, operator word 2026-12-12: "go ahead with 1,2,3" taking the lane-filter
+    // recommendation - the load set is lane-filtered, and a package the page does not name fails with its
+    // reason instead of being sent task-less.)
+    ok('T-1044 re-cut of the T-1042 pin: sync loads exactly the installed packages the engine does not list whose family names a task this lane serves, by package id, and skips the one already listed',
+      syncAns1042.ok === false && syncAns1042.installed_count === 4 && syncAns1042.already_listed_count === 1
+      && syncAns1042.synced.length === 2 && syncAns1042.failed.length === 1
+      && syncIds1042.join(',') === 'nested_tts_q8_0,update_pkg'
+      && syncAns1042.failed[0].package_id === 'rogue_shelf_pkg'
+      && /catalog page did not answer/.test(String((syncAns1042.failed[0] || {}).error || ''))
+      && syncAns1042.skipped_no_lane.length === 0
       && syncIds1042.indexOf('qwen3_tts_1_7b_base_q8_0') < 0,
       { installed: syncAns1042.installed_count, already: syncAns1042.already_listed_count,
         synced: syncAns1042.synced, failed: syncAns1042.failed, load_ids: syncIds1042 });
     ok('T-1042: every sync load body names the package and the name to load under and carries no catalog path — the engine resolves the file from the package',
-      syncBodies1042.length === 3 && syncBodies1042.every(function (b) { return b.id === b.package_id && !('path' in b); }),
+      syncBodies1042.length === 2 && syncBodies1042.every(function (b) { return b.id === b.package_id && !('path' in b); })
+      && syncBodies1042.every(function (b) { return b.task === 'tts'; }),
       { bodies: syncBodies1042 });
     ok('T-1042: the answer reports the diff and that the slot list was refreshed after the batch, not per package',
       syncAns1042.models_list_updated === true && Array.isArray(syncAns1042.to_load) && syncAns1042.to_load.length === 3
@@ -28847,6 +28855,68 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && /nothing to sync/.test(String(syncAns21042.note || '')) && syncLoads21042 === 0,
       { synced: syncAns21042.synced, already: syncAns21042.already_listed_count, note: syncAns21042.note, loads: syncLoads21042 });
     CSYNC21042.bag.release();
+  }
+
+  // T-1044: the lane filter, the warm page read and the skip reasons. The census seed adds three packages of
+  // families the base fixture does not name as installed, so one sync sees tts, asr and music families at once.
+  {
+    const SEEDS1044 = ['alignasr_asr_q8_0', 'tunemine_gen_q8_0', 'multio_tts_q8_0'];
+    const LISTED1044 = { data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts' }] };
+    const seedBodies1044 = function (bag) {
+      return (bag.specs || [])
+        .filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); })
+        .map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
+    };
+    const CTTS1044 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1044,
+      sessSpecSeed952: true, syncCensusSeed1044: SEEDS1044 });
+    mod.apply(CTTS1044.ctx);
+    await tick(30);
+    const apiT1044 = CTTS1044.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const capBefore1044 = CTTS1044.bag.capabilityCalls.length;
+    const ansT1044 = JSON.parse((await call(apiT1044, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
+    const bodiesT1044 = seedBodies1044(CTTS1044.bag);
+    ok('T-1044: the sync reads the capability page exactly once before it loads anything',
+      CTTS1044.bag.capabilityCalls.length - capBefore1044 === 1, { calls: CTTS1044.bag.capabilityCalls.length - capBefore1044 });
+    ok('T-1044: on the tts lane only the families naming tts load, every body carries that task, and the asr and music families report skipped_no_lane with their tasks',
+      ansT1044.synced.map(function (s) { return s.package_id; }).sort().join(',') === 'multio_tts_q8_0,nested_tts_q8_0,update_pkg'
+      && bodiesT1044.every(function (b) { return b.task === 'tts'; })
+      && ansT1044.skipped_no_lane.map(function (s) { return s.package_id; }).sort().join(',') === 'alignasr_asr_q8_0,tunemine_gen_q8_0'
+      && ansT1044.skipped_no_lane.every(function (s) { return Array.isArray(s.tasks) && s.tasks.length > 0; })
+      && ansT1044.failed.length === 1 && ansT1044.failed[0].package_id === 'rogue_shelf_pkg',
+      { synced: ansT1044.synced, skipped: ansT1044.skipped_no_lane, failed: ansT1044.failed, bodies: bodiesT1044 });
+    const capAfterFirst1044 = CTTS1044.bag.capabilityCalls.length;
+    await call(apiT1044, '/api/deepamp/sync_models', 'POST', { fn: 'tts' });
+    ok('T-1044: the warm record is reused inside its ttl - the second sync reads the page zero times',
+      CTTS1044.bag.capabilityCalls.length === capAfterFirst1044,
+      { calls: CTTS1044.bag.capabilityCalls.length - capAfterFirst1044 });
+    CTTS1044.bag.release();
+    // The stt lane: the asr family loads with its own task; the tts and music families report skipped_no_lane.
+    const CSTT1044 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1044,
+      sessSpecSeed952: true, syncCensusSeed1044: SEEDS1044 });
+    mod.apply(CSTT1044.ctx);
+    await tick(30);
+    const apiS1044 = CSTT1044.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const ansS1044 = JSON.parse((await call(apiS1044, '/api/deepamp/sync_models', 'POST', { fn: 'stt' })).body);
+    ok('T-1044: on the stt lane the asr family loads with task asr and the tts and music families report skipped_no_lane',
+      ansS1044.synced.map(function (s) { return s.package_id; }).join(',') === 'alignasr_asr_q8_0'
+      && seedBodies1044(CSTT1044.bag).every(function (b) { return b.task === 'asr'; })
+      && ansS1044.skipped_no_lane.map(function (s) { return s.package_id; }).sort().join(',') === 'multio_tts_q8_0,nested_tts_q8_0,tunemine_gen_q8_0,update_pkg',
+      { synced: ansS1044.synced, skipped: ansS1044.skipped_no_lane });
+    CSTT1044.bag.release();
+    // A page that answers nothing: every diff package fails with the read reason and no load body is sent.
+    const CDEAD1044 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1044,
+      sessSpecSeed952: true, syncCensusSeed1044: SEEDS1044, capabilityPage: 'not an engine page' });
+    mod.apply(CDEAD1044.ctx);
+    await tick(30);
+    const apiD1044 = CDEAD1044.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const ansD1044 = JSON.parse((await call(apiD1044, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
+    ok('T-1044: a page that answers no real engine page fails every diff package with the read reason and sends no load body at all',
+      ansD1044.synced.length === 0 && ansD1044.skipped_no_lane.length === 0
+      && ansD1044.failed.length === 6
+      && ansD1044.failed.every(function (f) { return /catalog page did not answer/.test(String(f.error || '')); })
+      && seedBodies1044(CDEAD1044.bag).length === 0,
+      { failed: ansD1044.failed.map(function (f) { return f.package_id; }) });
+    CDEAD1044.bag.release();
   }
 
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
