@@ -20085,12 +20085,13 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       { rule_cut: /What it bars is prescribing/.test(AG984) });
 
     // The engine answer this section dispatches against: the fish_audio-family model on the TTS lane exactly
-    // as the live engine answers it (id `fish-audio-s2-pro`, task `tts`), plus an asr row and a row with no
-    // task token at all. (T-880 contract change: the mock now carries the id the engine really answers, at the
-    // operator's word of 2026-11-16 approving the re-key of the curated map — the mock followed the engine,
-    // not the other way round.)
+    // as the live engine answers it (task `tts`), plus an asr row and a row with no task token at all.
+    // (T-880 contract change: the mock carried the id the engine really answered that day — the mock followed
+    // the engine, not the other way round. T-1043 contract change, operator ruling 2026-12-12 "re-key all ids
+    // to package_id": the mock carries the package id a reconciled engine answers; records, map and mock key
+    // on it together.)
     const W4b = { object: 'list', data: [
-      { id: 'fish-audio-s2-pro', family: 'fish_audio', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/Fish-Audio-S2-Pro-GGUF/fish-audio-s2-pro-q8_0.gguf', loaded: false },
+      { id: 'fish_audio_s2_pro_q8_0', family: 'fish_audio', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/Fish-Audio-S2-Pro-GGUF/fish-audio-s2-pro-q8_0.gguf', loaded: false },
       { id: 'omnivoice', family: 'omnivoice', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/OmniVoice-GGUF/omnivoice-q8_0.gguf', loaded: false },
       { id: 'qwen3_asr', family: 'qwen3_asr', task: 'asr', mode: 'offline', path: '/mnt/llama/audio.cpp/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-f16.gguf', loaded: false },
       { id: 'brand_new_thing', family: 'brand_new_thing', task: '', mode: 'offline', path: '/mnt/llama/audio.cpp/Brand-New/brand-new-q8_0.gguf', loaded: false },
@@ -20103,7 +20104,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const rowOf = function (ans, id) { return (ans.models || []).filter(function (m) { return m.id === id; })[0] || null; };
 
     const ttsAns = await get4b('/api/deepamp/get_models?fn=tts');
-    const fish = rowOf(ttsAns, 'fish-audio-s2-pro');   // (T-880) the id the engine answers for this file — the mock and the map now both carry it
+    const fish = rowOf(ttsAns, 'fish_audio_s2_pro_q8_0');   // (T-1043) the package id records, map and a reconciled engine all carry
     ok('U-4b: the curated override reaches the row the client reads, as ONE tag and not as a second label',
       !!fish && fish.tag === 'clone' && fish.tag_source === 'curated' && typeof fish.tag_why === 'string' && fish.tag_why.length > 20
       && typeof fish.tag_evidence === 'string' && /MODELS_TABLE\.md/.test(fish.tag_evidence),
@@ -20118,15 +20119,15 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
 
     const sttAns = await get4b('/api/deepamp/get_models?fn=stt');
     ok('U-4b: an override cannot smuggle a model into a lane it does not belong to — the lane filter runs first and the fish_audio-family row is not in the STT answer',
-      rowOf(sttAns, 'fish-audio-s2-pro') === null && !!rowOf(sttAns, 'qwen3_asr') && rowOf(sttAns, 'qwen3_asr').tag === undefined,
+      rowOf(sttAns, 'fish_audio_s2_pro_q8_0') === null && !!rowOf(sttAns, 'qwen3_asr') && rowOf(sttAns, 'qwen3_asr').tag === undefined,
       { stt_ids: (sttAns.models || []).map(function (m) { return m.id; }) });
 
     // The cached (stale) path is the same reader: a dead endpoint still answers with the curated tag.
     X4b.bag.opts.modelsFail = true;
     const staleAns = await get4b('/api/deepamp/get_models?fn=tts');
     ok('U-4b: the stale cached answer carries the curated tag too — the tag is a property of the row, not of a live read',
-      staleAns.stale === true && rowOf(staleAns, 'fish-audio-s2-pro').tag === 'clone' && rowOf(staleAns, 'omnivoice').tag === undefined,
-      { stale: staleAns.stale, tag: rowOf(staleAns, 'fish-audio-s2-pro').tag });
+      staleAns.stale === true && rowOf(staleAns, 'fish_audio_s2_pro_q8_0').tag === 'clone' && rowOf(staleAns, 'omnivoice').tag === undefined,
+      { stale: staleAns.stale, tag: rowOf(staleAns, 'fish_audio_s2_pro_q8_0').tag });
     X4b.bag.opts.modelsFail = false;
 
     // The map's own integrity: every entry carries a reason and a proof, and the tag is a word the client
@@ -20161,20 +20162,25 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // (T-880 contract change, same day, at the operator's word approving the curated-map half of TODOS.md item 53:
     // the curated map in lib/index.js was re-keyed to the engine id too — the drift T-878 asserted as a finding
     // is closed by a host change, not from a test, and the assertions below now check the closed state.)
-    const ID4b = 'fish-audio-s2-pro';        // the id this engine answers for that file, read 2026-11-16
-    const OLD_ID4b = 'fish_audio';           // the spelling these records and this map used before 2026-11-16
+    // (T-1043 contract change, 2026-12-12, operator ruling "re-key all ids to package_id": both records, the
+    // curated map and this mock key on the census package id; the assertions re-express under that key, never
+    // dropped — AGENTS.md 8.5.)
+    const ID4b = 'fish_audio_s2_pro_q8_0';   // the package id the records, the map and a reconciled engine all carry (T-1043)
+    const MID_ID4b = 'fish-audio-s2-pro';    // the engine-era config id of 2026-11-16..2026-12-12 — absent from records and map now
+    const OLD_ID4b = 'fish_audio';           // the record-side spelling these used before 2026-11-16
     // A row reader, not a mention reader: both records now carry these ids in their prose as well as in their
     // tables, and an assertion that matched any mention of an id would be reading the explanation instead of the
     // record. `tableRow4b` above is row-anchored for the same reason.
     const provRow4b = function (id) { const m = new RegExp('^\\| `' + id + '` \\|(.*)$', 'm').exec(PROV4b); return m ? m[1] : null; };
-    ok('U-4b: MODELS_TABLE.md really says clone-required for the row that file is served under, which is what the override claims (T-878: the id moved, the verdict did not)',
+    ok('U-4b: MODELS_TABLE.md really says clone-required for the row that file is served under, which is what the override claims (T-878: the id moved, the verdict did not; T-1043: keyed by package id now)',
       /clone voice required/.test(String(tableRow4b(ID4b))), String(tableRow4b(ID4b)).slice(0, 90));
-    ok('U-4b: the engine and our own table still disagree about that file — the map exists for exactly that reason — and the map now keys on the id the engine answers, its evidence naming the live read (T-880)',
-      /TTS \(clone voice required\)/.test(String(tableRow4b(ID4b))) && !tableRow4b(OLD_ID4b)
-      && !!entries[ID4b] && !entries[OLD_ID4b]
+    ok('U-4b: the engine and our own table still disagree about that file — the map exists for exactly that reason — and the map keys on the package id both records and a reconciled engine carry, its evidence naming the rows under that key and the live read it was compared against (T-1043 re-cut; T-880)',
+      /TTS \(clone voice required\)/.test(String(tableRow4b(ID4b))) && !tableRow4b(OLD_ID4b) && !tableRow4b(MID_ID4b)
+      && !!entries[ID4b] && !entries[OLD_ID4b] && !entries[MID_ID4b]
+      && /MODELS_TABLE\.md row `fish_audio_s2_pro_q8_0`/.test(String(entries[ID4b].evidence))
       && /fish-audio-s2-pro\|fish_audio\|tts/.test(String(entries[ID4b].evidence)),
       { table: String(tableRow4b(ID4b)).slice(0, 60), evidence: String(entries[ID4b].evidence).slice(-70) });
-    ok('U-4b: MODEL_PROVENANCE.md carries the same verdict (task clon, TTS (clone), up_to_date) in the row under the engine id, and the webui package id that row already carried is unchanged — two tables, one conclusion (T-878)',
+    ok('U-4b: MODEL_PROVENANCE.md carries the same verdict (task clon, TTS (clone), up_to_date) in the row under the package id, which is the value that row-s webui column already carried — two tables, one key now (T-1043 re-cut; T-878)',
       /clon \| TTS \(clone\)/.test(String(provRow4b(ID4b))) && /up_to_date/.test(String(provRow4b(ID4b)))
       && /fish_audio/.test(String(provRow4b(ID4b))), String(provRow4b(ID4b)).slice(0, 130));
     ok('U-4b: the tables say nothing about the one family they never measured, under either spelling, and the map says nothing about it either — no measured row, no override (T-878: both spellings are checked now that the ids moved)',
@@ -20184,9 +20190,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('U-4b: the custom-voice row is NOT overridden under either of its spellings, because FAMILY_CAPS.qwen3_tts is already that decision\'s one place (T-878: the record\'s id moved, the rule did not)',
       !entries['qwen3-customvoice'] && !entries['qwen3-tts-1.7b-custom'] && /qwen3_tts: \{ clone_required: true/.test(SRC4b),
       { overridden: !!entries['qwen3-customvoice'] || !!entries['qwen3-tts-1.7b-custom'] });
-    ok('U-4b (finding CLOSED by T-880): the curated key now reaches the live row and both records under one id — the drift this assertion carried open (curated key matched neither record, item 53) was closed by the host-side re-key at the operator-s word of 2026-11-16, not from a test (T-880 contract change)',
-      !!entries[ID4b] && !entries[OLD_ID4b] && !!tableRow4b(ID4b) && provRow4b(ID4b) && !!fish && fish.tag === 'clone',
-      { curated_key: ID4b, old_key_gone: !entries[OLD_ID4b], keys_now: keys4b });
+    ok('U-4b (finding CLOSED by T-880; re-keyed once more under T-1043): the curated key reaches the live row and both records under one id — neither older spelling survives in the map or as a record row (T-1043 contract change)',
+      !!entries[ID4b] && !entries[OLD_ID4b] && !entries[MID_ID4b] && !tableRow4b(MID_ID4b) && !!tableRow4b(ID4b) && provRow4b(ID4b) && !!fish && fish.tag === 'clone',
+      { curated_key: ID4b, old_key_gone: !entries[OLD_ID4b], mid_key_gone: !entries[MID_ID4b], keys_now: keys4b });
 
     // One place, one value: the map is read by modelsForFn and by nothing else.
     // Comments mention the map; code reads it. Counting the code lines is the assertion that matters —
@@ -25992,15 +25998,26 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // nowhere else" — a third verb that stamps without being named here fails HERE and names the count it found. The
     // operator's word that moved it, verbatim: "if the unload functionality for models is not wired in accordingly,
     // its a fix to make now that the unload button actually works with the right remote verb!"
-    const loadLeg653 = SRC653.slice(SRC653.indexOf('function loadUnload('), SRC653.indexOf('function unloadAllModels('));
+    // T-1042 CONTRACT CHANGE (2026-12-12). sync_models is a THIRD verb of the model-operation family: it changes
+    // what an engine holds — it loads every installed package the engine does not list — so its success leg stamps
+    // the loaded state exactly as loadUnload and unloadAllModels do. The contract is re-expressed, not relaxed: the
+    // count is still exact, and what it pins is now "the definition, plus one call site inside each of the THREE
+    // verbs of the model-operation family, and nowhere else". A fourth verb that stamps without being named here
+    // fails HERE and names the count it found — which is the finding this re-cut answers. The operator ruled
+    // sync_models its own verb of the model-handling group, needed for generation to sync the available models and
+    // not an install adjunct, and said "go ahead fully" on the plan that carries it (2026-12-12).
+    const loadLeg653 = SRC653.slice(SRC653.indexOf('function loadUnload('), SRC653.indexOf('function syncModels('));
+    const syncLeg1042 = SRC653.slice(SRC653.indexOf('function syncModels('), SRC653.indexOf('function unloadAllModels('));
     const allLeg653 = SRC653.slice(SRC653.indexOf('function unloadAllModels('), SRC653.indexOf('--- dispatch routes'));
-    ok('T-653 contract (re-cut by T-867 2026-11-15): the stamp is ONE function that writes loaded_models AND loaded_at, says when a read failed and kept the cache, and is called from exactly one place inside each verb of the model-operation family - the success leg - and nowhere else in the file',
+    ok('T-653 contract (re-cut by T-867 2026-11-15, re-cut by T-1042 2026-12-12): the stamp is ONE function that writes loaded_models AND loaded_at, says when a read failed and kept the cache, and is called from exactly one place inside each verb of the model-operation family - the success leg - and nowhere else in the file',
       fn653.length > 900 && /loaded_models = ids/.test(fn653) && /loaded_at = Date\.now\(\)/.test(fn653)
       && /engine_read_failed_kept_cache/.test(fn653) && /primary_read_failed_kept_cache/.test(fn653)
       && (loadLeg653.match(/stampLoadedAfterOp490\(/g) || []).length === 1
+      && (syncLeg1042.match(/stampLoadedAfterOp490\(/g) || []).length === 1
       && (allLeg653.match(/stampLoadedAfterOp490\(/g) || []).length === 1
-      && (SRC653.match(/stampLoadedAfterOp490\(/g) || []).length === 3,
+      && (SRC653.match(/stampLoadedAfterOp490\(/g) || []).length === 4,
       { src_bytes: fn653.length, load_leg: (loadLeg653.match(/stampLoadedAfterOp490\(/g) || []).length,
+        sync_leg: (syncLeg1042.match(/stampLoadedAfterOp490\(/g) || []).length,
         all_leg: (allLeg653.match(/stampLoadedAfterOp490\(/g) || []).length,
         file_total: (SRC653.match(/stampLoadedAfterOp490\(/g) || []).length });
   }
@@ -28779,6 +28796,58 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   ok('TODOS 227: the loadable-by-package-id bound is 40, so a node of this fleet holding 25 packages answers it whole',
     /var LIBRARY_LOADABLE_MAX870 = 40;/.test(require('fs').readFileSync(LIB, 'utf8')),
     { found: /var LIBRARY_LOADABLE_MAX870 = \d+;/.exec(require('fs').readFileSync(LIB, 'utf8')) });
+
+  // T-1042: sync_models — the bulk reconcile of a slot's installed packages into its serving list. The census
+  // (opts.audit) reports four installed packages; the serving list names one of them, so three are the diff.
+  {
+    const SYNC_LISTED1042 = { data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts', mode: 'offline' }] };
+    const CSYNC1042 = makeCtx({ fastTimers: true, audit: true, modelsPayload: SYNC_LISTED1042 });
+    mod.apply(CSYNC1042.ctx);
+    await tick(30);
+    const apiSync1042 = CSYNC1042.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const syncLoadBodies1042 = function () {
+      return (CSYNC1042.bag.specs || [])
+        .filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); })
+        .map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } })
+        .filter(Boolean);
+    };
+    const syncGet1042 = await call(apiSync1042, '/api/deepamp/sync_models', 'GET');
+    ok('T-1042: sync_models is a POST verb — a GET is the 405 every read verb sent with the wrong method gets',
+      syncGet1042.code === 405, { code: syncGet1042.code });
+    const syncAns1042 = JSON.parse((await call(apiSync1042, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
+    const syncBodies1042 = syncLoadBodies1042();
+    const syncIds1042 = syncBodies1042.map(function (b) { return b.package_id; }).sort();
+    ok('T-1042: sync loads exactly the installed packages the engine does not list, by package id, and skips the one already listed',
+      syncAns1042.ok === true && syncAns1042.installed_count === 4 && syncAns1042.already_listed_count === 1
+      && syncAns1042.synced.length === 3 && syncAns1042.failed.length === 0
+      && syncIds1042.join(',') === 'nested_tts_q8_0,rogue_shelf_pkg,update_pkg'
+      && syncIds1042.indexOf('qwen3_tts_1_7b_base_q8_0') < 0,
+      { installed: syncAns1042.installed_count, already: syncAns1042.already_listed_count,
+        synced: syncAns1042.synced, failed: syncAns1042.failed, load_ids: syncIds1042 });
+    ok('T-1042: every sync load body names the package and the name to load under and carries no catalog path — the engine resolves the file from the package',
+      syncBodies1042.length === 3 && syncBodies1042.every(function (b) { return b.id === b.package_id && !('path' in b); }),
+      { bodies: syncBodies1042 });
+    ok('T-1042: the answer reports the diff and that the slot list was refreshed after the batch, not per package',
+      syncAns1042.models_list_updated === true && Array.isArray(syncAns1042.to_load) && syncAns1042.to_load.length === 3
+      && syncAns1042.endpoint_id === 'primary' && syncAns1042.fn === 'tts',
+      { to_load: syncAns1042.to_load, updated: syncAns1042.models_list_updated });
+    CSYNC1042.bag.release();
+
+    // The same census with every installed package already listed: nothing is a diff, so nothing loads.
+    const CSYNC21042 = makeCtx({ fastTimers: true, audit: true, modelsPayload: { data: [
+      { id: 'qwen3_tts_1_7b_base_q8_0', loaded: true }, { id: 'update_pkg', loaded: false },
+      { id: 'nested_tts_q8_0', loaded: false }, { id: 'rogue_shelf_pkg', loaded: false }] } });
+    mod.apply(CSYNC21042.ctx);
+    await tick(30);
+    const apiSync21042 = CSYNC21042.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const syncAns21042 = JSON.parse((await call(apiSync21042, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
+    const syncLoads21042 = (CSYNC21042.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); }).length;
+    ok('T-1042: with every installed package already listed the sync loads nothing and says so — an idempotent reconcile, not a reload',
+      syncAns21042.ok === true && syncAns21042.synced.length === 0 && syncAns21042.already_listed_count === 4
+      && /nothing to sync/.test(String(syncAns21042.note || '')) && syncLoads21042 === 0,
+      { synced: syncAns21042.synced, already: syncAns21042.already_listed_count, note: syncAns21042.note, loads: syncLoads21042 });
+    CSYNC21042.bag.release();
+  }
 
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;

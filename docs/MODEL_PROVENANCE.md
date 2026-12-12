@@ -1,8 +1,9 @@
 # audio.cpp model provenance & repair tracker (cpu1 NFS)
 
 > **This file is a dated read, it is a test dependency, and the shelf it describes is legacy.** Added 2026-11-04.
-> `tests/host.test.cjs` reads it with a real `readFileSync` and pins one row: `fish-audio-s2-pro` must still carry
-> task `clon`, "TTS (clone)", `up_to_date`, because the plugin's curated override cites this table as its
+> `tests/host.test.cjs` reads it with a real `readFileSync` and pins one row: the fish row — keyed by its package
+> id since 2026-12-12 (T-1043) — must still carry task `clon`, "TTS (clone)", `up_to_date`, because the plugin's
+> curated override cites this table as its
 > evidence. So the rows are fixtures and are not edited to look current. What this file is about — the model files on
 > the NFS shelf — is the **legacy** shelf: since plugin T-217 the plugin's own voice store is the single voice entity
 > and `lib/index.js` contains no shelf step. Today a model's availability is read from the endpoint's catalog (`GET
@@ -34,6 +35,14 @@ q8_0 files today, so a rename would hang this record's repair verdicts on packag
 (`fun_asr_nano`, `higgs_tts`, `qwen3-voicedesign` among them) — all of them are listed in the map file and carried
 unchanged, which is the same treatment the fifteen above were given. The assertion in `tests/host.test.cjs` that
 reads a row of this file is untouched and the suite was re-run green.
+
+**Re-keyed to package ids 2026-12-12 (T-1043), at the operator's ruling ("re-key all ids to package_id"; records
+reworked when names change, not preserved). The first column of both tables is now the census package id — for every
+row, the same value its "webui download pkg" column already carried, so the two columns hold one value by design
+until a later pass merges them. The paragraphs above stand as written: they describe the keying of their day. The
+repair verdicts, dates and the 2026-09-20 remediation record are untouched, and the row the suite pins still carries
+task `clon`, "TTS (clone)", `up_to_date` under its new key. Builder and map: `scratch/records_recut_pkgid_t1043.py`
+and the files beside it.**
 
 Status doc for the "unknown / mismatched model files" remediation. Companion to
 `MODELS_TABLE.md` (engine matrix + test columns) and `MODELS_REMOTE.md` (paths).
@@ -81,15 +90,15 @@ nothing is misnamed).
 
 ## The 7 `unknown` packages
 
-| plugin id | webui download pkg | task | plugin use | on-disk (pre) | official dl | note | status |
+| package id | webui download pkg | task | plugin use | on-disk (pre) | official dl | note | status |
 |---|---|---|---|---|---|---|---|
-| `sortformer-diar` | `sortformer_diar_4spk_v1_q8_0` | diar | not wired | 176 MB | 176 MB | size matches | **DONE** 2026-09-20 (validation install; flipped up_to_date) |
+| `sortformer_diar_4spk_v1_q8_0` | `sortformer_diar_4spk_v1_q8_0` | diar | not wired | 176 MB | 176 MB | size matches | **DONE** 2026-09-20 (validation install; flipped up_to_date) |
 | `omnivoice_f16` | `omnivoice_f16` | tts | TTS | **1.40 GB** | **1.64 GB** | **SIZE MISMATCH — wrong/partial file** | **DONE** 2026-09-20 (re-download, now up_to_date 1.64 GB) |
-| `qwen3-tts-bf16` | `qwen3_tts_1_7b_base_bf16` | tts | TTS | **1.39 GB** | **4.20 GB** | **SIZE MISMATCH — ~1/3 expected (bad build)** | **DONE** 2026-09-20 (re-download, now up_to_date 4.20 GB) |
-| `qwen3-tts` | `qwen3_tts_1_7b_base_q8_0` | tts | TTS | 2.70 GB | 2.70 GB | size matches, no manifest | **DONE** 2026-09-20 (re-download, now up_to_date) |
-| `qwen3-customvoice` | `qwen3_tts_1_7b_customvoice_q8_0` | tts | TTS | 2.82 GB | 2.82 GB | size matches, no manifest | **DONE** 2026-09-20 (re-download, now up_to_date) |
-| `cosyvoice3` | `cosyvoice3_q8_0` | clon | TTS (clone) | 2.26 GB | 2.26 GB | size matches, no manifest | **DONE** 2026-09-20 (re-download, now up_to_date) |
-| `controlfoley` | `controlfoley_large_44k_q8_0` | gen | **not wired** | 12.56 GB | 12.56 GB | size matches; plugin cannot dispatch `gen` | **DONE** 2026-09-20 (re-download per user; now up_to_date — store fully clean) |
+| `qwen3_tts_1_7b_base_bf16` | `qwen3_tts_1_7b_base_bf16` | tts | TTS | **1.39 GB** | **4.20 GB** | **SIZE MISMATCH — ~1/3 expected (bad build)** | **DONE** 2026-09-20 (re-download, now up_to_date 4.20 GB) |
+| `qwen3_tts_1_7b_base_q8_0` | `qwen3_tts_1_7b_base_q8_0` | tts | TTS | 2.70 GB | 2.70 GB | size matches, no manifest | **DONE** 2026-09-20 (re-download, now up_to_date) |
+| `qwen3_tts_1_7b_customvoice_q8_0` | `qwen3_tts_1_7b_customvoice_q8_0` | tts | TTS | 2.82 GB | 2.82 GB | size matches, no manifest | **DONE** 2026-09-20 (re-download, now up_to_date) |
+| `cosyvoice3_q8_0` | `cosyvoice3_q8_0` | clon | TTS (clone) | 2.26 GB | 2.26 GB | size matches, no manifest | **DONE** 2026-09-20 (re-download, now up_to_date) |
+| `controlfoley_large_44k_q8_0` | `controlfoley_large_44k_q8_0` | gen | **not wired** | 12.56 GB | 12.56 GB | size matches; plugin cannot dispatch `gen` | **DONE** 2026-09-20 (re-download per user; now up_to_date — store fully clean) |
 
 **RESULT 2026-09-20 (verified via `GET /v1/ui/models/package-sizes`, state=complete):**
 distribution moved **34 up_to_date / 7 unknown → 41 up_to_date / 0 unknown**. Every wired
@@ -120,49 +129,49 @@ ssh <the-node-account>@cpu1.test 'curl -s -X POST http://127.0.0.1:8963/v1/ui/mo
 <tr><td>See table below (sorted by plugin id). version_state = webui downloader verdict; repair marks the remediation.</td></tr>
 </table>
 
-| plugin id | family | task | usable in plugin | NFS file (basename) | on-disk MB | webui download pkg | version_state | repair |
+| package id | family | task | usable in plugin | NFS file (basename) | on-disk MB | webui download pkg | version_state | repair |
 |---|---|---|---|---|---|---|---|---|
-| `breeze-tts-clone` | breeze_tts | clon | TTS (clone) | `breeze-tts-2-q8_0.gguf` | 5079 | `breeze_tts_2_q8_0` | up_to_date | — |
-| `bs-roformer` | bs_roformer | sep | not wired | `bs-roformer-ep368-q8_0.gguf` | 172 | `bs_roformer_q8_0` | up_to_date | — |
-| `canary-asr` | canary_asr | asr | STT | `canary-180m-flash-f32.gguf` | 757 | `canary_180m_flash_f32` | up_to_date | — |
-| `chatterbox` | chatterbox | clon | TTS (clone) | `chatterbox-q8_0.gguf` | 2088 | `chatterbox_q8_0` | up_to_date | — |
-| `citrinet-asr` | citrinet_asr | asr | STT | `citrinet-asr-q8_0.gguf` | 40 | `citrinet_asr_q8_0` | up_to_date | — |
-| `controlfoley` | controlfoley | gen | not wired | `controlfoley-large-44k-q8_0.gguf` | 12556 | `controlfoley_large_44k_q8_0` | unknown | optional |
-| `cosyvoice3` | cosyvoice3 | clon | TTS (clone) | `cosyvoice3-q8_0.gguf` | 2257 | `cosyvoice3_q8_0` | unknown | re-download |
-| `fish-audio-s2-pro` | fish_audio | clon | TTS (clone) | `fish-audio-s2-pro-q8_0.gguf` | 6317 | `fish_audio_s2_pro_q8_0` | up_to_date | — |
-| `fun_asr_nano` | fun_asr_nano | asr | STT | `fun-asr-nano-2512-f16.gguf` | 1675 | `fun_asr_nano_2512_f16` | up_to_date | — |
-| `glm-tts` | glm_tts | clon | TTS (clone) | `GLM-TTS_Q8.gguf` | 5143 | `glm_tts_q8_0` | up_to_date | — |
-| `higgs_tts` | higgs_audio_tts | tts | TTS | `higgs-audio-v3-tts-4b-q8_0.gguf` | 5095 | `higgs_audio_tts_4b_q8_0` | up_to_date | — |
+| `breeze_tts_2_q8_0` | breeze_tts | clon | TTS (clone) | `breeze-tts-2-q8_0.gguf` | 5079 | `breeze_tts_2_q8_0` | up_to_date | — |
+| `bs_roformer_q8_0` | bs_roformer | sep | not wired | `bs-roformer-ep368-q8_0.gguf` | 172 | `bs_roformer_q8_0` | up_to_date | — |
+| `canary_180m_flash_f32` | canary_asr | asr | STT | `canary-180m-flash-f32.gguf` | 757 | `canary_180m_flash_f32` | up_to_date | — |
+| `chatterbox_q8_0` | chatterbox | clon | TTS (clone) | `chatterbox-q8_0.gguf` | 2088 | `chatterbox_q8_0` | up_to_date | — |
+| `citrinet_asr_q8_0` | citrinet_asr | asr | STT | `citrinet-asr-q8_0.gguf` | 40 | `citrinet_asr_q8_0` | up_to_date | — |
+| `controlfoley_large_44k_q8_0` | controlfoley | gen | not wired | `controlfoley-large-44k-q8_0.gguf` | 12556 | `controlfoley_large_44k_q8_0` | unknown | optional |
+| `cosyvoice3_q8_0` | cosyvoice3 | clon | TTS (clone) | `cosyvoice3-q8_0.gguf` | 2257 | `cosyvoice3_q8_0` | unknown | re-download |
+| `fish_audio_s2_pro_q8_0` | fish_audio | clon | TTS (clone) | `fish-audio-s2-pro-q8_0.gguf` | 6317 | `fish_audio_s2_pro_q8_0` | up_to_date | — |
+| `fun_asr_nano_2512_f16` | fun_asr_nano | asr | STT | `fun-asr-nano-2512-f16.gguf` | 1675 | `fun_asr_nano_2512_f16` | up_to_date | — |
+| `glm_tts_q8_0` | glm_tts | clon | TTS (clone) | `GLM-TTS_Q8.gguf` | 5143 | `glm_tts_q8_0` | up_to_date | — |
+| `higgs_audio_tts_4b_q8_0` | higgs_audio_tts | tts | TTS | `higgs-audio-v3-tts-4b-q8_0.gguf` | 5095 | `higgs_audio_tts_4b_q8_0` | up_to_date | — |
 | `htdemucs_f16` | htdemucs | sep | not wired | `htdemucs-f16.gguf` | 84 | `htdemucs_f16` | up_to_date | — |
-| `htdemucs` | htdemucs | sep | not wired | `htdemucs-q8_0.gguf` | 61 | `htdemucs_q8_0` | up_to_date | — |
-| `index_tts2` | index_tts2 | tts | TTS | `index-tts2-f16.gguf` | 4646 | `index_tts2_f16` | up_to_date | — |
-| `kroko-asr` | kroko_asr | asr | STT | `kroko-en-community-64-l-q8_0.gguf` | 167 | `kroko_asr_community_q8_0` | up_to_date | — |
-| `mel_band_roformer` | mel_band_roformer | sep | not wired | `mel-band-roformer-f16.gguf` | 456 | `mel_band_roformer_f16` | up_to_date | — |
-| `moss-tts-local` | moss_tts_local | clon | TTS (clone) | `moss-tts-local-v1.5-q8_0.gguf` | 7512 | `moss_tts_local_v1_5_q8_0` | up_to_date | — |
-| `moss_tts_nano` | moss_tts_nano | tts | TTS | `moss-tts-nano-100m-bf16.gguf` | 332 | `moss_tts_nano_100m_bf16` | up_to_date | — |
-| `omnivoice` | omnivoice | tts | TTS | `omnivoice-q8_0.gguf` | 1350 | `omnivoice_q8_0` | up_to_date | — |
+| `htdemucs_q8_0` | htdemucs | sep | not wired | `htdemucs-q8_0.gguf` | 61 | `htdemucs_q8_0` | up_to_date | — |
+| `index_tts2_f16` | index_tts2 | tts | TTS | `index-tts2-f16.gguf` | 4646 | `index_tts2_f16` | up_to_date | — |
+| `kroko_asr_community_q8_0` | kroko_asr | asr | STT | `kroko-en-community-64-l-q8_0.gguf` | 167 | `kroko_asr_community_q8_0` | up_to_date | — |
+| `mel_band_roformer_f16` | mel_band_roformer | sep | not wired | `mel-band-roformer-f16.gguf` | 456 | `mel_band_roformer_f16` | up_to_date | — |
+| `moss_tts_local_v1_5_q8_0` | moss_tts_local | clon | TTS (clone) | `moss-tts-local-v1.5-q8_0.gguf` | 7512 | `moss_tts_local_v1_5_q8_0` | up_to_date | — |
+| `moss_tts_nano_100m_bf16` | moss_tts_nano | tts | TTS | `moss-tts-nano-100m-bf16.gguf` | 332 | `moss_tts_nano_100m_bf16` | up_to_date | — |
+| `omnivoice_q8_0` | omnivoice | tts | TTS | `omnivoice-q8_0.gguf` | 1350 | `omnivoice_q8_0` | up_to_date | — |
 | `omnivoice_f16` | omnivoice | tts | TTS | `omnivoice-f16.gguf` | 1400 | `omnivoice_f16` | unknown | re-download |
-| `personaplex` | personaplex | s2s | not wired | `personaplex-7b-v1-q4_k.gguf` | 7860 | `personaplex_7b_v1_q4_k` | up_to_date | — |
-| `pocket_tts_en_bf16` | pocket_tts | tts | TTS | `pocket-tts-english-bf16.gguf` | 219 | `pocket_tts_english_bf16` | up_to_date | — |
-| `pocket-tts` | pocket_tts | tts | TTS | `pocket-tts-english-q8_0.gguf` | 127 | `pocket_tts_english_q8_0` | up_to_date | — |
-| `qwen3-tts-1.7b-custom` | qwen3_tts | tts | TTS | `qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` | 2817 | `qwen3_tts_1_7b_customvoice_q8_0` | unknown | re-download |
-| `qwen3-tts-1.7b` | qwen3_tts | tts | TTS | `qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf` | 2695 | `qwen3_tts_1_7b_base_q8_0` | unknown | re-download |
-| `qwen3-tts-bf16` | qwen3_tts | tts | TTS | `qwen3-tts-12hz-1.7b-base-bf16.gguf` | 1394 | `qwen3_tts_1_7b_base_bf16` | unknown | re-download |
-| `qwen3-voicedesign` | qwen3_tts | vdes | TTS (design) | `qwen3-tts-12hz-1.7b-voicedesign-bf16.gguf` | 4179 | `qwen3_tts_1_7b_voicedesign_bf16` | up_to_date | — |
-| `qwen3_asr` | qwen3_asr | asr | STT | `qwen3-asr-1.7b-f16.gguf` | 4087 | `qwen3_asr_1_7b_f16` | up_to_date | — |
-| `sense-asr` | sense_asr | asr | STT | `sensevoice-small-q8-audiocpp-v1.gguf` | 254 | `sensevoice_small_q8` | up_to_date | — |
-| `sortformer-diar` | sortformer_diar | diar | not wired | `sortformer-diar-4spk-v1-q8_0.gguf` | 175 | `sortformer_diar_4spk_v1_q8_0` | up_to_date (fixed 2026-09-20) | DONE |
-| `sortformer_diar_f16` | sortformer_diar | diar | not wired | `sortformer-diar-4spk-v1-f16.gguf` | 247 | `sortformer_diar_4spk_v1_f16` | up_to_date | — |
-| `stable-audio-medium` | stable_audio | gen | not wired | `stable-audio-3-medium-q8_0.gguf` | 3582 | `stable_audio_3_medium_q8_0` | up_to_date | — |
-| `stable-audio-small-sfx` | stable_audio | gen | not wired | `stable-audio-3-small-sfx-q8_0.gguf` | 1683 | `stable_audio_3_small_sfx_q8_0` | up_to_date | — |
-| `supertonic` | supertonic | tts | TTS | `supertonic-3-q8_0.gguf` | 454 | `supertonic_3_q8_0` | up_to_date | — |
-| `vevo2` | vevo2 | vc | not wired | `vevo2-f16.gguf` | 5021 | `vevo2_f16` | up_to_date | — |
-| `vibevoice` | vibevoice | tts | TTS | `vibevoice-1.5b-q8_0.gguf` | 3224 | `vibevoice_1_5b_q8_0` | up_to_date | — |
-| `vibevoice-7b` | vibevoice | tts | TTS | `vibevoice-7b-q8_0.gguf` | 10581 | `vibevoice_7b_q8_0` | up_to_date | — |
-| `vibevoice-asr` | vibevoice_asr | asr | STT | `vibevoice-asr-q8_0.gguf` | 9858 | `vibevoice_asr_q8_0` | up_to_date | — |
-| `voxcpm1` | voxcpm1 | tts | TTS | `voxcpm-0.5b-q8_0-audiovae-f16.gguf` | 847 | `voxcpm1_0_5b_q8_0` | up_to_date | — |
-| `voxcpm2` | voxcpm2 | tts | TTS | `voxcpm2-bf16.gguf` | 4772 | `voxcpm2_bf16` | up_to_date | — |
-| `voxtral-realtime` | voxtral_realtime | asr | STT | `voxtral-mini-4b-realtime-2602-q8_0.gguf` | 5104 | `voxtral_realtime_q8_0` | up_to_date | — |
+| `personaplex_7b_v1_q4_k` | personaplex | s2s | not wired | `personaplex-7b-v1-q4_k.gguf` | 7860 | `personaplex_7b_v1_q4_k` | up_to_date | — |
+| `pocket_tts_english_bf16` | pocket_tts | tts | TTS | `pocket-tts-english-bf16.gguf` | 219 | `pocket_tts_english_bf16` | up_to_date | — |
+| `pocket_tts_english_q8_0` | pocket_tts | tts | TTS | `pocket-tts-english-q8_0.gguf` | 127 | `pocket_tts_english_q8_0` | up_to_date | — |
+| `qwen3_tts_1_7b_customvoice_q8_0` | qwen3_tts | tts | TTS | `qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` | 2817 | `qwen3_tts_1_7b_customvoice_q8_0` | unknown | re-download |
+| `qwen3_tts_1_7b_base_q8_0` | qwen3_tts | tts | TTS | `qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf` | 2695 | `qwen3_tts_1_7b_base_q8_0` | unknown | re-download |
+| `qwen3_tts_1_7b_base_bf16` | qwen3_tts | tts | TTS | `qwen3-tts-12hz-1.7b-base-bf16.gguf` | 1394 | `qwen3_tts_1_7b_base_bf16` | unknown | re-download |
+| `qwen3_tts_1_7b_voicedesign_bf16` | qwen3_tts | vdes | TTS (design) | `qwen3-tts-12hz-1.7b-voicedesign-bf16.gguf` | 4179 | `qwen3_tts_1_7b_voicedesign_bf16` | up_to_date | — |
+| `qwen3_asr_1_7b_f16` | qwen3_asr | asr | STT | `qwen3-asr-1.7b-f16.gguf` | 4087 | `qwen3_asr_1_7b_f16` | up_to_date | — |
+| `sensevoice_small_q8` | sense_asr | asr | STT | `sensevoice-small-q8-audiocpp-v1.gguf` | 254 | `sensevoice_small_q8` | up_to_date | — |
+| `sortformer_diar_4spk_v1_q8_0` | sortformer_diar | diar | not wired | `sortformer-diar-4spk-v1-q8_0.gguf` | 175 | `sortformer_diar_4spk_v1_q8_0` | up_to_date (fixed 2026-09-20) | DONE |
+| `sortformer_diar_4spk_v1_f16` | sortformer_diar | diar | not wired | `sortformer-diar-4spk-v1-f16.gguf` | 247 | `sortformer_diar_4spk_v1_f16` | up_to_date | — |
+| `stable_audio_3_medium_q8_0` | stable_audio | gen | not wired | `stable-audio-3-medium-q8_0.gguf` | 3582 | `stable_audio_3_medium_q8_0` | up_to_date | — |
+| `stable_audio_3_small_sfx_q8_0` | stable_audio | gen | not wired | `stable-audio-3-small-sfx-q8_0.gguf` | 1683 | `stable_audio_3_small_sfx_q8_0` | up_to_date | — |
+| `supertonic_3_q8_0` | supertonic | tts | TTS | `supertonic-3-q8_0.gguf` | 454 | `supertonic_3_q8_0` | up_to_date | — |
+| `vevo2_f16` | vevo2 | vc | not wired | `vevo2-f16.gguf` | 5021 | `vevo2_f16` | up_to_date | — |
+| `vibevoice_1_5b_q8_0` | vibevoice | tts | TTS | `vibevoice-1.5b-q8_0.gguf` | 3224 | `vibevoice_1_5b_q8_0` | up_to_date | — |
+| `vibevoice_7b_q8_0` | vibevoice | tts | TTS | `vibevoice-7b-q8_0.gguf` | 10581 | `vibevoice_7b_q8_0` | up_to_date | — |
+| `vibevoice_asr_q8_0` | vibevoice_asr | asr | STT | `vibevoice-asr-q8_0.gguf` | 9858 | `vibevoice_asr_q8_0` | up_to_date | — |
+| `voxcpm1_0_5b_q8_0` | voxcpm1 | tts | TTS | `voxcpm-0.5b-q8_0-audiovae-f16.gguf` | 847 | `voxcpm1_0_5b_q8_0` | up_to_date | — |
+| `voxcpm2_bf16` | voxcpm2 | tts | TTS | `voxcpm2-bf16.gguf` | 4772 | `voxcpm2_bf16` | up_to_date | — |
+| `voxtral_realtime_q8_0` | voxtral_realtime | asr | STT | `voxtral-mini-4b-realtime-2602-q8_0.gguf` | 5104 | `voxtral_realtime_q8_0` | up_to_date | — |
 
 ## Plugin dynamic refresh + sorting (verification note)
 

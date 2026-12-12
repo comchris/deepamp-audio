@@ -1,8 +1,9 @@
 # audio.cpp engine model matrix — plugin usability
 
 > **This file is a dated read and it is a test dependency.** Added 2026-11-04. `tests/host.test.cjs` reads this file
-> with a real `readFileSync` and pins specific rows: the `fish-audio-s2-pro` row must still say "clone voice
-> required", the `moss_ttsd` rows must still be absent, and one assertion deliberately records
+> with a real `readFileSync` and pins specific rows: the fish row — keyed by its package id since 2026-12-12
+> (T-1043) — must still say "clone voice required", the `moss_ttsd` rows must still be absent, and one assertion
+> deliberately records
 > that **this table is stale** about the tool tasks and that `TASK_ALLOW` proves it (`:15951`). A row here is a
 > fixture, so it is not edited to look current — the staleness is what the suite is proving. What the plugin actually
 > serves today is read live: `POST endpoint_models {fn,id}` or `GET <engine>/v1/models`. The `:8963` / `:8962` in the
@@ -55,6 +56,19 @@ and left — a measured rate cannot be renamed onto a file it was not measured o
 today (a quant-suffixed id with no row of its own falls to the lane median, as that item states). The four
 assertions in `tests/host.test.cjs` that read these rows are untouched, and the suite was re-run green.
 
+**Re-keyed to package ids 2026-12-12 (T-1043) — the records pass of the model-id plan, at the operator's ruling
+("re-key all ids to package_id"; records reworked when names change, not preserved). Every row of this table and of
+`MODEL_PROVENANCE.md`, and every resolvable row of `MODELS_TEST_MATRIX.csv`, is now keyed by the quant-explicit
+package id the census lists — the id a reconciled engine answers once the plan's reconcile step (T-1042) has run on
+a node, and the key the curated tag map in `lib/index.js` uses. Each row's mapping source is the file the row names
+and the package that owns it, checked against the 2026-12-12 read of the shared store (491 packages listed, 88
+installed) and the webui-download-pkg column `MODEL_PROVENANCE.md` already carried; the builder is
+`scratch/records_recut_pkgid_t1043.py`, with its map and applied list beside it. The dated paragraphs above stand as
+written — they describe the keying of their day, and this pass re-keys rows without touching a measurement, a verdict
+or a date. Ten CSV rows keep their short names (uncertain variant, quant mismatch, or no package in the census);
+each reason is in `scratch/records_recut_applied_t1043.txt`. The assertions in `tests/host.test.cjs` that read these
+rows were re-cut with dated `(T-1043 contract change)` notes, not dropped (`AGENTS.md` 8.5).**
+
 **One operator-stated quality note, carried here because the operator said it about a row of this record
 (2026-11-16, the operator-s word; the measured row beside the judgement is in `docs/FACTS.md`).** A take this lane rendered on the `glm-tts` row was judged poor by
 the operator, verbatim: "quality of the GLM-TTS take is bad, should not be a favored model currently,". It
@@ -73,50 +87,50 @@ sentences and voices discussed with the user beforehand (AGENTS.md: ask before
 testing, no synthetic test text, user judges quality). words/min measured from the
 perf log (`perf_stats`) words + ms fields.
 
-| model id | engine impl (family) | NFS model file | quant | usable in plugin as | tested by agent | verified by user | words/min |
+| package id | engine impl (family) | NFS model file | quant | usable in plugin as | tested by agent | verified by user | words/min |
 |---|---|---|---|---|---|---|---|
-| `higgs_tts` | higgs_audio_tts | `/mnt/llama/audio.cpp/Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
-| `index_tts2` | index_tts2 | `/mnt/llama/audio.cpp/IndexTTS2-GGUF/index-tts2-f16.gguf` | f16 | TTS (built-in voice ok; clone optional) | | | |
-| `moss_tts_nano` | moss_tts_nano | `/mnt/llama/audio.cpp/MOSS-TTS-Nano-100M-GGUF/moss-tts-nano-100m-bf16.gguf` | bf16 | TTS (built-in voice ok; clone optional) | | | |
-| `omnivoice` | omnivoice | `/mnt/llama/audio.cpp/OmniVoice-GGUF/omnivoice-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `higgs_audio_tts_4b_q8_0` | higgs_audio_tts | `/mnt/llama/audio.cpp/Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `index_tts2_f16` | index_tts2 | `/mnt/llama/audio.cpp/IndexTTS2-GGUF/index-tts2-f16.gguf` | f16 | TTS (built-in voice ok; clone optional) | | | |
+| `moss_tts_nano_100m_bf16` | moss_tts_nano | `/mnt/llama/audio.cpp/MOSS-TTS-Nano-100M-GGUF/moss-tts-nano-100m-bf16.gguf` | bf16 | TTS (built-in voice ok; clone optional) | | | |
+| `omnivoice_q8_0` | omnivoice | `/mnt/llama/audio.cpp/OmniVoice-GGUF/omnivoice-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
 | `omnivoice_f16` | omnivoice | `/mnt/llama/audio.cpp/OmniVoice-GGUF/omnivoice-f16.gguf` | f16 | TTS (built-in voice ok; clone optional) | | | |
-| `pocket_tts_en_bf16` | pocket_tts | `/mnt/llama/audio.cpp/PocketTTS-GGUF/english/pocket-tts-english-bf16.gguf` | bf16 | TTS (built-in voice ok; clone optional) | | | |
-| `pocket-tts` | pocket_tts | `/mnt/llama/audio.cpp/PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
-| `qwen3-tts-1.7b-custom` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` | q8_0 | TTS (voice required + ref_text) | | | |
-| `qwen3-tts-1.7b` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf` | q8_0 | TTS (voice required + ref_text) | | | |
-| `qwen3-tts-bf16` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-bf16.gguf` | bf16 | TTS (voice required + ref_text) | | | |
-| `supertonic` | supertonic | `/mnt/llama/audio.cpp/Supertonic-3-GGUF/supertonic-3-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
-| `vibevoice` | vibevoice | `/mnt/llama/audio.cpp/VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
-| `vibevoice-7b` | vibevoice | `/mnt/llama/audio.cpp/VibeVoice-7B-GGUF/vibevoice-7b-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
-| `voxcpm1` | voxcpm1 | `/mnt/llama/audio.cpp/VoxCPM1-GGUF/voxcpm-0.5b-q8_0-audiovae-f16.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
-| `voxcpm2` | voxcpm2 | `/mnt/llama/audio.cpp/VoxCPM2-GGUF/voxcpm2-bf16.gguf` | bf16 | TTS (built-in voice ok; clone optional) | | | |
-| `breeze-tts-clone` | breeze_tts | `/mnt/llama/audio.cpp/Breeze-TTS-2-GGUF/breeze-tts-2-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
-| `chatterbox` | chatterbox | `/mnt/llama/audio.cpp/Chatterbox-GGUF/chatterbox-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
-| `cosyvoice3` | cosyvoice3 | `/mnt/llama/audio.cpp/CosyVoice3-GGUF/cosyvoice3-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
-| `fish-audio-s2-pro` | fish_audio | `/mnt/llama/audio.cpp/Fish-Audio-S2-Pro-GGUF/fish-audio-s2-pro-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
-| `glm-tts` | glm_tts | `/mnt/llama/audio.cpp/GLM-TTS-Q8/Text to audio (TTS)/GLM-TTS_Q8.gguf` | Q8 | TTS (clone voice required) | | | |
-| `moss-tts-local` | moss_tts_local | `/mnt/llama/audio.cpp/MOSS-TTS-Local-v1.5-GGUF/moss-tts-local-v1.5-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
-| `qwen3-voicedesign` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-bf16.gguf` | bf16 | TTS (voice-design — description instead of voice) | | | |
-| `canary-asr` | canary_asr | `/mnt/llama/audio.cpp/Canary-180M-Flash-GGUF/canary-180m-flash-f32.gguf` | f32 | STT | | | |
-| `citrinet-asr` | citrinet_asr | `/mnt/llama/audio.cpp/Citrinet-ASR-GGUF/citrinet-asr-q8_0.gguf` | q8_0 | STT | | | |
-| `fun_asr_nano` | fun_asr_nano | `/mnt/llama/audio.cpp/Fun-ASR-Nano-2512-GGUF/fun-asr-nano-2512-f16.gguf` | f16 | STT | | | |
-| `kroko-asr` | kroko_asr | `/mnt/llama/audio.cpp/Kroko-ASR-GGUF/kroko-en-community-64-l-q8_0.gguf` | q8_0 | STT | | | |
-| `qwen3_asr` | qwen3_asr | `/mnt/llama/audio.cpp/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-f16.gguf` | f16 | STT | | | |
-| `sense-asr` | sense_asr | `/mnt/llama/audio.cpp/SenseVoice-Small-GGUF/sensevoice-small-q8-audiocpp-v1.gguf` | q8 | STT | | | |
-| `vibevoice-asr` | vibevoice_asr | `/mnt/llama/audio.cpp/VibeVoice-ASR-GGUF/vibevoice-asr-q8_0.gguf` | q8_0 | STT | | | |
-| `voxtral-realtime` | voxtral_realtime | `/mnt/llama/audio.cpp/Voxtral-Mini-4B-Realtime-2602-GGUF/voxtral-mini-4b-realtime-2602-q8_0.gguf` | q8_0 | STT | | | |
-| `bs-roformer` | bs_roformer | `/mnt/llama/audio.cpp/BS-RoFormer-ep368-GGUF/bs-roformer-ep368-q8_0.gguf` | q8_0 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
-| `mel_band_roformer` | mel_band_roformer | `/mnt/llama/audio.cpp/Mel-Band-RoFormer-GGUF/mel-band-roformer-f16.gguf` | f16 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
-| `mel-band-roformer` | mel_band_roformer | `/mnt/llama/audio.cpp/Mel-Band-RoFormer-GGUF/mel-band-roformer-q8_0.gguf` | q8_0 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
-| `htdemucs` | htdemucs | `/mnt/llama/audio.cpp/HTDemucs-GGUF/htdemucs-q8_0.gguf` | q8_0 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
+| `pocket_tts_english_bf16` | pocket_tts | `/mnt/llama/audio.cpp/PocketTTS-GGUF/english/pocket-tts-english-bf16.gguf` | bf16 | TTS (built-in voice ok; clone optional) | | | |
+| `pocket_tts_english_q8_0` | pocket_tts | `/mnt/llama/audio.cpp/PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `qwen3_tts_1_7b_customvoice_q8_0` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` | q8_0 | TTS (voice required + ref_text) | | | |
+| `qwen3_tts_1_7b_base_q8_0` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf` | q8_0 | TTS (voice required + ref_text) | | | |
+| `qwen3_tts_1_7b_base_bf16` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-bf16.gguf` | bf16 | TTS (voice required + ref_text) | | | |
+| `supertonic_3_q8_0` | supertonic | `/mnt/llama/audio.cpp/Supertonic-3-GGUF/supertonic-3-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `vibevoice_1_5b_q8_0` | vibevoice | `/mnt/llama/audio.cpp/VibeVoice-1.5B-GGUF/vibevoice-1.5b-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `vibevoice_7b_q8_0` | vibevoice | `/mnt/llama/audio.cpp/VibeVoice-7B-GGUF/vibevoice-7b-q8_0.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `voxcpm1_0_5b_q8_0` | voxcpm1 | `/mnt/llama/audio.cpp/VoxCPM1-GGUF/voxcpm-0.5b-q8_0-audiovae-f16.gguf` | q8_0 | TTS (built-in voice ok; clone optional) | | | |
+| `voxcpm2_bf16` | voxcpm2 | `/mnt/llama/audio.cpp/VoxCPM2-GGUF/voxcpm2-bf16.gguf` | bf16 | TTS (built-in voice ok; clone optional) | | | |
+| `breeze_tts_2_q8_0` | breeze_tts | `/mnt/llama/audio.cpp/Breeze-TTS-2-GGUF/breeze-tts-2-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
+| `chatterbox_q8_0` | chatterbox | `/mnt/llama/audio.cpp/Chatterbox-GGUF/chatterbox-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
+| `cosyvoice3_q8_0` | cosyvoice3 | `/mnt/llama/audio.cpp/CosyVoice3-GGUF/cosyvoice3-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
+| `fish_audio_s2_pro_q8_0` | fish_audio | `/mnt/llama/audio.cpp/Fish-Audio-S2-Pro-GGUF/fish-audio-s2-pro-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
+| `glm_tts_q8_0` | glm_tts | `/mnt/llama/audio.cpp/GLM-TTS-Q8/Text to audio (TTS)/GLM-TTS_Q8.gguf` | Q8 | TTS (clone voice required) | | | |
+| `moss_tts_local_v1_5_q8_0` | moss_tts_local | `/mnt/llama/audio.cpp/MOSS-TTS-Local-v1.5-GGUF/moss-tts-local-v1.5-q8_0.gguf` | q8_0 | TTS (clone voice required) | | | |
+| `qwen3_tts_1_7b_voicedesign_bf16` | qwen3_tts | `/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-bf16.gguf` | bf16 | TTS (voice-design — description instead of voice) | | | |
+| `canary_180m_flash_f32` | canary_asr | `/mnt/llama/audio.cpp/Canary-180M-Flash-GGUF/canary-180m-flash-f32.gguf` | f32 | STT | | | |
+| `citrinet_asr_q8_0` | citrinet_asr | `/mnt/llama/audio.cpp/Citrinet-ASR-GGUF/citrinet-asr-q8_0.gguf` | q8_0 | STT | | | |
+| `fun_asr_nano_2512_f16` | fun_asr_nano | `/mnt/llama/audio.cpp/Fun-ASR-Nano-2512-GGUF/fun-asr-nano-2512-f16.gguf` | f16 | STT | | | |
+| `kroko_asr_community_q8_0` | kroko_asr | `/mnt/llama/audio.cpp/Kroko-ASR-GGUF/kroko-en-community-64-l-q8_0.gguf` | q8_0 | STT | | | |
+| `qwen3_asr_1_7b_f16` | qwen3_asr | `/mnt/llama/audio.cpp/Qwen3-ASR-1.7B-GGUF/qwen3-asr-1.7b-f16.gguf` | f16 | STT | | | |
+| `sensevoice_small_q8` | sense_asr | `/mnt/llama/audio.cpp/SenseVoice-Small-GGUF/sensevoice-small-q8-audiocpp-v1.gguf` | q8 | STT | | | |
+| `vibevoice_asr_q8_0` | vibevoice_asr | `/mnt/llama/audio.cpp/VibeVoice-ASR-GGUF/vibevoice-asr-q8_0.gguf` | q8_0 | STT | | | |
+| `voxtral_realtime_q8_0` | voxtral_realtime | `/mnt/llama/audio.cpp/Voxtral-Mini-4B-Realtime-2602-GGUF/voxtral-mini-4b-realtime-2602-q8_0.gguf` | q8_0 | STT | | | |
+| `bs_roformer_q8_0` | bs_roformer | `/mnt/llama/audio.cpp/BS-RoFormer-ep368-GGUF/bs-roformer-ep368-q8_0.gguf` | q8_0 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
+| `mel_band_roformer_f16` | mel_band_roformer | `/mnt/llama/audio.cpp/Mel-Band-RoFormer-GGUF/mel-band-roformer-f16.gguf` | f16 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
+| `mel_band_roformer_q8_0` | mel_band_roformer | `/mnt/llama/audio.cpp/Mel-Band-RoFormer-GGUF/mel-band-roformer-q8_0.gguf` | q8_0 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
+| `htdemucs_q8_0` | htdemucs | `/mnt/llama/audio.cpp/HTDemucs-GGUF/htdemucs-q8_0.gguf` | q8_0 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
 | `htdemucs_f16` | htdemucs | `/mnt/llama/audio.cpp/HTDemucs-GGUF/htdemucs-f16.gguf` | f16 | TOOLS (`dispatch_task {task_kind:'sep'}`) | | | |
-| `sortformer-diar` | sortformer_diar | `/mnt/llama/audio.cpp/Sortformer-Diar-4spk-v1-GGUF/sortformer-diar-4spk-v1-q8_0.gguf` | q8_0 | no (task `diar` not wired in plugin) | | | |
-| `sortformer_diar_f16` | sortformer_diar | `/mnt/llama/audio.cpp/Sortformer-Diar-4spk-v1-GGUF/sortformer-diar-4spk-v1-f16.gguf` | f16 | no (task `diar` not wired in plugin) | | | |
-| `personaplex` | personaplex | `/mnt/llama/audio.cpp/PersonaPlex-GGUF/personaplex-7b-v1-q4_k.gguf` | q4_k | no (task `s2s` not wired in plugin) | | | |
-| `vevo2` | vevo2 | `/mnt/llama/audio.cpp/Vevo2-GGUF/vevo2-f16.gguf` | f16 | no (task `vc` not wired in plugin) | | | |
-| `controlfoley` | controlfoley | `/mnt/llama/audio.cpp/ControlFoley-GGUF/controlfoley-large-44k-q8_0.gguf` | q8_0 | no (task `gen` not wired in plugin) | | | |
-| `stable-audio-medium` | stable_audio | `/mnt/llama/audio.cpp/Stable-Audio-3-Medium-GGUF/stable-audio-3-medium-q8_0.gguf` | q8_0 | no (task `gen` not wired in plugin) | | | |
-| `stable-audio-small-sfx` | stable_audio | `/mnt/llama/audio.cpp/Stable-Audio-3-Small-SFX-GGUF/stable-audio-3-small-sfx-q8_0.gguf` | q8_0 | no (task `gen` not wired in plugin) | | | |
+| `sortformer_diar_4spk_v1_q8_0` | sortformer_diar | `/mnt/llama/audio.cpp/Sortformer-Diar-4spk-v1-GGUF/sortformer-diar-4spk-v1-q8_0.gguf` | q8_0 | no (task `diar` not wired in plugin) | | | |
+| `sortformer_diar_4spk_v1_f16` | sortformer_diar | `/mnt/llama/audio.cpp/Sortformer-Diar-4spk-v1-GGUF/sortformer-diar-4spk-v1-f16.gguf` | f16 | no (task `diar` not wired in plugin) | | | |
+| `personaplex_7b_v1_q4_k` | personaplex | `/mnt/llama/audio.cpp/PersonaPlex-GGUF/personaplex-7b-v1-q4_k.gguf` | q4_k | no (task `s2s` not wired in plugin) | | | |
+| `vevo2_f16` | vevo2 | `/mnt/llama/audio.cpp/Vevo2-GGUF/vevo2-f16.gguf` | f16 | no (task `vc` not wired in plugin) | | | |
+| `controlfoley_large_44k_q8_0` | controlfoley | `/mnt/llama/audio.cpp/ControlFoley-GGUF/controlfoley-large-44k-q8_0.gguf` | q8_0 | no (task `gen` not wired in plugin) | | | |
+| `stable_audio_3_medium_q8_0` | stable_audio | `/mnt/llama/audio.cpp/Stable-Audio-3-Medium-GGUF/stable-audio-3-medium-q8_0.gguf` | q8_0 | no (task `gen` not wired in plugin) | | | |
+| `stable_audio_3_small_sfx_q8_0` | stable_audio | `/mnt/llama/audio.cpp/Stable-Audio-3-Small-SFX-GGUF/stable-audio-3-small-sfx-q8_0.gguf` | q8_0 | no (task `gen` not wired in plugin) | | | |
 
 ## Notes for the future test session
 
