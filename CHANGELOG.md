@@ -208,7 +208,9 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
    separation model as task "sep" (read 2026-12-13, primary slot-s stt list) — with a warm catalog that
    dispatch now refuses before a load. Host suite at build: **3 019 pass, 0 fail** (three new); full
    matrix re-run: **26 suites, exit 0**. Pre-change copies in `scratch/`.
-4. **State: BUILT.** Goes live at the next harness restart (the operator-s press).## `TODOS.md` item 119 closed on the wording the operator approved (T-1057) (2026-12-13 — decision and measurement)
+4. **State: BUILT.** Goes live at the next harness restart (the operator-s press).
+
+## `TODOS.md` item 119 closed on the wording the operator approved (T-1057) (2026-12-13 — decision and measurement)
 
 1. **`TODOS.md` item 119 — CLOSED at the operator-s word** ("go ahead", 2026-12-13, given on the
    decision named in the session: this line-s proposed wording). The line stayed small on purpose: a root
@@ -227,9 +229,10 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
    fields fall back to package.json). After: both fields exist and are pinned present. Host suite at build:
    **3 016 pass, 0 fail** (two new); full matrix re-run: **26 suites, exit 0**. Pre-change copies in
    `scratch/` named after the change and timestamp.
-3. **State: BUILT.** The Plugin Manager page shows the row at the next harness restart — this process
-   started 2026-12-13 06:47 UTC, before the locale file was written; the rendered display is the
-   operator-s to confirm (no browser control from this side). The tool row and the icon were already
+3. **State: BUILT, render confirmed.** The harness restarted 2026-12-13 12:19 UTC (after the locale
+   file was written), and the rendered display was confirmed the same day ~13:42 Berlin by an
+   operator-directed browser read: the Plugin Manager row shows the title "DEEPAMP audio lane" and the
+   full description as built, beside the other plugin rows. The tool row and the icon were already
    correct and are untouched.
 
 ## `TODOS.md` item 186 closed on its re-measurement, and a new card built below it (T-1056) (2026-12-13 — decisions and a measurement)
