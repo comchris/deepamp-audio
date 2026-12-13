@@ -7152,7 +7152,11 @@ let shim_rt = null;
     };
     render195(); if (t204_isOpen()) await t204_clickHdr();
     const t243_rD = await t204_clickHdr();
-    const t243_fresh = t243_ageEls(t243_rD).filter(function (e) { return /^read 30s ago$/.test(ownText(e)); });
+    // Re-cut 2026-12-13, measured flake — no contract change: the age text is painted from wall clock at
+    // render time, so a seeded 30 s age drifted to 31 s under matrix load (standalone re-run green). The
+    // window, the calm-blue colour and the 745d-amber clause are untouched; only the seconds text tolerates
+    // paint latency.
+    const t243_fresh = t243_ageEls(t243_rD).filter(function (e) { return /^read 3[0-5]s ago$/.test(ownText(e)); });
     check('T-243: a fresh model answer carries the same calm blue a fresh health answer carries (no alarm where there is nothing wrong) — the two primaries here, while the 745 d-old registry answers stay flagged',
       t243_fresh.length === 2 && t243_fresh.every(function (e) { return e.props.style.color === '#8ab4f8'; })
       && t243_ageEls(t243_rD).filter(function (e) { return /^read 745d ago$/.test(ownText(e)); }).every(function (e) { return e.props.style.color === '#d29922'; }),

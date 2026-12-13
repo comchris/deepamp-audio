@@ -9839,6 +9839,53 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     CN54.bag.release();
   }
 
+  // ---- T-1056 (2026-12-13): row provenance reads the aimed endpoint-s own record first — the lane-wide
+  // cache is whichever read landed last. Card: CHANGELOG T-1056.
+  {
+    console.log('\n--- T-1056 dispatch provenance: a pinned row takes family/quant from its own endpoint-s record ---');
+    const PRIMDOC56 = { object: 'list', data: [
+      { id: 'probe_p_q8_0', loaded: true, task: 'tts', family: 'probe_family_p', path: '/mxsata/probe-p-q8_0.gguf' },
+    ] };
+    const SLOTDOC56 = { object: 'list', data: [
+      { id: 'probe_x_q8_0', loaded: true, task: 'tts', family: 'probe_family_x', path: '/mnt/x/probe-model-x-q8_0.gguf' },
+    ] };
+    const c56 = makeCtx(Object.assign({ fastTimers: true, wireModelsById54: { 'cpu1.test': PRIMDOC56, '10.0.0.77': SLOTDOC56 } }));
+    mod.apply(c56.ctx);
+    const api56 = c56.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const add56 = JSON.parse((await call(api56, '/api/deepamp/endpoint_add', 'POST',
+      { fn: 'tts', url: 'http://10.0.0.77:8963', label: 'TTSX', models: ['probe_x_q8_0'] })).body);
+    const slotId56 = (add56.endpoint && add56.endpoint.id) || add56.id || '';
+    const row56 = function (body) { return (body && body.job) || body || {}; };
+
+    // (a) a pinned dispatch over cold caches keeps the provenance EMPTY at creation — the design rule the
+    // stamp states ("fields stay empty rather than guessing"). Its own load then warms this endpoint-s record.
+    const d156 = JSON.parse((await call(api56, '/api/deepamp/dispatch_tts', 'POST',
+      { text: 'provenance pin one.', model: 'probe_x_q8_0', endpoint_id: slotId56 })).body);
+    await tick(50);
+    const r156 = row56(JSON.parse((await call(api56, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d156.job_id))).body));
+    ok('T-1056: a cold pinned dispatch keeps family/quant/model_path empty rather than guessing — the rule the stamp comment states',
+      d156.ok === true && r156.family === '' && r156.quant === '' && (r156.model_path || '') === '',
+      { ok: d156.ok, family: r156.family, quant: r156.quant, model_path: r156.model_path });
+
+    // (b) a pinned dispatch to the PRIMARY reads that node-s own list and moves the lane-wide cache to it —
+    // the divergence the stamp must survive: the lane-wide list no longer carries the slot-s model.
+    const d256 = JSON.parse((await call(api56, '/api/deepamp/dispatch_tts', 'POST',
+      { text: 'provenance pin two.', model: 'probe_p_q8_0', endpoint_id: 'primary' })).body);
+    await tick(50);
+
+    // (c) a pinned dispatch back to the slot stamps from the SLOT-s own record even though the lane-wide
+    // cache belongs to another endpoint — the aimed list is prepended and first match wins.
+    const d356 = JSON.parse((await call(api56, '/api/deepamp/dispatch_tts', 'POST',
+      { text: 'provenance pin three.', model: 'probe_x_q8_0', endpoint_id: slotId56 })).body);
+    await tick(50);
+    const r356 = row56(JSON.parse((await call(api56, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d356.job_id))).body));
+    ok('T-1056: a pinned row takes family, quant and model_path from the aimed endpoint-s OWN record, not from whichever read landed in the lane-wide cache last',
+      d356.ok === true && r356.family === 'probe_family_x' && r356.quant === 'q8_0'
+      && r356.model_path === '/mnt/x/probe-model-x-q8_0.gguf',
+      { ok: d356.ok, family: r356.family, quant: r356.quant, model_path: r356.model_path });
+    c56.bag.release();
+  }
+
   // ---- T-188: multi-endpoint registry + placement rules -----------------------------
   // `endpoints.tts` / `endpoints.stt` stay EXACTLY what they were (same shape, same
   // routes, same responses). T-188 adds a per-fn REGISTRY of ADDITIONAL endpoints beside
