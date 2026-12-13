@@ -188,7 +188,27 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
-## `TODOS.md` item 119 closed on the wording the operator approved (T-1057) (2026-12-13 — decision and measurement)
+## The chain-s diar leg refuses a held record that names another task (T-1058) (2026-12-13 — decision and measurement)
+
+1. **Decision.** The operator-s word "go ahead" of 2026-12-13 carried the session-s proposal: tighten the
+   chain door against model-class misuse — two logged refusals had reached the engine before being refused
+   (a separation model asked as the diar leg; a plain-transcription model asked to carry the artifact). The
+   verification behind it found the chain keys are route guarantees, not blind hard-wires, and that the
+   asr side already carries a declaration gate (T-964); what was missing was its diar-side mirror. This
+   card builds that mirror. `TODOS.md` item 280-s A/B halves park with their own conditions — the line
+   carries the dated decision entry.
+2. **Built.** A held record answering a diar model-s task is now read at submit: a record naming another
+   task refuses the dispatch by name — saying which task the record holds, that the leg always carries
+   `return_frame_probabilities=true`, and pointing at dispatch_task for the work the record names — after
+   placement and before any id is spent, mirroring the T-964 asr gate. A cold record stays permissive
+   (section 5 item 9); the engine-s answer decides. Three pins in the host suite follow the T-964 unit
+   pattern: wrong-class refused naming the task; diar-class and every cold shape pass; call-site order
+   asserted from source text.
+3. **Measured.** The live evidence for the gate-s class: the engine-s own per-model answer records that
+   separation model as task "sep" (read 2026-12-13, primary slot-s stt list) — with a warm catalog that
+   dispatch now refuses before a load. Host suite at build: **3 019 pass, 0 fail** (three new); full
+   matrix re-run: **26 suites, exit 0**. Pre-change copies in `scratch/`.
+4. **State: BUILT.** Goes live at the next harness restart (the operator-s press).## `TODOS.md` item 119 closed on the wording the operator approved (T-1057) (2026-12-13 — decision and measurement)
 
 1. **`TODOS.md` item 119 — CLOSED at the operator-s word** ("go ahead", 2026-12-13, given on the
    decision named in the session: this line-s proposed wording). The line stayed small on purpose: a root

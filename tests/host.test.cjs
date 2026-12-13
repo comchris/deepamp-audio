@@ -9336,6 +9336,37 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         && /var asrDenial964 = speakerAsrAsrDenial964\('stt', placed\.endpoint, asrModel\);/.test(require('fs').readFileSync(LIB, 'utf8'))
         && (function () { const src = require('fs').readFileSync(LIB, 'utf8'); const at = src.indexOf('var asrDenial964 = speakerAsrAsrDenial964'); const next = src.indexOf('var id = nextId();', at);
              return at > 0 && next > at; })(), { table: SA964.SPEAKER_ASR_ASR_DENY964 });
+      // T-1058 (2026-12-13): the diar leg always carries return_frame_probabilities, so a held record
+      // naming another task refuses the dispatch before any id is spent; cold stays permissive.
+      const fnAt1058 = SRC191.indexOf('function speakerAsrDiarTaskDenial1058');
+      const endAt1058 = SRC191.indexOf('// T-964 - the other half', fnAt1058);
+      const piece1058 = (fnAt1058 > 0 && endAt1058 > fnAt1058) ? SRC191.slice(fnAt1058, endAt1058) : '';
+      const mk1058 = function (info) {
+        return (0, eval)('(function () {' + NL964
+          + 'var capGateModelInfo = function () { return ' + (info === null ? 'null' : JSON.stringify(info)) + '; };' + NL964
+          + piece1058 + NL964
+          + 'return { denial: speakerAsrDiarTaskDenial1058 };})()');
+      };
+      const sepRec1058 = mk1058({ family: 'mossformer2_ss', task: 'sep', source: 'catalog' });
+      const diarRec1058 = mk1058({ family: 'nemotron_3_diar', task: 'diar', source: 'catalog' });
+      const noTask1058 = mk1058({ family: 'mystery_diar', source: 'catalog' });
+      ok('T-1058: a held record naming another task refuses the diar leg, and the answer carries the task it read',
+        (function () { const d = sepRec1058.denial('mossformer2_ss_16k_f16'); return !!d && d.task === 'sep'; })(),
+        { denial: sepRec1058.denial('mossformer2_ss_16k_f16') });
+      ok('T-1058: a record naming the diar task passes, and every cold shape passes too — no record held, no task named',
+        diarRec1058.denial('nemotron_3_diar') === null
+        && noTask1058.denial('mystery_diar') === null
+        && mk1058(null).denial('anything-at-all') === null,
+        { diar: diarRec1058.denial('nemotron_3_diar'), cold: mk1058(null).denial('x') });
+      ok('T-1058: the chain gate calls the helper after placement and before any id is spent, ahead of the T-964 asr gate',
+        /var diarTaskDenial1058 = speakerAsrDiarTaskDenial1058\(diarModel\);/.test(SRC191)
+        && (function () {
+          const at = SRC191.indexOf('var diarTaskDenial1058 = speakerAsrDiarTaskDenial1058');
+          const asr = SRC191.indexOf('var asrDenial964 = speakerAsrAsrDenial964');
+          const idAt = SRC191.indexOf('var id = nextId();', asr);
+          return at > 0 && asr > at && idAt > asr;
+        })(),
+        { scanned: true });
       ok('T-473 source: only a known quant suffix is stripped, the strip is anchored at the end of the name, and the gate calls the helper instead of indexing the table',
         /var QUANT_SUFFIX_RE473 = \/_\(q4_0\|q4_k_m\|[^)]*fp32\)\$\//.test(require('fs').readFileSync(LIB, 'utf8'))
         && /function speakerAsrDiarDenial473\(diarModel\)/.test(require('fs').readFileSync(LIB, 'utf8'))
