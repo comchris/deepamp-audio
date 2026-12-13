@@ -1613,6 +1613,18 @@ function makeCtx(opts) {
         }
         if (/\/v1\/audio\/voices/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.voicesPayload || { voices: ['voice1', 'voice2'] }) }, stderr: { text: '' }, aborted: false };
         if (/audio\/transcriptions/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.asrPayload || { text: 'hello transcript' }) }, stderr: { text: '' }, aborted: false };
+        // T-1054 seam: a URL-keyed wire list. opts.wireModelsById54 = {'<url fragment>': payload} answers the
+        // /v1/models GET for whichever endpoint-s URL carries that fragment, so two endpoints answer with
+        // DIFFERENT lists and a pinned chain resolves from its own endpoint-s. Checked before the lane-wide seam.
+        if (opts.wireModelsById54 && /\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command)) {
+          const url54 = (/curl -sS -m \d+ '([^']+)'/.exec(String(spec.command)) || [])[1] || '';
+          const keys54 = Object.keys(opts.wireModelsById54);
+          for (let i54 = 0; i54 < keys54.length; i54++) {
+            if (url54.indexOf(keys54[i54]) >= 0) {
+              return { exitCode: 0, stdout: { text: JSON.stringify(opts.wireModelsById54[keys54[i54]]) }, stderr: { text: '' }, aborted: false };
+            }
+          }
+        }
         if (opts.modelsPayload && /\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.modelsPayload) }, stderr: { text: '' }, aborted: false };
         if (/\/v1\/models(?![\/\w])/.test(spec.command) && !/-X POST/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify({ data: [{ id: 'qwen3-tts', loaded: true }, { id: 'voxcpm2', loaded: false }] }) }, stderr: { text: '' }, aborted: false };
         if (/audio\/speech|tasks\/run/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify({ audio: 'AAAA' }) }, stderr: { text: '' }, aborted: false };
@@ -9707,6 +9719,126 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   }
 
+  // ---- T-1054/T-1055 (2026-12-13): one raw list per registry id on the dispatch path; a plugin-filled default
+  // re-resolved against that endpoint-s own fresh answer before its load; ONE listing read paid at the package
+  // decision when the census is cold. Cards: CHANGELOG T-1054 / T-1055.
+  {
+    console.log('\n--- T-1054 speaker chain: defaults re-resolve on the endpoint-s own list ---');
+    const WAV54 = '/home/deepamp-test/projects/audiobook/stories_test/strek6/audio/scene_01_v4/ap-0380_stt16k.wav';
+    const ARTB64_54 = Buffer.alloc(1600, 7).toString('base64');
+    const DIAR54 = {
+      speaker_turns: [{ start_sample: 2560, end_sample: 18080, speaker_id: 'speaker_0', confidence: 0.98 }],
+      artifacts: [{ id: 'speaker_probabilities', kind: 'diarization_state', payload: ARTB64_54,
+        meta: { sample_rate: '16000', speakers: '8', frames: '488', frame_hop_samples: '160', mime: 'application/octet-stream', extension: 'safetensors' } }],
+      timing: { wall_ms: 200 },
+    };
+    const ASR54 = { text: 'speaker_0: hello there',
+      speaker_turns: [{ start_sample: 0, end_sample: 48000, speaker_id: 'speaker_0', confidence: 0.9, text: 'hello there' }],
+      timing: { wall_ms: 90 } };
+    const boot54 = function (extra) {
+      const seed54 = {}; seed54[WAV54] = 'RIFFfakewavbytes';
+      const c = makeCtx(Object.assign({ fastTimers: true, sasrCaptureArtifact: true, statSize: 16000, fsSeed: seed54,
+        sasrArtifactRemotePath: '/tmp/audiocpp-ui-424242/2-ap-0001-speaker-probabilities.safetensors',
+        sasrDiarPayload: DIAR54, sasrAsrPayload: ASR54 }, extra || {}));
+      mod.apply(c.ctx);
+      const b = { ctx: c.ctx, bag: c.bag };
+      b.api = c.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+      return b;
+    };
+    const runBodies54 = function (bag, taskWord) {
+      return bag.specs.filter(function (s) {
+        return /\/v1\/tasks\/run/.test(String(s.command)) && String(s.stdin || '').indexOf('"task":"' + taskWord + '"') >= 0;
+      }).map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
+    };
+    const loadBodies54 = function (bag) {
+      return bag.specs.filter(function (s) {
+        return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || ''));
+      }).map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
+    };
+    const rowOf54 = function (body) { return (body && body.job) || body || {}; };
+
+    // (a) the press names no models: both halves are plugin-filled, and what RUNS is the id this endpoint-s own
+    // list carries — the fallback spelling may bake into the row at creation, but it never reaches the engine.
+    const CWIRE = boot54({ modelsPayload: { object: 'list', data: [
+      { id: 'nemotron_3_diar_bf16', loaded: false, task: 'diar', family: 'nemotron_3_diar' },
+      { id: 'nemotron_asr_f16', loaded: false, task: 'asr', family: 'nemotron_asr' },
+    ] } });
+    const d54 = JSON.parse((await call(CWIRE.api, '/api/deepamp/dispatch_speaker_asr', 'POST', { file_path: WAV54 })).body);
+    await tick(30);
+    const r54 = rowOf54(JSON.parse((await call(CWIRE.api, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d54.job_id))).body));
+    ok('T-1054: a chain the press named no models for runs the ids this endpoint-s own list carries, not the fallback spelling',
+      d54.ok === true && !!d54.job_id
+      && runBodies54(CWIRE.bag, 'diar').some(function (b) { return b.model === 'nemotron_3_diar_bf16'; })
+      && runBodies54(CWIRE.bag, 'asr').some(function (b) { return b.model === 'nemotron_asr_f16'; }),
+      { ok: d54.ok, error: String(d54.error || '').slice(0, 160),
+        diar: runBodies54(CWIRE.bag, 'diar').map(function (b) { return b.model; }),
+        asr: runBodies54(CWIRE.bag, 'asr').map(function (b) { return b.model; }) });
+    ok('T-1054: and the row carries both facts — which half was the default, and that the runner moved it on this endpoint-s own answer',
+      !!(r54.speaker_asr) && r54.speaker_asr.diar_model === 'nemotron_3_diar_bf16'
+      && r54.speaker_asr.diar_model_is_default === true && r54.speaker_asr.asr_model_is_default === true
+      && r54.speaker_asr.diar_model_re_resolved === true && r54.speaker_asr.asr_model_re_resolved === true,
+      { sa: r54.speaker_asr });
+    CWIRE.bag.release();
+
+    // (b) a pinned chain follows THAT endpoint-s own answer: declared at add time with the older generation of
+    // ids, e-1-s live list then carries the same two families under newer ids — creation passes on the declared
+    // vocabulary, and the runner-s re-resolution moves both halves to what the endpoint itself answers now.
+    const CSTT2 = boot54({ wireModelsById54: { '10.0.0.91': { object: 'list', data: [
+      { id: 'nemotron_3_diar_stt2', loaded: false, task: 'diar', family: 'nemotron_3_diar' },
+      { id: 'nemotron_asr_f16', loaded: false, task: 'asr', family: 'nemotron_asr' },
+    ] } } });
+    const add54 = JSON.parse((await call(CSTT2.api, '/api/deepamp/endpoint_add', 'POST',
+      { fn: 'stt', url: 'http://10.0.0.91:8964', label: 'STT2', models: ['nemotron-3-diar', 'nemotron-asr'] })).body);
+    const sttId54 = (add54.endpoint && add54.endpoint.id) || add54.id || '';
+    const d354 = JSON.parse((await call(CSTT2.api, '/api/deepamp/dispatch_speaker_asr', 'POST',
+      { file_path: WAV54, endpoint_id: sttId54 })).body);
+    await tick(30);
+    const r354 = rowOf54(JSON.parse((await call(CSTT2.api, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d354.job_id))).body));
+    ok('T-1054: the pinned chain-s halves moved to the ids THAT endpoint-s own list answers now — no machine-s list stands in for another-s on the dispatch path',
+      d354.ok === true && !!d354.job_id
+      && runBodies54(CSTT2.bag, 'diar').some(function (b) { return b.model === 'nemotron_3_diar_stt2'; })
+      && runBodies54(CSTT2.bag, 'asr').some(function (b) { return b.model === 'nemotron_asr_f16'; })
+      && !!(r354.speaker_asr) && r354.speaker_asr.diar_model_re_resolved === true && r354.speaker_asr.asr_model_re_resolved === true,
+      { ok: d354.ok, error: String(d354.error || '').slice(0, 200), stt_id: sttId54,
+        diar: runBodies54(CSTT2.bag, 'diar').map(function (b) { return b.model; }),
+        asr: runBodies54(CSTT2.bag, 'asr').map(function (b) { return b.model; }),
+        sa: r354.speaker_asr });
+    CSTT2.bag.release();
+
+    // (c) T-1055 at the load decision: a package this process never listed is loaded BY PACKAGE ID from inside
+    // the chain — the warm read happens where the decision is made — and the chain row records its own load.
+    const CPKG54 = boot54({ audit: true, auditLoadTargets870: true, modelsPayload: { object: 'list', data: [
+      { id: 'nemotron_asr_f16', loaded: false, task: 'asr', family: 'nemotron_asr' },
+    ] } });
+    const d454 = JSON.parse((await call(CPKG54.api, '/api/deepamp/dispatch_speaker_asr', 'POST',
+      { file_path: WAV54, diar_model: 'qwen3_tts_1_7b_base_q8_0' })).body);
+    await tick(60);
+    const lb54 = loadBodies54(CPKG54.bag);
+    const r454 = rowOf54(JSON.parse((await call(CPKG54.api, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d454.job_id))).body));
+    ok('T-1055: a package the node has installed but this process never listed is loaded BY PACKAGE ID from inside the chain — the decision paid for one listing read',
+      d454.ok === true && !!d454.job_id
+      && lb54.some(function (b) { return b.package_id === 'qwen3_tts_1_7b_base_q8_0'; })
+      && runBodies54(CPKG54.bag, 'diar').some(function (b) { return b.model === 'qwen3_tts_1_7b_base_q8_0'; }),
+      { ok: d454.ok, error: String(d454.error || '').slice(0, 200), load_bodies: lb54.map(function (b) { return b.package_id || null; }) });
+    ok('T-1055: and the chain row records its own load — loaded_for_dispatch and load_via on the row, which the runner never passed before',
+      r454.loaded_for_dispatch === 'qwen3_tts_1_7b_base_q8_0' && r454.load_via === 'package_id',
+      { lfd: r454.loaded_for_dispatch, lv: r454.load_via });
+    CPKG54.bag.release();
+
+    // (d) the invariant kept: when the listing read still answers nothing, the page was paid for once, no
+    // package_id is invented, and the load goes out exactly as before.
+    const CN54 = boot54({ modelsPayload: { object: 'list', data: [] } });
+    const d554 = JSON.parse((await call(CN54.api, '/api/deepamp/dispatch_speaker_asr', 'POST',
+      { file_path: WAV54, diar_model: 'nosuch_pkg1055' })).body);
+    await tick(30);
+    ok('T-1055: a refused or empty listing read leaves the old permissive behaviour — the page was paid for once and no package_id is invented',
+      CN54.bag.shellCalls.some(function (c) { return /--max-filesize/.test(String(c)); })
+      && !loadBodies54(CN54.bag).some(function (b) { return 'package_id' in b; }),
+      { page_reads: CN54.bag.shellCalls.filter(function (c) { return /--max-filesize/.test(String(c)); }).length,
+        bodies: loadBodies54(CN54.bag), ok: d554.ok });
+    CN54.bag.release();
+  }
+
   // ---- T-188: multi-endpoint registry + placement rules -----------------------------
   // `endpoints.tts` / `endpoints.stt` stay EXACTLY what they were (same shape, same
   // routes, same responses). T-188 adds a per-fn REGISTRY of ADDITIONAL endpoints beside
@@ -15321,8 +15453,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248b (d): an unreadable capability page stays PERMISSIVE — the bar cannot refuse from a fact it could not read (fail-open on the decision, fail-closed on the parse)',
       eDead.ok === true && !!eDead.job_id && E.bag.capabilityCalls.length === 1 && E.perf('dispatch_refuse').length === 0,
       { dispatch: eDead, reads: E.bag.capabilityCalls.length });
-    ok('T-248b (d): the hot families pay nothing even with a cold catalog — moss_ttsd_q8 is not in this catalog at all and still dispatches with zero page reads',
-      gQuant.ok === true && G.bag.capabilityCalls.length === 0, { ok: gQuant.ok, reads: G.bag.capabilityCalls.length });
+    ok('T-248b (d): the hot families pay nothing at the BAR even with a cold catalog — moss_ttsd_q8 is not in this catalog at all and still dispatches; the one read it pays is the package decision-s own listing read (T-1055 re-cut 2026-12-13: §5 item 9 names a package load among the doors that pay for those pages, and the bar-s permissiveness is untouched — the dispatch answers ok)',
+      gQuant.ok === true && G.bag.capabilityCalls.length === 1, { ok: gQuant.ok, reads: G.bag.capabilityCalls.length });
 
     // ---- (e) a family only the RECORD knows (model id matched off the record) ----------------
     const F = mk248b();
@@ -20290,14 +20422,16 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const SRC880 = require('fs').readFileSync(LIB, 'utf8');
 
     // (1) The chain resolver, RUN AS ITSELF against an engine-list stub in today's spellings.
-    const resM880 = /function chainModelByFamily663\(fn, family, fallback\) \{[\s\S]*?\n  \}/.exec(SRC880);
-    const res880 = resM880 ? new Function('cachedModels', 'var f = ' + resM880[0] + '; return f;')({
+    // (T-1054 re-cut 2026-12-13, operator word "fix 4 as recommended": the resolver takes a fourth argument,
+    // the endpoint id its own cached list is keyed by; the extraction regex and the stub follow the signature.)
+    const resM880 = /function chainModelByFamily663\(fn, family, fallback, epId\) \{[\s\S]*?\n  \}/.exec(SRC880);
+    const res880 = resM880 ? new Function('cachedModels', 'cachedModelsByEp', 'var f = ' + resM880[0] + '; return f;')({
       stt: [
         { id: 'nemotron-asr', family: 'nemotron_asr', task: 'asr' },
         { id: 'nemotron-3-diar', family: 'nemotron_3_diar', task: 'diar' },
       ],
       tts: [{ id: 'qwen3-tts-1.7b', family: 'qwen3_tts', task: 'tts' }],
-    }) : null;
+    }, {}) : null;
     ok('T-880 (1): the resolver answers a chain family from the engine-list shape — the hyphenated ids the engines really answer — and uses the named fallback only where the family is absent',
       !!res880 && res880('stt', 'nemotron_3_diar', 'FALLBACK') === 'nemotron-3-diar'
       && res880('stt', 'nemotron_asr', 'FALLBACK') === 'nemotron-asr'
@@ -26666,16 +26800,22 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // resolver — one declaration carrying the current engine id as its last-resort value, five resolver mentions
     // (declaration + four default-fed call sites), three of them the diar defaults, zero bare assignments to the
     // old spelling. The marker counts are the T-663 ones, unchanged.)
+    // (T-1054 re-cut 2026-12-13, operator word "fix 4 as recommended": the press-time fact is read TWICE on the
+    // diar side — once to record it on the row, once for the runner-s re-resolution hint — so its count moves 1 to 2.
+    // The asr half now carries the same pair of facts; both mirrors are asserted below. Nothing is weakened.)
     ok('T-663 contract: DIAR_DEFAULT_MODEL663 is defined once, every diar fallback reads it (through the resolver since T-880), the intent of the press rides beside it, and no diar-default model literal survives in the host',
       (SRC663.match(/var DIAR_DEFAULT_MODEL663 = 'nemotron-3-diar';/g) || []).length === 1
       && (SRC663.match(/chainModelByFamily663\(/g) || []).length === 5
       && (SRC663.match(/'nemotron_3_diar', DIAR_DEFAULT_MODEL663\)/g) || []).length === 3
       && (SRC663.match(/= 'nemotron_3_diar'/g) || []).length === 0
       && (SRC663.match(/diar_model_from_default:/g) || []).length === 3
-      && (SRC663.match(/job\.diar_model_from_default === true/g) || []).length === 1
+      && (SRC663.match(/job\.diar_model_from_default === true/g) || []).length === 2
       && (SRC663.match(/j\.diar_model_from_default === true/g) || []).length === 2
       && (SRC663.match(/rec\.diar_model_is_default/g) || []).length === 1
-      && (SRC663.match(/out\.diar_model_is_default = true/g) || []).length === 2,
+      && (SRC663.match(/out\.diar_model_is_default = true/g) || []).length === 2
+      && (SRC663.match(/job\.asr_model_from_default === true/g) || []).length === 2
+      && (SRC663.match(/j\.asr_model_from_default === true/g) || []).length === 2
+      && (SRC663.match(/out\.asr_model_is_default = true/g) || []).length === 2,
       { resolver_mentions: (SRC663.match(/chainModelByFamily663\(/g) || []).length,
         literals: (SRC663.match(/= 'nemotron_3_diar'/g) || []).length,
         intent_carried: (SRC663.match(/diar_model_from_default/g) || []).length,
