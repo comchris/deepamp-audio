@@ -16070,6 +16070,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const bad = await B.verb('prefer_primary', { enabled: 'yes' });
     ok('T-228 (i): POST prefer_primary refuses a non-boolean enabled at the route, names it, and leaves the switch untouched',
       bad.ok === false && /enabled must be true or false/.test(String(bad.error)) && (await B.get('prefer_primary')).prefer_primary === true, bad);
+    // T-1049: the refusal names what it got — a capitalized boolean arrives as a string, and saying which
+    // value and which type lets the caller see its own mistake instead of guessing at it.
+    ok('T-1049: the non-boolean refusal names the received value and its type',
+      /got "yes" \(string\)/.test(String(bad.error)), bad);
     const turnedOff = await B.verb('prefer_primary', { enabled: false });
     const i2 = await B.tts({ text: 'back to the default placement.' });
     await tick(120);
@@ -29008,6 +29012,63 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('T-1046: the get_models package row carries null too — one shape across all three doors',
       pkgU1046.size_bytes === null && pkgU1046.state === 'installed_not_loaded', { row: pkgU1046 });
     C1046.bag.release();
+  }
+
+  // T-1048 (item 277 cleared): the four doors that carried a census size through numOr953's zero default
+  // now carry null where the census measured nothing — the shape endpoint_library rows already carry.
+  {
+    const SIZES1048 = [
+      { id: 'unmeasured_tts_q8_0', installed: true, size_bytes: null, version_state: 'unknown', state: 'ok', message: '',
+        package: { family: 'ttsdemo', root: '/suite/models/Ttsdemo-GGUF', files: [] }, load_target: { model_path: '' } },
+      { id: 'installme_pkg', installed: false, size_bytes: null, version_state: 'unknown', state: 'ok', message: '',
+        package: { family: 'installme_asr', root: '/suite/models/Installme-GGUF', files: ['Installme-GGUF/installme-q8_0.gguf'] },
+        load_target: { model_path: '' } },
+    ];
+    const C1048 = makeCtx({ fastTimers: true, audit: true, healthOk: true, sessSpecSeed952: true,
+      installSeed953: true, modelsPayload: { object: 'list', data: [] }, sizesRows1045: SIZES1048 });
+    mod.apply(C1048.ctx);
+    await tick(30);
+    const api1048 = C1048.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const instA1048 = JSON.parse((await call(api1048, '/api/deepamp/model_install', 'POST', { fn: 'tts', package_id: 'unmeasured_tts_q8_0' })).body);
+    ok('T-1048: the already-installed refusal carries null for a size the census never measured — never a claimed zero',
+      instA1048.ok === false && instA1048.already_installed === true && instA1048.size_bytes === null, instA1048);
+    const states1048 = JSON.parse((await call(api1048, '/api/deepamp/model_states?fn=tts')).body);
+    const rowS1048 = (states1048.packages || []).filter(function (r) { return r.package_id === 'unmeasured_tts_q8_0'; })[0] || {};
+    ok('T-1048: the model_states row for that package carries the same null',
+      states1048.ok === true && rowS1048.size_bytes === null, { row: rowS1048 });
+    const askC1048 = JSON.parse((await call(api1048, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
+    const rowC1048 = JSON.parse((await call(api1048, '/api/deepamp/job_status?job_id=' + askC1048.job_id)).body);
+    ok('T-1048: a running install row carries null as its package size when the census measured nothing',
+      askC1048.ok === true && rowC1048.id === askC1048.job_id && rowC1048.package_bytes === null, { ask: askC1048.ok, id: rowC1048.id, pb: rowC1048.package_bytes });
+    C1048.bag.release();
+  }
+
+  // T-1050: an absence-derived no_voice says what the records name and claims nothing about how a
+  // voice-less job answers — measured on a live family whose record listed no built-ins while its engine
+  // refused every voice-less take; the claim now stays with the records, where it belongs.
+  {
+    const seed1050 = { version: 3, endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' } },
+      counter: 0, playlist: [], voices: {} };
+    // supertonic resolves through the page's own family key and its record lists no built-in voices;
+    // the entry carries no voice_id parameter, so nothing corrects the absence-derived mode away.
+    const X1050 = makeCtx({ fsSeed: { [STATE]: JSON.stringify(seed1050) },
+      capabilityPage: require('fs').readFileSync(path.join(__dirname, 'fixture',
+        't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8'),
+      modelsPayload: { object: 'list', data: [
+        { id: 'supertonic', family: 'supertonic', task: 'tts',
+          params: [{ name: 'temperature', type: 'number', default: 0.3 }] } ] } });
+    mod.apply(X1050.ctx);
+    await tick(30);
+    const api1050 = X1050.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    const a1050 = JSON.parse((await call(api1050, '/api/deepamp/voice_modes?fn=tts&model=supertonic', 'GET')).body);
+    const nv1050 = (a1050.voice_modes || []).filter(function (m) { return m.mode === 'no_voice'; })[0] || {};
+    ok('T-1050: where no record declares how a voice-less job answers, the no_voice mode says so in words and claims nothing',
+      a1050.ok === true && a1050.known === true
+      && /lists no built_in_voices for supertonic/.test(String(nv1050.because))
+      && /not declared by any record this side reads/.test(String(nv1050.because))
+      && !/renders on its own voice/.test(String(nv1050.because)),
+      { answer: a1050 });
+    X1050.bag.release();
   }
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
