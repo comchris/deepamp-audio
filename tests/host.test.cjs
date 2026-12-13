@@ -3876,6 +3876,33 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('nothing dispatched at boot (no speech curl)', !H2.bag.shellCalls.some(function (c) { return /audio\/speech/.test(c); }), H2.bag.shellCalls.length);
   }
   {
+    // T-1053: install rows never count in the job numbers. They keep their playlist face and their one-at-a-time
+    // park outside the pump (§5 item 7); the header counts are the audio jobs' counts, on both views.
+    const seedQ = {
+      version: 2, endpoints: LANE909, counter: 10,
+      playlist: [
+        { id: 'ap-0201', fn: 'tts', kind: 'tts', status: 'queued', model: 'm', text: 'audio one', output_path: `${SUITE_STORE}/tts/ap-0201.wav`, created: 1, queued_at: 1 },
+        { id: 'ap-0202', fn: 'stt', kind: 'model_install', status: 'queued', op: 'install', package_id: 'installme_pkg', created: 2, queued_at: 2 },
+        { id: 'ap-0203', fn: 'stt', kind: 'model_install', status: 'queued', op: 'install', package_id: 'installme_pkg', created: 3, queued_at: 3 },
+      ],
+      queues: { tts: { paused: false }, stt: { paused: false } },
+    };
+    const Q = makeCtx({ fsSeed: { [STATE]: JSON.stringify(seedQ) } });
+    mod.apply(Q.ctx);
+    const apiQ = Q.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(40);
+    const qvQ = JSON.parse((await call(apiQ, '/api/deepamp/queue_status', 'GET')).body);
+    ok('T-1053: the lane-s queued number counts audio rows only — two queued install rows add nothing to it (an install row never enters the audio slots)',
+      qvQ.queues.tts.queued === 1 && qvQ.queues.stt.queued === 0, { tts: qvQ.queues.tts.queued, stt: qvQ.queues.stt.queued });
+    const plQ = JSON.parse((await call(apiQ, '/api/deepamp/playlist_list?page_size=50', 'GET')).body);
+    ok('T-1053: and both install rows are still in the playlist — the fix is the count, not the visibility',
+      plQ.items.filter(function (j) { return j.id === 'ap-0202' || j.id === 'ap-0203'; }).length === 2 && plQ.items.length === 3,
+      { items: plQ.items.length });
+    const machQ = Object.keys(qvQ.machines || {}).reduce(function (s, h) { return s + ((qvQ.machines[h] || {}).queued || 0); }, 0);
+    ok('T-1053: the per-machine view counts them the same way — the machine-s queued number is the audio jobs on it',
+      machQ === 1, { machines: qvQ.machines });
+  }
+  {
     // Trim (cap 200) must protect queued AND running rows.
     const rows = [{ id: 'ap-0001', fn: 'tts', kind: 'tts', status: 'queued', text: 'keep me', output_path: '', created: 1 }];
     for (let i = 2; i <= 200; i++) rows.push({ id: 'ap-0' + String(i).padStart(3, '0'), fn: 'tts', kind: 'tts', status: 'ok', text: 'old' + i, output_path: '', created: i });
