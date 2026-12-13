@@ -63,6 +63,16 @@ below. A document that changes because the thing it describes did not change is 
 6. No debug chrome in a shot: no console overlay, no cursor, no clipped panel, no browser chrome, no test marks.
 7. Audio in a shot is not needed to prove it works; the alt text names what is in the frame and there is no caption,
    and the example in the text is runnable.
+8. Check the playlist for error rows BEFORE any shot is taken. A red `error` row inside the frame is a defect of
+   the round, not of the picture. The operator-s rule of 2026-12-13, verbatim: "add as screenshot rule, check
+   playlist for errors first". The check runs first; what it finds is retired through the panel-s clear (a held
+   action when no panel is open — §5 item 5) or waited out before a frame is chosen, never photographed over.
+9. Every taken picture is read back into context afterwards and checked for private text on screen. The same
+   operator, same day, verbatim: "check for private text on screen for each taken picture by reading into context
+   afterwards". The check-list is `AGENTS.md` §8 item 10-s — machine names or addresses, absolute paths, the
+   account handle, local ids, a credential state, and a person-s utterance (a voice sample-s transcript). A frame
+   carrying any of it is re-shot from different state or not used. The read-back happens for EVERY capture, not
+   a sample, and a picture that was never read back is not counted as taken.
 
 ## 3. Names, and what a new version does
 
