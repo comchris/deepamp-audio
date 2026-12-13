@@ -446,7 +446,12 @@ async function behaviourTests() {
     nearEnd(take, 0.1); await wait(150);
     (m.seen.hosts || [])[2].fire('loadedmetadata');   // RE-POINTED by step 2: this arrival comes by handover, not by the take ending
     await wait(120); m.commit(); await m.shim.flush();
-    check('T-603 interrupt: a fade-in is running on the arriving take before the slider is moved', take.volume < 0.5, { volume: take.volume });
+    // (T-1052 contract change 2026-12-13, re-cut per AGENTS.md §8 item 5 at the standing word to "fully investigate
+    // and fix" what a run finds: the T-1051 matrix came back exit 0 with this suite printing one fail — the "< 0.5"
+    // level threshold raced the real-time ramp, the arriving take reading 0.504 under a 26-suite parallel load. The
+    // pin-s own words are "a fade-in is running", and a fade runs between its start and its target whatever tick
+    // lands on, so the assertion is the bounds now: strictly above zero, strictly below one.)
+    check('T-603 interrupt: a fade-in is running on the arriving take before the slider is moved', take.volume > 0 && take.volume < 1, { volume: take.volume });
     const vol = m.lastMatch(m.byCls('audio-play-vol'));
     if (!vol) throw new Error('the volume slider was not found');
     vol.props.onInput({ target: { value: '0.5' } });
@@ -785,7 +790,9 @@ async function displayTests850() {
   await behaviourTests();
   await displayTests850();
   console.log('=== ' + pass + ' pass, ' + fail + ' fail ===');
-  if (shimThrows()) process.exitCode = 1;
+  // (T-1052, 2026-12-13: this suite printed its fails and exited 0 — a red hidden behind the runner-s exit code is
+  // the shape AGENTS.md §9 item 6 was measured against. A check failure now reaches the exit code like every other suite-s.)
+  if (shimThrows() || fail > 0) process.exitCode = 1;
   function shimThrows() { return false; }
 }()).catch(function (e) {
   console.log('  THREW  ' + (e && e.message));

@@ -14389,6 +14389,22 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-252: a 200 that wrote an empty file answers "served page arrived empty (0 bytes on disk)" — not a parser complaint',
       e252.body.source === 'unknown' && e252.body.reason === 'served page arrived empty (0 bytes on disk)' && Object.keys(e252.body.families || {}).length === 0,
       { reason: e252.body.reason });
+    // T-1051 (operator word 2026-12-13): the engine-s own idle state — an exact empty model list — is the honest zero-model record, not a too-small page.
+    const G1051 = mk252({ capabilityPage: '{"object":"list","data":[]}' });
+    const g1051 = await cap252(G1051);
+    ok('T-1051: the exact empty-list envelope is accepted under the floor as the honest zero-model record — permissive, families empty, and the reason says the list is empty rather than blaming the page',
+      g1051.body.source === 'unknown' && !/too small/.test(String(g1051.body.reason)) && /lists no models right now/.test(String(g1051.body.reason)) && Object.keys(g1051.body.families || {}).length === 0,
+      { reason: g1051.body.reason });
+    const G2051 = mk252({ capabilityPage: '{"object":"list","data":[{}]}' });   // two bytes over the envelope — resembles it, is not it
+    const g2051 = await cap252(G2051);
+    ok('T-1051: a body that only resembles the envelope keeps the floor rejection — the exception is the exact string, not a shape',
+      g2051.body.source === 'unknown' && /too small to be a real engine page/.test(String(g2051.body.reason)),
+      { reason: g2051.body.reason });
+    const G3051 = mk252({ capabilityPage: ' {"object":"list","data":[]} \n' });
+    const g3051 = await cap252(G3051);
+    ok('T-1051: the envelope with surrounding whitespace is still the honest idle answer — the trim reads the engine-s bytes, not the seam-s',
+      !/too small/.test(String(g3051.body.reason)) && /lists no models right now/.test(String(g3051.body.reason)),
+      { reason: g3051.body.reason });
     const F252 = mk252({ capabilityPage: 'x'.repeat(5 * 1024 * 1024), capabilityNoMaxFilesizeEmu: true });
     const f252 = await cap252(F252);
     ok('T-252: a page bigger than the 4 MiB cap ON DISK is UNKNOWN naming the cap, even when curl did not abort it (the guard reads the file, not just the exit code)',
