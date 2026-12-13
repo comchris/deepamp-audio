@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DEEPAMP audio lane",
+    "description": "The browser audio panel and the host half behind it: places speech takes, multi-voice scenes and transcriptions on an audio.cpp engine running multiple models on demand — local or remote as the setup has it — and carries the voice registry, the audio store and each lane's queue."
+  }
+}

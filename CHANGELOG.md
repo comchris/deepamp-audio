@@ -188,6 +188,30 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
+## `TODOS.md` item 119 closed on the wording the operator approved (T-1057) (2026-12-13 — decision and measurement)
+
+1. **`TODOS.md` item 119 — CLOSED at the operator-s word** ("go ahead", 2026-12-13, given on the
+   decision named in the session: this line-s proposed wording). The line stayed small on purpose: a root
+   `locale/en.json` carrying `meta.title` and `meta.description` — capability wording, not the README
+   prose — so the Plugin Manager row for the host entry is recognisable and the detail page still renders
+   the README. The line required the wording be proposed before anything was written; it was (title
+   "DEEPAMP audio lane"; a 279-character description naming the panel, the host half, the engine shape and
+   the store-and-queue carry), quoted twice in the session, and the word came on 2026-12-13.
+2. **Built and pinned.** `locale/en.json` (new file), the `./locale/*.json` exports line in
+   `package.json`, and two shape-only pins in `tests/host.test.cjs` — the locale file carries a non-empty
+   title and a description over 40 characters, and the exports map carries a key matching `./locale/` —
+   plus `locale` added to the T-936 second-identity scan list. Shape-only so the wording can still change
+   without re-cutting a pin. Measured before: the host row fell back to the scoped package name and the
+   manifest sentence (the defect the item-111 cross-reference found — `dsh-doc/references/host-plugin.md:25-60`:
+   the manager reads meta fields from the exported locale JSON without activating the plugin, and missing
+   fields fall back to package.json). After: both fields exist and are pinned present. Host suite at build:
+   **3 016 pass, 0 fail** (two new); full matrix re-run: **26 suites, exit 0**. Pre-change copies in
+   `scratch/` named after the change and timestamp.
+3. **State: BUILT.** The Plugin Manager page shows the row at the next harness restart — this process
+   started 2026-12-13 06:47 UTC, before the locale file was written; the rendered display is the
+   operator-s to confirm (no browser control from this side). The tool row and the icon were already
+   correct and are untouched.
+
 ## `TODOS.md` item 186 closed on its re-measurement, and a new card built below it (T-1056) (2026-12-13 — decisions and a measurement)
 
 1. **`TODOS.md` item 186 — CLOSED at the operator-s word** ("test, verify, close, move to changelog", 2026-12-13). The re-measurement ran on the restarted lane in two halves. The dispatch-side half was live-proven earlier the same day: ap-0922, a chain the press named no models for, ran both halves on the node-s own current ids with the re-resolved flags true (cards T-1054/T-1055 below). The residual half — rows on a non-primary slot answering family/quant empty — was measured live: ap-0924 (a tiny take pinned to the Vulkan tts slot, every cache cold) kept all three provenance fields empty **by design** ("fields stay empty rather than guessing" — a dispatch pays no listing read, section 5 item 9); ap-0925 (the same pin after catalog doors and a CPU-node read had warmed caches) still lost quant and model_path, because the dispatch-time stamp reads the lane-wide list — whichever read landed last owns it — and family came back only through the T-1034 census fill, which the row-s own note names. The healthy contrast on the CPU node (ap-0910: family `moss_ttsd`, quant `q8_0`, full model path), plus the Vulkan slot-s own rich engine answer (family and full path ride its entry), located the gap exactly: the aimed endpoint-s record layer that T-1054 built was not what the stamp consulted. The fix is the card below — **T-1056**: the aimed endpoint-s own record answers first. Built, pinned (two new assertions), host suite green at build; live on the next harness restart, where one pinned take on a warm non-primary slot is the re-measurement. The tracker line is trimmed to a pointer; LOCALHOSTS carries the probe rows and log pointers.

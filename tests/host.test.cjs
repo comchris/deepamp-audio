@@ -28725,7 +28725,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const seen936 = {};
     let scanned936 = 0;
     ['package.json', 'cordis.patch.yml', 'README.md', 'AGENTS.md'].concat(
-      ['lib', 'tools', 'docs', 'examples', 'scripts'].reduce(function (acc936, d936) {
+      ['lib', 'tools', 'docs', 'examples', 'scripts', 'locale'].reduce(function (acc936, d936) {
         const abs936 = path.join(ROOT936, d936);
         if (fs936.existsSync(abs936)) fs936.readdirSync(abs936).forEach(function (f936) {
           if (/\.(md|js|cjs|py|sh|json|csv|yml)$/.test(f936)) acc936.push(d936 + '/' + f936);
@@ -28744,6 +28744,23 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('T-936 no second identity: the only package name in the files the mount reads is the manifest one, and the name this package left behind appears in none of them',
       scanned936 >= 20 && Object.keys(seen936).length === 1 && Object.keys(seen936)[0] === name936,
       { scanned: scanned936, scopes: seen936 });
+  }
+
+  // ---- T-1057 (item 119): the bundle-s own inventory row carries a title and a capability description —
+  // the Plugin Manager reads meta.title/meta.description from the EXPORTED locale JSON, so both halves are
+  // pinned: the file with non-empty fields, and the export entry that puts it in reach without activating.
+  {
+    const ROOT57 = path.join(__dirname, '..');
+    const fs57 = require('fs');
+    const pkg57 = JSON.parse(fs57.readFileSync(path.join(ROOT57, 'package.json'), 'utf8'));
+    const loc57 = JSON.parse(fs57.readFileSync(path.join(ROOT57, 'locale', 'en.json'), 'utf8'));
+    ok('T-1057 the root locale carries a title and a capability description of its own — the inventory row is recognisable instead of falling back to the package name',
+      typeof (loc57.meta || {}).title === 'string' && loc57.meta.title.length > 0
+      && typeof (loc57.meta || {}).description === 'string' && loc57.meta.description.length > 40,
+      { title: (loc57.meta || {}).title });
+    ok('T-1057 the locale file is EXPORTED — Plugin Manager and Settings read it without activating the plugin, so an unexported copy stays invisible to the page',
+      Object.keys(pkg57.exports || {}).some(function (k57) { return /^\.\/locale\//.test(k57); }),
+      { keys: Object.keys(pkg57.exports || {}).filter(function (k57) { return /locale/.test(k57); }) });
   }
 
   // ---------------------------------------------------------------- T-934 (2026-11-27): a document pointer never leaves the package.

@@ -25,6 +25,7 @@
     "./client": "./lib/client.js",
     "./tools": "./tools/index.js",
     "./tools/locale/en.json": "./tools/locale/en.json",
+    "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./tools/icon": "./icon.svg",
     "./cordis.patch.yml": "./cordis.patch.yml",
