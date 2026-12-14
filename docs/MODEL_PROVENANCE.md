@@ -61,8 +61,8 @@ The audio.cpp WebUI downloader is the authority on what a model *should* be:
   (file lists + `download` source). The GGUF quants all resolve to the HF repo
   **`audio-cpp/audio.cpp-gguf`** @ `main`. **Where this plugin reads them (since `CHANGELOG.md` T-986,
   2026-12-01): from the page each endpoint serves for itself, inlined in it — no local copy of that directory
-  is kept or read unless `specs_dir` declares one, and the census of what a node actually offers is the
-  `package-sizes` answer above.**
+  is kept or read at all (`CHANGELOG.md` T-1061 retired `specs_dir` on 2026-12-14), and the census
+  of what a node actually offers is the `package-sizes` answer above.**
 - `POST /v1/ui/models/install {"id": <pkg>, "overwrite": true}` → the remote engine
   re-fetches the official file into the models-root (`/mnt/llama/audio.cpp`) and
   writes the install manifest. This is the sanctioned "let audio.cpp handle the file"

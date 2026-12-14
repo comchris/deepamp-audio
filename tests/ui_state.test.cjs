@@ -2470,22 +2470,21 @@ let shim_rt = null;
   const mk967 = function (d) {
     return (0, eval)('(function (pkgView961, pkgKey961, pkOpen961) { ' + a967 + ' return pkgSummary963; })')({ 'tts|primary': d }, function () { return 'tts|primary'; }, {});
   };
-  const sumBounded967 = mk967({ ok: true, totals: { installed: 88, configured: 12, loaded: 1 }, packages: new Array(24).fill({ configured: true, loaded: false }), bounded: { dropped: 64 } })('tts', 'primary');
-  const sumPlain967 = mk967({ ok: true, totals: { installed: 19, configured: 6, loaded: 0 }, packages: new Array(19).fill({ configured: true, loaded: false }) })('tts', 'primary');
-  const sumOld967 = mk967({ ok: true, packages: [{ configured: true, loaded: false }, { configured: false, loaded: false }] })('tts', 'primary');
-  // Re-cut 2026-12-03 (TODOS 229 contract change, the operator-s word: "shorten to 'models: 25 pkg, 24 listed'").
-  // The config count left the line; what the line still owes, exactly as T-967 ruled, is the engine-s count and,
-  // when the array was cut, how much of it is on screen.
-  check('T-967, re-cut by TODOS 229: a cut census prints the engine-s count and says how much is listed - the preview length is never the number',
-    /^models: 88 pkg, 24 listed \u00B7 1 loaded$/.test(sumBounded967.text), sumBounded967.text);
-  check('T-967, re-cut by TODOS 229: a census that fits prints its own totals with no cut clause',
-    /^models: 19 pkg$/.test(sumPlain967.text), sumPlain967.text);
-  check('T-967, re-cut by TODOS 229: an answer that carries no totals falls back to the array it did carry (an older host answer still reads)',
-    /^models: 2 pkg$/.test(sumOld967.text), sumOld967.text);
-  check('T-967 source: the host counts the totals over the whole census and bounds only the array',
-    /totals967\.installed \+= 1/.test(SRC967LIB) && /if \(rows961\.length >= 40\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
-    && /totals: totals967,/.test(SRC967LIB),
-    [ /totals967\.installed \+= 1/.test(SRC967LIB), /totals: totals967,/.test(SRC967LIB) ]);
+  const sumBounded967 = mk967({ ok: true, totals: { packages: 88, resident: 1 }, packages: new Array(24).fill({ loaded: false }), bounded: { dropped: 64 } })('tts', 'primary');
+  const sumPlain967 = mk967({ ok: true, totals: { packages: 19 }, packages: new Array(19).fill({ loaded: false }) })('tts', 'primary');
+  const sumOld967 = mk967({ ok: true, packages: [{ loaded: false }, { loaded: false }] })('tts', 'primary');
+  // T-967 ruled the number is the engine-s census count, never the cut array-s length; T-1061 (design §3) moved
+  // the word to `packages:` and the two numbers to totals.packages / totals.resident, both off the census.
+  check('T-967, re-cut by TODOS 229 and T-1061 (design §3): a cut census prints the engine-s count and says how much is listed - the preview length is never the number',
+    /^packages: 88, 24 listed \u00B7 1 loaded$/.test(sumBounded967.text), sumBounded967.text);
+  check('T-967, re-cut by TODOS 229 and T-1061 (design §3): a census that fits prints its own totals with no cut clause',
+    /^packages: 19$/.test(sumPlain967.text), sumPlain967.text);
+  check('T-967, re-cut by TODOS 229 and T-1061 (design §3): an answer that carries no totals falls back to the array it did carry (an older host answer still reads)',
+    /^packages: 2$/.test(sumOld967.text), sumOld967.text);
+  check('T-967 source (re-cut by T-1061): the host counts the totals over the whole census and bounds only the array',
+    /function countHoldings993/.test(SRC967LIB) && /if \(rows961\.length >= AVAILABILITY_ROWS_MAX993\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
+    && /totals: \{ packages: hold961\.packages, resident: hold961\.resident \}/.test(SRC967LIB),
+    [ /function countHoldings993/.test(SRC967LIB), /totals: \{ packages: hold961\.packages/.test(SRC967LIB) ]);
   // T-971 (2026-11-30, the operator's ruling: "I think we should expose the settings like the others. marked as
   // security relevant and offering the \"*\" wildcard in red as allow all"). The origin door is a Settings row now:
   // read on opening the section, written only with the host's confirm word, and the wildcard is the red one.
@@ -3925,7 +3924,7 @@ let shim_rt = null;
   // now enable-disable / models (4 x 2). The pause count is asserted as ZERO on purpose: the claim is that
   // the panel has no way to send endpoint_pause from a row at all, and that only holds if the control is
   // really gone rather than hidden.
-  check('T-204/U-7 + T-655 (T-963 contract change: the row\u2019s read control became the section\u2019s, and the row gained a models button and an open webui button): every row carries the same verbs - enable/disable plus the two named controls (4 rows x 2 and 4 x 2), and no row carries a pause verb (4 x 0)',
+  check('T-204/U-7 + T-655 (T-963 contract change: the row\u2019s read control became the section\u2019s, and the row gained a models button and an open webui button): every row carries the same verbs - enable/disable plus the two named controls (4 rows x 2 and 4 x 2), and no row carries a pause verb (4 x 0); re-cut by T-1061: the package read is labelled `packages:` now',
     // T-311 (user 2026-10-13) SCOPE, same exclusion as the T-199/U-7 check above: the two lane chips carry
     // the words pause/resume now, and they are excluded BY CLASS, named, so the endpoint-row count is still
     // zero and still means what it says. endpoint_pause itself is unreachable, which the wire checks prove.
@@ -3939,10 +3938,10 @@ let shim_rt = null;
     // as buttons, and the per-endpoint read consolidated into the section's one control): every row carries the
     // package read and the webui control. The count moves 4 -> 8 because the row gained a named control and lost
     // its private read; no row of either lane is an exception.
-    && t204_btnLbl(t204_r, /^(models:.*)$/).length === 4
+    && t204_btnLbl(t204_r, /^(packages:.*)$/).length === 4
     && t204_btnLbl(t204_r, /^open webui$/).length === 4,
     [t204_btnLbl(t204_r, /^(pause|resume)$/).length, t204_btnLbl(t204_r, /^(enabled|disabled)$/).length,
-     t204_btnLbl(t204_r, /^(models:.*)$/).length + t204_btnLbl(t204_r, /^open webui$/).length]);
+     t204_btnLbl(t204_r, /^(packages:.*)$/).length + t204_btnLbl(t204_r, /^open webui$/).length]);
   // T-921 CONTRACT CHANGE (2026-11-25): the batch control is off every row, on both lanes.
   check('T-204 (T-921): no row of either lane carries a batch control',
     t204_btnLbl(t204_r, /^batch (on|off)$/).length === 0, t204_btnLbl(t204_r, /^batch (on|off)$/).map(ownText));
@@ -5917,7 +5916,7 @@ let shim_rt = null;
       // T-963 (2026-11-29): that read left the row for the section, and the row carries the package read
       // (labelled from its own answer) and `open webui`, so the shape rule asks for those two.
       const missing = ['open webui'].filter(function (v) { return c.indexOf(v) < 0; })
-        .concat(c.some(function (v) { return /^models:/.test(v); }) ? [] : ['models:']);
+        .concat(c.some(function (v) { return /^packages:/.test(v); }) ? [] : ['packages:']);
       const states = c.filter(function (v) { return v === 'enabled' || v === 'disabled' || v === 'paused'; });
       if (states.length !== 1) { t235_shape = false; t235_why.push(g.fn + ' row state words: ' + states.join(',')); }
       if (missing.length) { t235_shape = false; t235_why.push(g.fn + ' row ' + i + ' lacks ' + missing.join(',')); }
@@ -5938,7 +5937,7 @@ let shim_rt = null;
     const batch = ctrls.map(function (c) { return c.filter(function (x) { return /^batch /.test(x); }).length; });
     if (!batch.every(function (n) { return n === want; })) { t235_shape = false; t235_why.push(g.fn + ' batch per row: ' + batch.join(',')); }
   });
-  check('T-235: every endpoint row of a group carries the same control set (pause / disable / models on all five); the primary row keeps clear and gets no remove, every registered row keeps remove AND set as primary and gets no clear',
+  check('T-235, re-cut by T-1061 (the package read is labelled `packages:` now): every endpoint row of a group carries the same control set (disable / open webui / packages on all five); the primary row keeps clear and gets no remove, every registered row keeps remove AND set as primary and gets no clear',
     t235_shape, t235_why);
   // T-597 RE-POINTED 2026-10-20: a group of five rows (three tts, two stt) still renders five rows in registration
   // order with the primary first in each group — the numbering and the order are the contract, and they did not
@@ -7065,9 +7064,7 @@ let shim_rt = null;
     const t243_chips = function (list) { return t204_byClass(list, 'audio-play-ep-models').map(ownText); };
     const t243_ages = function (list) { return t204_byClass(list, 'audio-play-ep-age').map(ownText); };
     const t243_ageEls = function (list) { return t204_byClass(list, 'audio-play-ep-age'); };
-    // T-963 CONTRACT CHANGE (2026-11-29): the row's read control left for the section's ONE read control, and
-    // the row's own control is now the package read, labelled from its answer (`models: N pkg C cfg`).
-    const t243_modelsBtns = function (list) { return t204_byClass(list, 'audio-play-ep-ctl').filter(function (b) { return /^models:/.test(ownText(b)); }); };
+    // (T-1061 2026-12-14: the row's unused `models:`-filter helper left with the word — the read label is `packages:` now.)
     const t243_refresh963 = function (list) { return (list || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'refresh endpoints'; }); };
 
     // (a) a T-243 host: the tts primary HAS an answer, the stt primary has NEVER been read
@@ -9166,9 +9163,9 @@ check('T-388 source: the navigation controls open the window with the same calls
     // T-963 contract change: the read left the row, and the distinction these words carry - asked and answered
     // "nothing loaded" versus never asked - now rides the row's package control, which is the control that
     // prints what the last read said.
-    const readsT727 = (r498b || []).filter(function (b) { return b.type === 'button' && /^models:/.test(ownText(b)); });
+    const readsT727 = (r498b || []).filter(function (b) { return b.type === 'button' && /^packages:/.test(ownText(b)); });
     const saidT727 = readsT727.filter(function (b) { return /reported nothing loaded on the last read/.test(tip498(b)); });
-    check('T-498 / T-727 CONTRACT CHANGE (re-cut by T-963: the words moved again, onto the control that prints the read): an engine that was ASKED and answered "nothing loaded" is still told apart from one that was never asked, and no bare unload control is built for either case',
+    check('T-498 / T-727 CONTRACT CHANGE (re-cut by T-963: the words moved again, onto the control that prints the read): an engine that was ASKED and answered "nothing loaded" is still told apart from one that was never asked, and no bare unload control is built for either case; re-cut by T-1061: the control is labelled `packages:` now',
       !unBare498 && readsT727.length >= 1 && saidT727.length === 1
       && /no model on this engine to evict/.test(tip498(saidT727[0]))
       && /carries no unload control/.test(tip498(saidT727[0])), tip498(saidT727[0]).slice(0, 260));

@@ -6,7 +6,7 @@ configured-models layer and the local specs index out, align packages/models/qua
 rework the endpoint registry so a machine is a **host** that carries numbered **endpoints** (e-x), each able to
 offer one or more lanes. It is the entry point a coding session is pointed at; the coding workflow itself is
 `docs/PROMPT_CODING.md` and the rules are `AGENTS.md`. Written 2026-12-14 at the operator's direction to
-"break the circle of mixing up the counts across endpoints and listings finally and fully". **Status: DESIGN — rulings folded in 2026-12-14 (section 11), targets v0.1.1; nothing is built, and the coding starts in a fresh session pointed at this file.** Machine names, addresses and
+"break the circle of mixing up the counts across endpoints and listings finally and fully". **Status: PHASE A IMPLEMENTED 2026-12-14 (`CHANGELOG.md` T-1061) — rulings folded in section 11, targets v0.1.1. The §7.1 Phase A host steps (one-number counts, configured-layer removal, specs retirement, naming, client pass) are built in-session; every line citation below is PRE-implementation and has shifted since. Phase B (the endpoint overhaul — sections 4 and the rest of 7) is NOT started and starts only after Phase A verifies clean against the suites.** Machine names, addresses and
 local paths are deliberately absent (AGENTS.md §8.10); they live in `LOCALHOSTS.md`.
 
 This document unifies the open work that touches the same surfaces across the version targets, so the overhaul is

@@ -145,7 +145,8 @@ The direction set 2026-12-14:
 5. AGENTS.md is updated only AFTER the code is consolidated, and then it explains the optimised
    shape - how the agent reads one number from one place, with limited code exposure.
 
-Until the rework lands, name the source of every count you read: `models_raw` is the engine's
-`/v1/models` list (configured rows plus packages loaded by id since boot), `packages_installed` is
-the node's census. Never pass one off as the other, and never print a package count under the word
-"models".
+**Phase A of that direction is BUILT 2026-12-14 (`CHANGELOG.md` T-1061; status in
+`docs/DESIGN_PACKAGE_ENDPOINT_OVERHAUL.md`).** One count per endpoint answers from the node's
+census — `packages`, with `resident` beside it as its own fact — the configured layer is retired,
+and the panel-s row read is labelled `packages:`. Name the source of every count you read and
+never pass one off as the other; Phase B (the endpoint overhaul) is not started.

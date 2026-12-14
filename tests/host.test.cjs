@@ -1713,10 +1713,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // ---- fresh instance: defaults + routing + validation ------------------------
   console.log('--- routing, validation, dispatch ---');
   const A = makeCtx({ audit: true });
-  // T-986 (2026-12-01) contract change: the source carries no home-shaped fallback any more, so the directory
-  // read this block pins is exercised the only way it still can be — by declaration. A declared specs_dir stays
-  // a consulted fallback; the capability, category and package facts now come from each endpoint's own page.
-  mod.apply(A.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs` });
+  // T-1061 (2026-12-14) contract change, design §6: the local specs index is retired — a declaration does
+  // nothing here but hear what happened to it in the boot audit, pinned in the T-716 f block below.
+  mod.apply(A.ctx);
   const api = A.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler;
   const audio = A.bag.registered.find(function (r) { return r.path === '/deepamp'; }).handler;
   let r;
@@ -1737,19 +1736,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('GET playlist_list -> empty items array', r.code === 200 && JSON.parse(r.body).items.length === 0, r.body);
   r = await call(api, '/api/deepamp/get_models?fn=tts', 'GET');
   ok('GET get_models -> parsed list', JSON.parse(r.body).models[0].id === 'qwen3-tts', r.body);
-  // models_audit (2026-09-20, REPPOINTED 2026-10-25 by T-641): the shelf half used to be a local `find` over
-  // /mnt/llama/audio.cpp. That mount is NOT on this host (AGENTS.md says so; measured again 2026-10-25), so the
-  // scan answered "the engine store was not listable from here" on every call and the answer called that an
-  // audit. It is now each engine's OWN census (GET /v1/ui/models-root + GET /v1/ui/models/package-sizes) joined
-  // to the lane's own configured rows. The mocks above answer both engine routes in the shape measured on
-  // cpu1.test and cpu2.test on 2026-10-25.
-  await call(api, '/api/deepamp/get_models?fn=tts', 'GET'); // seed rawModels paths (the config side of the join)
+  // models_audit (re-cut by T-1061 contract change, design §3/§6): each engine-s OWN census and nothing
+  // else — the local scan was removed 2026-10-25 (T-641), and the configured-side join and the local
+  // specs index are retired. The mocks above answer both engine routes in their measured shape.
   r = await call(api, '/api/deepamp/models_audit', 'GET');
   const aud = JSON.parse(r.body);
   const ttsEnd = (aud.endpoints || [])[0] || {};
   ok('models_audit -> ok, and it says what it read (engine census per endpoint, not a local scan)',
     aud.ok === true && /package census/.test(String(aud.source)) && /removed 2026-10-25/.test(String(aud.local_store_scan))
-    && aud.endpoints_total === 2 && aud.endpoints_failed === 0 && aud.catalog_files >= 1, r.body);
+    && aud.endpoints_total === 2 && aud.endpoints_failed === 0
+    && aud.census_covers_packages_only === true && /PACKAGES it can name/.test(String(aud.census_note)), r.body);
   // T-806 (2026-11-12): `ok` answers "did this audit run", and what the audit FOUND is named on its own
   // lines. Until this card a store where no engine reported an installed package made `ok` false — a working
   // pair of engines over an empty store was reported as a failed audit. This fixture has packages installed,
@@ -1775,63 +1771,41 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && ttsEnd.version_states.up_to_date === 2 && ttsEnd.version_states.update_available === 1
     && ttsEnd.version_states.unknown === 1 && ttsEnd.version_states.not_installed === 3
     && ttsEnd.row_states.ok === 5 && ttsEnd.row_states.gated === 1 && ttsEnd.row_states.error === 1, ttsEnd);
-  ok('T-641: a package the downloader catalog does not know is named as rogue — the file-level claim, kept at package level',
-    ttsEnd.rogue_packages.length === 1 && ttsEnd.rogue_packages[0] === 'rogue_shelf_pkg'
-    && ttsEnd.catalog_claims_ok === true && ttsEnd.installed_dirs_without_catalog_entry.length === 1, ttsEnd);
-  ok('T-641: installed vs configured is a PATH join, both directions named — the 6-stem case this card is about',
-    ttsEnd.installed_not_configured.length === 1 && ttsEnd.installed_not_configured[0].dir === 'Update-GGUF'
-    && ttsEnd.installed_not_configured[0].packages[0] === 'update_pkg'
-    && ttsEnd.configured_not_installed.length === 2 && ttsEnd.configured_not_installed[0].dir === 'Mira-TTS-GGUF'
-    && ttsEnd.configured_total === 4 && ttsEnd.configured_dirs === 4, ttsEnd);
-  // T-641 fix (2026-10-25 09:4x Berlin, from the operator's word "do 3 - investigate, it might be from our old
-  // manual downloads"): the join keyed a configured path by its FIRST path component. The real catalog installs
-  // into nested directories — `PocketTTS-GGUF/english` — so an installed package that the lane config plainly
-  // names came out as installed-but-not-configured AND its directory came out as configured-with-no-package, a
-  // false pair about two files that are on the shelf. A path now matches the LONGEST catalog directory under it.
-  ok('T-641 fix: a NESTED target_directory is one directory, not a first component — no false row in either direction',
-    ttsEnd.installed_not_configured.every(function (x) { return x.dir !== 'Nested-TTS-GGUF/english'; })
-    && ttsEnd.configured_not_installed.every(function (x) { return x.dir !== 'Nested-TTS-GGUF/english'; })
-    && ttsEnd.configured_not_installed.every(function (x) { return x.dir !== 'Nested-TTS-GGUF'; }),
-    { installed_not_configured: ttsEnd.installed_not_configured, configured_not_installed: ttsEnd.configured_not_installed });
-  // The other half of that live read: cpu1.test lists the model `kitten_tts2` at
-  // /mnt/llama/audio.cpp/kitten-tts2/kitten-tts2-native-q8-multilingual.gguf (3 282 123 776 bytes, owner the-operator-account,
-  // dated Oct 14 on the node) and NO catalog package installs into that directory. The census cannot see it — it
-  // only knows packages — so the join has to say which configured directory the catalog has no entry for.
-  ok('T-641 fix: a configured directory the catalog has no package for is named as such, not as a missing download',
-    ttsEnd.configured_not_installed.length === 2
-    && ttsEnd.configured_not_installed[0].in_engine_catalog === true
-    && ttsEnd.configured_not_installed[1].dir === 'Other-GGUF' && ttsEnd.configured_not_installed[1].in_engine_catalog === false
-    && ttsEnd.configured_not_installed[1].models[0] === 'orphan-tts'
-    && JSON.stringify(ttsEnd.configured_dirs_without_catalog_entry) === '["Other-GGUF"]', ttsEnd.configured_not_installed);
-  // T-319 (2026-10-16): the audit says WHERE the catalog came from. That half is unchanged by the repoint.
-  ok('T-319: models_audit names the directory it read, the commit that tree is at, and how many spec files it saw',
-    aud.specs_source === `${SUITE_HOME}/gits/audio.cpp/model_specs` && aud.specs_source_commit === 'v0.9.1-1-g650b6370'
-    && aud.specs_files === 5 && aud.specs_read_ok === true && aud.catalog_readable === true
-    && aud.catalog_packages === 4 && aud.mismatches_are_claims === true, r.body);
+  // T-1061 (2026-12-14) contract change, design §3: the configured layer is retired — there is no catalog
+  // for a package to be rogue against. The census still names it; what the answer may not do is claim anything.
+  ok('T-641, re-cut by T-1061 contract change: a package the engine-s census names is installed — no catalog exists to accuse it against, so the row carries no load handle and the answer claims nothing',
+    (ttsEnd.installed || []).some(function (x) { return x.id === 'rogue_shelf_pkg' && x.size_bytes === 2048 && x.model_path === ''; })
+    && ttsEnd.rogue_packages === undefined && ttsEnd.catalog_claims_ok === undefined, ttsEnd);
+  ok('T-641, re-cut by T-1061 contract change (design §3, the configured layer retired): the answer is the census alone — no configured-side field survives, and every installed row carries its load handle',
+    ttsEnd.configured_not_installed === undefined && ttsEnd.installed_not_configured === undefined
+    && ttsEnd.configured_total === undefined && ttsEnd.census_covers_packages_only === true
+    && (ttsEnd.installed || []).map(function (x) { return x.id; }).sort().join(',') === 'nested_tts_q8_0,qwen3_tts_1_7b_base_q8_0,rogue_shelf_pkg,update_pkg'
+    && /load_model \{fn, package_id, endpoint_id\}/.test(String(ttsEnd.load_note)), ttsEnd);
+  // T-1061 (2026-12-14) contract change, design §3: the directory join is retired with the configured layer.
+  // What it named in both directions — nested targets, orphan directories, the dirs-without-an-entry list — is
+  // gone; the answer keys packages by their own id and says nothing about any directory.
+  ok('T-641 fix, re-cut by T-1061 contract change: no directory-join field rides any answer — the census names packages, not directories',
+    ttsEnd.installed_not_configured === undefined && ttsEnd.configured_not_installed === undefined
+    && ttsEnd.configured_dirs_without_catalog_entry === undefined
+    && (ttsEnd.installed || []).every(function (x) { return !('dir' in x); }), ttsEnd);
+  // T-1061 (2026-12-14) contract change, design §6: the audit reads no local copy — every local-read field is
+  // gone with the index, and what it says about the census is on its own lines below.
+  ok('T-319, re-cut by T-1061 contract change: models_audit names no local copy and reads nothing local — every local-read field is gone',
+    aud.specs_source === undefined && aud.specs_source_commit === undefined && aud.specs_files === undefined
+    && aud.specs_read_ok === undefined && aud.catalog_readable === undefined && aud.catalog_packages === undefined
+    && aud.mismatches_are_claims === undefined, r.body);
   ok('T-641: the answer says plainly that the census covers PACKAGES, so a zero is not a clean store',
     aud.census_covers_packages_only === true && /invisible to it/.test(String(aud.census_note))
     && ttsEnd.census_covers_packages_only === true, { note: aud.census_note });
-  // Re-based 2026-11-03 for T-716: the fallback list is now the tail of a `.concat`, because a declared
-  // `specs_dir` is prepended by the Config layer. The card this pin belongs to is unchanged — the real
-  // checkout is still first when nothing is declared, and the dead name is still only a fallback. The
-  // declared-first half is pinned by the T-716 case (f) below, which reads the probe's own shell calls.
-  // Re-cut 2026-11-13 as a (T-828 contract change): the two candidates are no longer literals, they are the
-  // same two paths derived from the home this process was started in, which is what the operator's word asked
-  // for — "no local hardcose, no absolute path". The ORDER promise, the declared-first prefix and the dead
-  // name being the fallback are all still measured; what is added is that the source names no machine.
-  ok('T-319 source (re-cut as a T-986 contract change): the candidate list carries ONLY a declared directory — no home-shaped guess is left in the source, the dead name is gone, and no machine is named',
+  // T-1061 (2026-12-14) contract change, design §6: the candidate list is retired with the index — the source
+  // carries no local specs machinery at all, and names no machine.
+  ok('T-319 source (re-cut as a T-1061 contract change): the source carries no local-candidate machinery — no declared-or-guessed directory, no home-shaped guess, no machine named',
     (function () {
       const src319 = require('fs').readFileSync(LIB, 'utf8');
-      const declared319 = (src319.match(/var SPECS_DIR_CANDIDATES319 = SPECS_DECLARED716 \? \[SPECS_DECLARED716\] : \[\];/) || [''])[0];
-      return declared319 !== ''
-        && (src319.match(/SPECS_DECLARED716 \? \[SPECS_DECLARED716\]/g) || []).length === 1
+      return !/SPECS_DIR_CANDIDATES319/.test(src319) && !/SPECS_DECLARED716 \? \[/.test(src319)
         && !/HOME_ROOT716D \+ '\/gits\//.test(src319)
-        && !/gits\/(audio\.cpp|audio-cpp)\/model_specs/.test(src319)
         && !new RegExp("" + SUITE_RE(SUITE_HOME) + "/gits").test(src319);
-    })(), { note: 'read out of the source. T-986 removed the two home-derived candidates outright, so what is '
-      + 'pinned is the promise the card made: a local copy is consulted only where it was declared, and the '
-      + 'source names no path outside the package and no machine. The page read each endpoint answers for '
-      + 'itself is pinned by the T-986 checks beside this one.' });
+    })());
 
   // T-828 (2026-11-13, the operator's words: "Make sure the \"user config\" files get auto created by the
   // plugin if missing with blank data - no local hardcose, no absolute path ..."). Measured before the change:
@@ -1892,49 +1866,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     })(), { note: 'the grouping key is the engine answer' });
   CDIV643.bag.release();
 
-  // T-644 (2026-10-25): the case the install round produced and this join could not say. A family's catalog
-  // default package is installed in a directory the lane's config already points into, while the config names a
-  // different file there. Nine families on both CPU lanes are in exactly that state today.
-  ok('T-644: when the configured file IS the default package\'s file, nothing is claimed — the new list is empty, not a warning',
-    Array.isArray(ttsEnd.installed_default_quant_not_configured)
-    && ttsEnd.installed_default_quant_not_configured.length === 0
-    && ttsEnd.installed_default_quant_not_configured_count === 0, ttsEnd.installed_default_quant_not_configured);
-  ok('T-644: installed-but-unconfigured stays a read-only fact about the shelf, with the count and the sentence that says it is not a placement candidate',
-    ttsEnd.installed_not_configured_count === ttsEnd.installed_not_configured.length && ttsEnd.installed_not_configured_count === 1
-    // (T-951 contract change) the sentence no longer offers a config edit or a typed path: a package id alone
-    // loads, which is what the operator ruled — "the model should be listed as "installed" after download and
-    // then be able to be used on that endpoint".
-    && /not a dispatch candidate/.test(String(ttsEnd.installed_not_configured_note))
-    && /POST load_model with the package id/.test(String(ttsEnd.installed_not_configured_note))
-    && !/load_model with an absolute path/.test(String(ttsEnd.installed_not_configured_note)),
-    { count: ttsEnd.installed_not_configured_count, note: ttsEnd.installed_not_configured_note });
-  const CDQ644 = makeCtx({ fastTimers: true, audit: true, auditDefaultQuantSubstituted644: true });
-  mod.apply(CDQ644.ctx);
-  await tick(40);
-  const apiDq644 = CDQ644.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-  await call(apiDq644, '/api/deepamp/get_models?fn=tts', 'GET');
-  const audDq644 = JSON.parse((await call(apiDq644, '/api/deepamp/models_audit', 'GET')).body);
-  const ttsDq644 = (audDq644.endpoints || [])[0] || {};
-  const dq644 = (ttsDq644.installed_default_quant_not_configured || [])[0] || {};
-  ok('T-644: the default-quant-installed-but-not-loaded case is named, with the package the catalog calls default and the file this lane actually loads',
-    ttsDq644.installed_default_quant_not_configured.length === 1 && dq644.dir === 'Nested-TTS-GGUF/english'
-    && dq644.family === 'nested_tts' && dq644.default_package === 'nested_tts_q8_0' && dq644.default_precision === 'q8_0'
-    && dq644.configured.length === 1 && dq644.configured[0].id === 'nested-tts' && dq644.configured[0].quant === 'f16'
-    && dq644.configured[0].file === 'nested-tts-f16.gguf' && /census content, not a model this lane can be asked for/.test(String(dq644.note)),
-    dq644);
-  ok('T-644: it is NOT double-reported — the directory is configured, so it is not installed_not_configured, and a package owns it, so it is not configured_not_installed',
-    (ttsDq644.installed_not_configured || []).every(function (x) { return x.dir !== 'Nested-TTS-GGUF/english'; })
-    && (ttsDq644.configured_not_installed || []).every(function (x) { return x.dir !== 'Nested-TTS-GGUF/english'; })
-    && ttsDq644.installed_not_configured.length === 1 && ttsDq644.configured_not_installed.length === 2,
-    { inc: ttsDq644.installed_not_configured, cni: ttsDq644.configured_not_installed });
-  ok('T-644 source: the comparison is catalog file name against the file the engine\'s own config answer names — no path is constructed here',
-    (function () {
-      const src644 = require('fs').readFileSync(LIB, 'utf8');
-      return /default_files: \(pk644\.files \|\| \[\]\)\.slice\(0, 4\)/.test(src644)
-        && /file: String\(p\.split\('\/'\)\.pop\(\)\)/.test(src644)
-        && /if \(!files644\.length\) return false;/.test(src644);
-    })(), { note: 'a package whose catalog entry names no file makes no claim' });
-  CDQ644.bag.release();
+  // T-644 retired with the join (T-1061 contract change, design §3): the nine-family case it pinned lived in
+  // the configured-side comparison, which no longer exists. What is kept of the card is its absence — no
+  // default-quant claim and no not-configured count rides any answer, whatever a config entry says.
+  ok('T-644, re-cut by T-1061 contract change: the default-quant and not-configured claims are gone from every answer — the census names packages, and nothing is joined against a config entry',
+    ttsEnd.installed_default_quant_not_configured === undefined && ttsEnd.installed_not_configured_count === undefined
+    && ttsEnd.installed_not_configured_note === undefined && ttsEnd.loadable_by_package_id === undefined, ttsEnd);
 
   // T-645 (2026-10-25): a family this plugin has no row for could not be seen to CLONE, so a reference voice the
   // engine would have taken was never offered to it. Measured against the real catalog, 43 of its 130 families are
@@ -1956,11 +1893,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { kokoro: byId645['kokoro-tts'], kitten: byId645['kitten-tts2'] });
   ok('T-645: the seed is the engine\'s answer, not a blanket — a family with no row whose spec names no clone still gets no reference (newkit_asr: tasks align)',
     byId645['orphan-tts'] && byId645['orphan-tts'].clone_optional === false, byId645['orphan-tts']);
-  ok('T-645 source: the seed runs only where the table has no row, and it reads the catalog this verb already cached — no second read of the store',
+  ok('T-645 source (re-cut by T-1061 contract change): the seed runs only where the table has no row, and the task list it asks is the endpoint-s own page record — no local copy exists to read a second time',
     (function () {
       const src645 = require('fs').readFileSync(LIB, 'utf8');
-      return /if \(!info\) \{/.test(src645) && /specsCache && specsCache\.by_family/.test(src645)
-        && /specTasks645\.indexOf\('clone'\) >= 0/.test(src645);
+      return /if \(!info\) \{/.test(src645) && /capSpecFamilyNow\(fn, id, f\)/.test(src645)
+        && /nodeTasks986\.indexOf\('clone'\) >= 0/.test(src645);
     })(), { note: 'a row that exists keeps its word' });
   ok('T-645 audit: the one stale row is marked, not deleted, and no row was written for the family that replaced it',
     (function () {
@@ -1992,92 +1929,35 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const warmRow645 = (warm645.models || []).filter(function (x) { return x.id === 'kitten-tts2'; })[0];
   ok('T-645 cold start, second half (T-986 contract change): a catalog door warmed the endpoint page, so the next get_models answers the family from the engine\'s own task list',
     warmRow645 && warmRow645.clone_optional === true, { kitten: warmRow645 });
-  ok('T-645 source (re-cut as a T-1005 contract change): the lane-wide model list still pays no page read, and the per-slot door pays it beside its own model read — never in front of it',
+  // T-645 source pin, re-cut by T-1061 contract change: the door-s shape is unchanged — the model list first,
+  // the endpoint-s own page record beside it in the same Promise.all — and the local specs kick this card
+  // used to order after the read no longer exists anywhere in the source.
+  ok('T-645 source (re-cut as a T-1061 contract change): the lane-wide model list still pays no page read, and the per-slot door pays its own endpoint-s page beside its model read — never in front of it, and no local specs kick exists',
     (function () {
       const src645c = require('fs').readFileSync(LIB, 'utf8');
-      // (T-986 contract change 2026-12-01) the fallback catalog is a declared directory only, so the kick the
-      // model list pays is guarded by that declaration.
-      // (T-1005 contract change 2026-12-03) the door that lists what ONE slot can run is a catalog door and pays
-      // that endpoint-s own page read, in the same Promise.all as its own /v1/models read. The lane-wide list and
-      // every dispatch still pay it never (AGENTS 5.9). The ruling is CHANGELOG T-1005; the read costs are pinned
-      // in the T-1005 block (one page read when cold, none when held).
-      const kick645 = (src645c.match(/if \(SPECS_DECLARED716 && \(!specsCache \|\| !specsCache\.by_family\)\) fetchSpecCatalog\(\)\.catch/) || [''])[0];
-      return kick645 !== '' && !/capSpecRecord/.test(kick645)
-        && !/await fetchSpecCatalog\(\)[\s\S]{0,120}fetchModels\(params\.get\('fn'\)/.test(src645c)
+      return !/fetchSpecCatalog\(\)/.test(src645c) && !/SPECS_DECLARED716/.test(src645c)
         && !/await capSpecRecord\(capScopeUrl986/.test(src645c)
         && /Promise\.all\(\[getJson\(url \+ '\/v1\/models', 15000\), capSpecRecord\(url\)\]\)/.test(src645c);
     })(), { note: 'get_models answers first; a page read belongs to the catalog doors' });
   CW645.bag.release();
 
-  // A specs tree that is not there used to answer as an EMPTY CATALOG with no error anywhere, and an empty catalog
-  // made every file on the store look rogue. Both halves are pinned here: the state is reported, and the claim is
-  // withheld when there is nothing to compare against.
-  // T-986 (2026-12-01) contract change: the catalog now has two reads, and a claim is withheld only when BOTH
-  // answer nothing — the declared directory AND the endpoint's own page. This fixture is that case: a declared
-  // directory that is not there, over an endpoint whose page read fails.
-  const C319M = makeCtx({ fastTimers: true, audit: true, auditSpecsMissing: true, capabilityFail: { exitCode: 7 } });
-  mod.apply(C319M.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs` });
+  // T-319/T-986 re-cut by T-1061 contract change (design §6, operator ruling 2026-12-14): the local specs index
+  // is retired. What those three fixtures pinned — a missing directory answered unread, a present one mirrored,
+  // an undeclared one guessed at — collapses into one fact: nothing local is read whatever is declared, and a
+  // declaration is named in the boot audit as retired instead of consulted.
+  const C319M = makeCtx({ fastTimers: true, audit: true });
+  mod.apply(C319M.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs_missing_t319` });
   await tick(40);
   const api319M = C319M.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-  await call(api319M, '/api/deepamp/get_models?fn=tts', 'GET');
   const audMiss319 = JSON.parse((await call(api319M, '/api/deepamp/models_audit', 'GET')).body);
-  const ttsMiss319 = (audMiss319.endpoints || [])[0] || {};
-  // (T-986) the declared directory is still NAMED as the source even when it answered nothing — what says the
-  // read failed is `specs_read_ok:false` beside it, and nothing is guessed at beyond that one path.
-  ok('T-319 (T-986 contract change): with neither read answering, the audit says so out loud instead of a silent zero',
-    audMiss319.ok === true && audMiss319.catalog_readable === false && audMiss319.catalog_files === 0
-    && audMiss319.catalog_packages === 0 && audMiss319.specs_read_ok === false
-    && audMiss319.specs_source === `${SUITE_HOME}/gits/audio.cpp/model_specs` && audMiss319.specs_files === 0
-    && /nothing was readable/.test(String(audMiss319.catalog_note))
-    && (audMiss319.specs_tried || []).length === 1, audMiss319);
-  ok('T-986: a declared directory is named as the fallback it is, and the audit says which read answered nothing',
-    audMiss319.specs_local_copy === 'declared by Config or the environment, a fallback only'
-    && (audMiss319.specs_tried || []).length === 1
-    && /nothing was readable/.test(String(audMiss319.catalog_note)), audMiss319);
-  ok('T-319 carried into T-641: an unread catalog withholds the rogue claims — installed packages are UNVERIFIED, not accused',
-    ttsMiss319.rogue_packages.length === 0 && ttsMiss319.catalog_claims_ok === false
-    && ttsMiss319.rogue_claims_withheld === 4 && ttsMiss319.installed_count === 4
-    && audMiss319.mismatches_are_claims === false, ttsMiss319);
+  ok('T-319, re-cut by T-1061 contract change: a declared specs directory does nothing — the boot audit names it as retired, no ls is spent on it, and the audit answers from the engine census alone',
+    C319M.bag.shellCalls.filter(function (c) { return /config_declared/.test(String(c)); })
+      .some(function (c) { return /specs_dir/.test(String(c)) && /retired/.test(String(c)); })
+    && !C319M.bag.shellCalls.some(function (c) { return /model_specs_missing_t319/.test(String(c)); })
+    && audMiss319.ok === true && audMiss319.specs_files === undefined && audMiss319.catalog_files === undefined
+    && audMiss319.census_covers_packages_only === true,
+    { audit_ok: audMiss319.ok, declared: C319M.bag.shellCalls.filter(function (c) { return /config_declared/.test(String(c)); }).map(String).slice(0, 1) });
   C319M.bag.release();
-
-  // The other candidate this suite used to walk to is gone from the source (T-986): a renamed checkout is now the
-  // operator's declaration, not a path the plugin guesses. Declared, it is still read and still named.
-  const C319F = makeCtx({ fastTimers: true, audit: true, auditSpecsDir: `${SUITE_HOME}/gits/audio-cpp/model_specs` });
-  mod.apply(C319F.ctx, { specs_dir: `${SUITE_HOME}/gits/audio-cpp/model_specs` });
-  await tick(40);
-  const api319F = C319F.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-  await call(api319F, '/api/deepamp/get_models?fn=tts', 'GET');
-  const audFall319 = JSON.parse((await call(api319F, '/api/deepamp/models_audit', 'GET')).body);
-  const ttsFall319 = (audFall319.endpoints || [])[0] || {};
-  ok('T-319 (T-986 contract change): a declared directory is read and the answer names the directory it ACTUALLY read',
-    audFall319.specs_source === `${SUITE_HOME}/gits/audio-cpp/model_specs` && audFall319.specs_read_ok === true
-    && audFall319.catalog_files >= 1 && audFall319.mismatches_are_claims === true
-    && ttsFall319.rogue_packages.length === 1 && ttsFall319.rogue_packages[0] === 'rogue_shelf_pkg', audFall319);
-  ok('T-319 (T-986 contract change): the probe costs ONE ls and nothing else — a probe, not a scan, and no second guess',
-    C319F.bag.shellCalls.filter(function (c) { return String(c).indexOf("ls '") === 0 && String(c).indexOf('/model_specs') > 0; }).length === 1,
-    C319F.bag.shellCalls.filter(function (c) { return String(c).indexOf("ls '") === 0; }));
-  C319F.bag.release();
-
-  // T-986 (2026-12-01): with nothing declared and no page answering, the audit says plainly that no path is
-  // guessed at, and it spends no local ls at all. The claim pinned here is the one the card was opened for.
-  const C986N = makeCtx({ fastTimers: true, audit: true, capabilityFail: { exitCode: 7 } });
-  mod.apply(C986N.ctx);
-  await tick(40);
-  const api986N = C986N.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-  const aud986N = JSON.parse((await call(api986N, '/api/deepamp/models_audit', 'GET')).body);
-  ok('T-986: nothing declared, no page answering — the audit names no guessed path, spends no local ls, and says what it could not read',
-    aud986N.ok === true && aud986N.specs_local_copy === 'none, and none is guessed at (T-986)'
-    && (aud986N.specs_tried || []).length === 0 && aud986N.specs_read_ok === false
-    && aud986N.catalog_readable === false && aud986N.catalog_files === 0
-    && /capability page read failed|no endpoint answered a page/.test(String(aud986N.catalog_note))
-    && !C986N.bag.shellCalls.some(function (c) { return /model_specs/.test(String(c)); }), aud986N);
-  const lib986N = JSON.parse((await call(api986N, '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
-  const ep986N = (lib986N.endpoints || [])[0] || {};
-  ok('T-986: endpoint_library says where its capability facts came from, and says so when the page did not answer',
-    lib986N.ok === true && ep986N.specs_local_copy === 'none, and none is guessed at (T-986)'
-    && ep986N.specs_source === '' && ep986N.catalog_specs === 0 && ep986N.catalog_readable === false
-    && String(ep986N.catalog_note || '').length > 0, lib986N);
-  C986N.bag.release();
 
   r = await call(api, '/api/deepamp/models_audit', 'POST');
   ok('models_audit POST -> 405 (GET-only read route)', r.code === 405, r.body);
@@ -2106,23 +1986,25 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(40);
   const apiAv993 = CAV993.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   const avEmpty993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
+  // T-1061 re-cut (design §3) applied through this block: one count `packages`, `resident` as its own fact, the
+  // census word on `census_state`, and the note wordings the answer now carries. The state words are kept.
   ok('T-993: an engine answering no models still answers what its node can do — the package half arrives beside the empty answer, each row with a state word',
     avEmpty993.ok === true && /answered with no models/.test(avEmpty993.note || '')
-    && !!avEmpty993.availability && avEmpty993.availability.models_registered === 0
-    && avEmpty993.availability.models_resident === 0
-    && avEmpty993.availability.packages_state === 'complete'
-    && avEmpty993.availability.packages_installed === 4
+    && !!avEmpty993.availability && avEmpty993.availability.model_states_total === 0
+    && avEmpty993.availability.resident === 0
+    && avEmpty993.availability.census_state === 'complete'
+    && avEmpty993.availability.packages === 4
     && avEmpty993.availability.not_loaded_total === 4
     && avEmpty993.availability.not_loaded.length === 4
     && avEmpty993.availability.not_loaded.every(function (r993) { return r993.state === 'installed_not_loaded' && !!r993.package_id && typeof r993.size_bytes === 'number'; }),
     { availability: avEmpty993.availability });
   ok('T-993: the answer says in its own words which half is which, so the registered list is never read as the capability of the node',
-    /config rows plus packages loaded by id since it booted/.test(String(avEmpty993.availability.list_note))
+    /packages loaded by id since it booted/.test(String(avEmpty993.availability.list_note))
     && /exactly/.test(String(avEmpty993.availability.id_match_note)), avEmpty993.availability);
   CAV993.bag.opts.modelsPayload = { object: 'list', data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts', mode: 'offline' }] };
   const avOne993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
   ok('T-993: a package the engine lists as loaded leaves the not-loaded half — matched on the package id exactly, and its row state says resident',
-    avOne993.availability.models_registered === 1 && avOne993.availability.models_resident === 1
+    avOne993.availability.model_states_total === 1 && avOne993.availability.resident === 1
     && avOne993.availability.model_states.length === 1 && avOne993.availability.model_states[0].state === 'resident'
     && avOne993.availability.not_loaded_total === 3
     && !avOne993.availability.not_loaded.some(function (r993) { return r993.package_id === 'qwen3_tts_1_7b_base_q8_0'; }),
@@ -2130,7 +2012,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   CAV993.bag.opts.modelsPayload = { object: 'list', data: [{ id: 'nested_tts_q8_0', loaded: false, task: 'tts' }] };
   const avReg993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
   ok('T-993: registered-but-unloaded is its own state — an entry that survives an idle unload is not a model the node holds now, and it is not a package it never heard of either',
-    avReg993.availability.models_registered === 1 && avReg993.availability.models_resident === 0
+    avReg993.availability.model_states_total === 1 && avReg993.availability.resident === 0
     && avReg993.availability.model_states[0].state === 'registered'
     && avReg993.availability.not_loaded.some(function (r993) { return r993.package_id === 'nested_tts_q8_0' && r993.state === 'registered_not_resident'; })
     && avReg993.availability.not_loaded.some(function (r993) { return r993.package_id === 'update_pkg' && r993.state === 'installed_not_loaded'; }),
@@ -2138,9 +2020,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const avSizesBefore993 = CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length;
   const avSkip993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary', packages: false })).body);
   ok('T-993: packages:false skips the census read outright — a caller polling the list does not pay the engine\'s census job for it, and the answer says the half was not read',
-    avSkip993.ok === true && avSkip993.availability.packages_state === 'not_read'
-    && avSkip993.availability.packages_installed === null
-    && /not read on this call/.test(String(avSkip993.availability.packages_note))
+    avSkip993.ok === true && avSkip993.availability.census_state === 'not_read'
+    && avSkip993.availability.packages === null
+    && /not read on this call/.test(String(avSkip993.availability.census_note))
     && CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length === avSizesBefore993,
     { availability: avSkip993.availability });
   // The state list is bounded (AGENTS.md section 5 item 4), so a slot with more registered models than the bound
@@ -2150,10 +2032,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   }) };
   const avCut993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
   ok('T-993: a state list cut by its bound says it was cut and keeps the counts complete — 45 registered, 40 listed, the note names both',
-    avCut993.availability.models_registered === 45 && avCut993.availability.models_resident === 1
+    avCut993.availability.model_states_total === 45 && avCut993.availability.resident === 1
     && avCut993.availability.model_states.length === 40
     && avCut993.availability.model_states_total === 45
-    && /45 model\(s\) are registered on this slot and 40 are listed here/.test(String(avCut993.availability.model_states_note))
+    && /the engine lists 45 row\(s\) on this slot and 40 are listed here/.test(String(avCut993.availability.model_states_note))
     && avCut993.availability.not_loaded_total === 4,
     { total: avCut993.availability.model_states_total, listed: avCut993.availability.model_states.length,
       note: avCut993.availability.model_states_note });
@@ -2170,20 +2052,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const avRun993 = JSON.parse((await call(apiRun993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
   ok('T-993: a census still measuring but already listing its packages answers the installed half — the state word is kept, not swallowed',
     avRun993.ok === true && !!avRun993.availability
-    && avRun993.availability.packages_state === 'running'
-    && avRun993.availability.packages_installed === 4
+    && avRun993.availability.census_state === 'running'
+    && avRun993.availability.packages === 4
     && avRun993.availability.not_loaded_total === 4
     && avRun993.availability.not_loaded.length === 4
     && avRun993.availability.not_loaded.every(function (r993b) { return r993b.state === 'installed_not_loaded'; })
-    && /still measuring/.test(String(avRun993.availability.packages_census_note)),
-    { state: avRun993.availability.packages_state, not_loaded: avRun993.availability.not_loaded.length,
-      note: avRun993.availability.packages_census_note });
+    && /still measuring/.test(String(avRun993.availability.census_running_note)),
+    { state: avRun993.availability.census_state, not_loaded: avRun993.availability.not_loaded.length,
+      note: avRun993.availability.census_running_note });
   const gmRun993 = JSON.parse((await call(apiRun993, '/api/deepamp/get_models?fn=tts&id=primary', 'GET')).body);
   ok('T-993: the same slot read lists those packages as rows the picker can see, with the census word beside them',
-    gmRun993.ok === true && gmRun993.packages_state === 'running'
+    gmRun993.ok === true && gmRun993.census_state === 'running'
     && (gmRun993.models || []).filter(function (r993c) { return r993c.package_only; }).length === 4
     && (gmRun993.models || []).every(function (r993d) { return !r993d.package_only || r993d.state === 'installed_not_loaded'; }),
-    { packages_state: gmRun993.packages_state, package_rows: (gmRun993.models || []).filter(function (r993e) { return r993e.package_only; }).length });
+    { census_state: gmRun993.census_state, package_rows: (gmRun993.models || []).filter(function (r993e) { return r993e.package_only; }).length });
   CRUN993.bag.release();
 
   // ---- T-994 (2026-12-03): a job naming a package the node has installed but that process does not list is
@@ -2292,28 +2174,30 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const J997 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
   const cold997 = J997(await call(apiSlot997, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
   ok('T-997: with no census read taken here the slot read says so and adds nothing — an unread listing is not shown as an empty shelf',
-    cold997.ok === true && cold997.packages_state === 'not_read'
+    cold997.ok === true && cold997.census_state === 'not_read'
     && !(cold997.models || []).some(function (r997) { return r997.package_only; })
-    && /has not been read here yet/.test(String(cold997.packages_note || '')),
-    { packages_state: cold997.packages_state, note: String(cold997.packages_note || '').slice(0, 140) });
+    && /has not been read here yet/.test(String(cold997.census_note || '')),
+    { census_state: cold997.census_state, note: String(cold997.census_note || '').slice(0, 140) });
   await call(apiSlot997, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' });   // the read that pays the census
   const warm997 = J997(await call(apiSlot997, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
   const rowOf997 = function (id997) { return (warm997.models || []).filter(function (r997) { return r997.id === id997; })[0] || {}; };
   const pkgRows997 = (warm997.models || []).filter(function (r997) { return r997.package_only; });
   ok('T-997: once a door has read the census, the same slot read carries the packages it has installed and is not holding, each with its state word and the family the engine named',
-    warm997.packages_state === 'complete' && warm997.packages_installed === 4
+    warm997.census_state === 'complete' && warm997.packages === 4
     && pkgRows997.length === 2 && pkgRows997.every(function (r997) { return r997.state === 'installed_not_loaded' && !!r997.package_id === false && !!r997.id; })
     && pkgRows997.map(function (r997) { return r997.id; }).sort().join(',') === 'rogue_shelf_pkg,update_pkg',
-    { packages: pkgRows997, installed: warm997.packages_installed, note: warm997.packages_note });
+    { packages: pkgRows997, count: warm997.packages, note: warm997.census_note });
   ok('T-997: a model row states whether that engine holds it now — resident against registered — which is the difference the picker has to show and the row has to act on',
     rowOf997('qwen3_tts_1_7b_base_q8_0').state === 'resident'
     && rowOf997('nested_tts_q8_0').state === 'registered'
     && rowOf997('qwen3_tts_1_7b_base_q8_0').served_by === 'primary',
     { resident: rowOf997('qwen3_tts_1_7b_base_q8_0'), registered: rowOf997('nested_tts_q8_0') });
-  ok('T-997: a package the engine already lists is not offered twice — the package half holds only what the model half does not name, and the counts say what was left out',
+  // T-1061 re-cut (design §3): "installed and not loaded" is counted against THIS read-s own list by exact id
+  // — the old number was the snapshot-s whole, so two numbers agreed by construction. Two listed, two not.
+  ok('T-997, re-cut by T-1061 contract change: a package the engine already lists is not offered twice — the package half holds only what the model half does not name, and the count is of exactly those two, counted by exact id against this read-s own list',
     !pkgRows997.some(function (r997) { return r997.id === 'nested_tts_q8_0' || r997.id === 'qwen3_tts_1_7b_base_q8_0'; })
-    && warm997.packages_not_loaded === 4 && /counts are complete/.test(String(warm997.packages_note || '')),
-    { added: pkgRows997.length, not_loaded: warm997.packages_not_loaded, note: String(warm997.packages_note || '') });
+    && warm997.packages_not_loaded === 2 && warm997.census_note === undefined,
+    { added: pkgRows997.length, not_loaded: warm997.packages_not_loaded });
   CSLOT997.bag.release();
 
   // ---- T-1005 (2026-12-03, TODOS 229 open half): the usage words of a package row come from THAT slot-s own
@@ -2334,9 +2218,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const bare1005 = J1005(await call(api1005, '/api/deepamp/get_models?fn=tts&id=primary', 'GET'));
   const bareReads1005 = C1005.bag.capabilityCalls.length;
   ok('T-1005: a page read that answered nothing is NAMED on the slot answer instead of leaving bare rows to look like a fact about the package',
-    bare1005.packages_state === 'complete' && /answered nothing/.test(String(bare1005.usage_words_note || ''))
+    bare1005.census_state === 'complete' && /answered nothing/.test(String(bare1005.usage_words_note || ''))
     && !pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0').category && !pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0').display_name,
-    { state: bare1005.packages_state, note: String(bare1005.usage_words_note || '').slice(0, 150), row: pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0') });
+    { state: bare1005.census_state, note: String(bare1005.usage_words_note || '').slice(0, 150), row: pkgRow1005(bare1005, 'qwen3_tts_1_7b_base_q8_0') });
   ok('T-1005: a failed read is kept for its short TTL and this door does not hammer the engine for it — the second press costs no new page read',
     C1005.bag.capabilityCalls.length === bareReads1005, { reads: C1005.bag.capabilityCalls.length });
   // The fault, measured: the record expires, the census snapshot stays usable. Clock patched, used, put back (T-590).
@@ -2354,10 +2238,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     return ((avail1005.availability || {}).not_loaded || []).filter(function (r1005) { return r1005.package_id === id1005; })[0] || {};
   };
   ok('T-1005 (the fault): with that endpoint-s record expired the slot door pays its own page read — ONE, no more — and the row keeps its words with no other door pressed first (TODOS 229)',
-    agedReads1005 === 1 && aged1005.packages_state === 'complete' && !aged1005.usage_words_note
+    agedReads1005 === 1 && aged1005.census_state === 'complete' && !aged1005.usage_words_note
     && pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0').category === 'tts'
     && (pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0').tasks || []).join(',') === 'tts',
-    { reads: agedReads1005, state: aged1005.packages_state, row: pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0') });
+    { reads: agedReads1005, state: aged1005.census_state, row: pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0') });
   ok('T-1005: a package row carries the engine-s own label — the package-s where its page names that package, the family-s where it does not',
     pkgRow1005(aged1005, 'qwen3_tts_1_7b_base_q8_0').display_name === 'Qwen3 TTS 1.7B Base Q8_0 GGUF'
     && pkgRow1005(aged1005, 'nested_tts_q8_0').display_name === 'Nested TTS'
@@ -2460,18 +2344,15 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const idJ999 = (addJ999.endpoint && addJ999.endpoint.id) || addJ999.id;
   const libPrim999 = J999(await call(apiJ999, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET'));
   const libE999 = J999(await call(apiJ999, '/api/deepamp/endpoint_library?fn=tts&id=' + encodeURIComponent(idJ999), 'GET'));
-  ok('T-999: each slot-s library answer counts ITS OWN model list — 4 rows on the primary, 3 on the entry that answers 3',
-    libPrim999.configured_total === 4 && libE999.configured_total === 3
-    && libPrim999.configured_dirs === 4 && libE999.configured_dirs === 2,
-    { prim: [libPrim999.configured_total, libPrim999.configured_dirs], e: [libE999.configured_total, libE999.configured_dirs], id: idJ999 });
-  ok('T-999: the wrong-slot artifact is gone — a package directory the entry DOES configure is no longer reported there as installed-but-unconfigured, and the primary that does not configure it still reports it',
-    !(libE999.installed_not_configured || []).some(function (d999) { return d999.dir === 'Update-GGUF'; })
-    && (libPrim999.installed_not_configured || []).some(function (d999) { return d999.dir === 'Update-GGUF'; }),
-    { e: (libE999.installed_not_configured || []).map(function (d999) { return d999.dir; }),
-      prim: (libPrim999.installed_not_configured || []).map(function (d999) { return d999.dir; }) });
-  ok('T-999: and the answer names which list it leaned on, so a number about a slot says what it was read from',
-    libE999.configured_from_own_read === true && /own|itself/.test(String(libE999.configured_source || '')),
-    { src: libE999.configured_source, own: libE999.configured_from_own_read });
+  // T-999 re-cut by T-1061 contract change (design §3): the configured-side half of the join is retired, and
+  // with it the wrong-slot artifact this card existed to kill. What remains true and is pinned here: each
+  // slot-s answer is that slot-s own engine-s census, and nothing crosses between the two slots.
+  ok('T-999, re-cut by T-1061 contract change: each slot-s library answer is that slot-s own engine-s census — no configured-side field in either answer, and nothing crosses between the two slots',
+    libPrim999.ok === true && libE999.ok === true
+    && libPrim999.configured_total === undefined && libE999.configured_total === undefined
+    && libPrim999.installed_not_configured === undefined && libE999.installed_not_configured === undefined
+    && libPrim999.configured_source === undefined && libE999.configured_from_own_read === undefined,
+    { prim_keys: Object.keys(libPrim999).slice(0, 10), e_keys: Object.keys(libE999).slice(0, 10) });
   const mdlCurls999 = function () {
     return JOIN999.bag.shellCalls.filter(function (c999) { return /10\.9\.1\.2:8963\/v1\/models/.test(String(c999)); }).length;
   };
@@ -2646,28 +2527,28 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // package ids beside it); what was missing was the load. The engine's own load verb already takes a `package_id`
   // and resolves that package's files, path, family and load options itself (app/server/runtime.cpp:442-465;
   // app/server/server_ui.cpp:298-346), so the ids this plugin already names are the whole of what a load needs.
-  // Two halves are pinned below: the gap made loadable, and the field on the verb.
+  // What is pinned below is re-cut by T-1061 (design §3): the load handle on every installed row, and the
+  // absence of the claim list — loadability is not a count.
   const CLT870 = makeCtx({ fastTimers: true, audit: true, auditLoadTargets870: true });
   mod.apply(CLT870.ctx);
   await tick(40);
   const apiLt870 = CLT870.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-  await call(apiLt870, '/api/deepamp/get_models?fn=tts', 'GET');   // the config side of the join
   const lib870 = JSON.parse((await call(apiLt870, '/api/deepamp/endpoint_library?fn=tts&id=primary&fresh=1', 'GET')).body);
-  const lb870 = lib870.loadable_by_package_id || [];
-  const lbIds870 = lb870.map(function (x) { return x.package_id; });
-  ok('T-870: the gap this verb already reported is now stated as something that can be asked for — the installed package this lane does not configure, named by its engine package id with the engine\'s own path and size',
-    lib870.library_state === 'complete' && lb870.length === 1 && lb870[0].package_id === 'update_pkg'
-    && lb870[0].dir === 'Update-GGUF'
-    && lb870[0].model_path === '/mnt/llama/audio.cpp/Update-GGUF/update-model-q8_0.gguf'
-    && lb870[0].has_model_path === true && lb870[0].family === 'update_tts' && lb870[0].size_bytes === 512,
-    { loadable: lb870 });
-  ok('T-870: the loadable set is EXACTLY the gap — a package this lane does configure is not offered, a package no catalog entry knows is not invented, and the count is not cut by the list',
-    lbIds870.indexOf('qwen3_tts_1_7b_base_q8_0') < 0 && lbIds870.indexOf('nested_tts_q8_0') < 0
-    && lbIds870.indexOf('rogue_shelf_pkg') < 0 && lbIds870.indexOf('not_installed_pkg') < 0
-    && (lib870.rogue_packages || []).indexOf('rogue_shelf_pkg') >= 0
-    && lib870.loadable_by_package_id_count === lb870.length
-    && lib870.loadable_by_package_id_truncated === false,
-    { loadable: lbIds870, rogue: lib870.rogue_packages, count: lib870.loadable_by_package_id_count });
+  const rowLt870 = function (id) {
+    return (lib870.installed || []).filter(function (x) { return x.id === id; })[0] || {};
+  };
+  ok('T-870, re-cut by T-1061 contract change: what the gap answer now carries is the engine-s own load handle on every installed row — package id, family, size and path when the engine named one',
+    lib870.library_state === 'complete' && lib870.installed.length === 4
+    && rowLt870('update_pkg').model_path === '/mnt/llama/audio.cpp/Update-GGUF/update-model-q8_0.gguf'
+    && rowLt870('update_pkg').family === 'update_tts' && rowLt870('update_pkg').size_bytes === 512,
+    { installed: (lib870.installed || []).map(function (x) { return x.id; }) });
+  ok('T-870, re-cut by T-1061 contract change (design §3): the loadable LIST is retired with the configured layer — no claim list rides the answer, and a package no engine named a load target for carries none',
+    lib870.loadable_by_package_id === undefined && lib870.loadable_by_package_id_count === undefined
+    && lib870.loadable_by_package_id_truncated === undefined && lib870.rogue_packages === undefined
+    && lib870.installed_not_configured === undefined
+    && (lib870.installed || []).map(function (x) { return x.id; }).indexOf('not_installed_pkg') < 0
+    && rowLt870('rogue_shelf_pkg').model_path === '',
+    { installed: lib870.installed, rogue: rowLt870('rogue_shelf_pkg') });
   const instRow870 = function (id) {
     return (lib870.installed || []).filter(function (x) { return x.id === id; })[0] || {};
   };
@@ -2676,17 +2557,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && instRow870('rogue_shelf_pkg').model_path === '',
     { update: instRow870('update_pkg').model_path, rogue: instRow870('rogue_shelf_pkg').model_path,
       rogue_has_key: 'model_path' in instRow870('rogue_shelf_pkg') });
-  ok('T-870: the note that used to say a gap needs a person\'s hands now names the third way and keeps both sentences it had — and naming a loadable package is not a load: this read issued no load request at all',
-    // (T-951 contract change) the gap lost its two person's-hands routes; what stays is the load handle and the
-    // narrower claim that a config entry only decides what the engine lists at boot.
-    /not a dispatch candidate/.test(String(lib870.installed_not_configured_note))
-    && /config entry only decides what the engine lists at boot/.test(String(lib870.installed_not_configured_note))
-    && !/engine-config edit on the node/.test(String(lib870.installed_not_configured_note))
-    && /package_id/.test(String(lib870.installed_not_configured_note))
-    && /loadable_by_package_id/.test(String(lib870.installed_not_configured_note))
-    && /endpoint_models is the read that shows it/.test(String(lib870.loadable_by_package_id_note))
+  // (T-1061 re-cut) the note now names the one door every installed row answers; naming it is not a load.
+  ok('T-870, re-cut by T-1061 contract change: the answer-s own note names the load door and says what this read did NOT do — and naming a loadable package is not a load: this read issued no load request at all',
+    /POST load_model \{fn, package_id, endpoint_id\}/.test(String(lib870.load_note))
+    && /Nothing here is loaded/.test(String(lib870.load_note))
+    && lib870.installed_not_configured_note === undefined && lib870.loadable_by_package_id_note === undefined
     && CLT870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/models\/load/.test(String(c)); }).length === 0,
-    { note: lib870.installed_not_configured_note, load_calls: CLT870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/models\/load/.test(String(c)); }).length });
+    { note: String(lib870.load_note || '').slice(0, 200), load_calls: CLT870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/models\/load/.test(String(c)); }).length });
   CLT870.bag.release();
 
   // The load half. The engine accepts `package_id` on its own load route and, when the field is empty, falls
@@ -3142,13 +3019,15 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const api961 = apiOf953(C961);
   const states961 = JSON.parse((await call(api961, '/api/deepamp/model_states?fn=tts')).body);
-  ok('T-961: the three states one unit holds per installed package are answered in the engine-s own words, with this plugin-s loadable stated as what it means',
+  // T-1061 re-cut (design §3): the per-package flags collapse into two facts — `loaded` now, off the engine-s
+  // own list — and loadability is not a count: every installed package is loadable by its id, which the note says.
+  ok('T-961, re-cut by T-1061 contract change: what one unit holds per installed package is answered in the engine-s own words — loaded now, or not — with the totals beside them and loadability stated as what it means',
     states961.ok === true && states961.census_state === 'complete'
+    && states961.totals.packages === 2 && states961.totals.resident === 1
     && states961.packages.length === 2
     && states961.packages[0].package_id === 'holdme_pkg'
-    && states961.packages[0].installed === true && states961.packages[0].configured === true
-    && states961.packages[0].loaded === true && states961.packages[0].loadable === true
-    && states961.packages[0].model_ids.join(',') === 'holdme_model'
+    && states961.packages[0].loaded === true && states961.packages[0].model_ids.join(',') === 'holdme_model'
+    && states961.packages[0].installed === undefined && states961.packages[0].configured === undefined
     && states961.packages[1].package_id === 'free_pkg' && states961.packages[1].loaded === false
     && /load_model \{package_id\}/.test(states961.note || ''),
     { states: states961.packages, census: states961.census_state });
@@ -3201,13 +3080,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const api967 = apiOf953(C967);
   const states967 = JSON.parse((await call(api967, '/api/deepamp/model_states?fn=tts')).body);
-  ok('T-967, re-cut by TODOS 227 (the array cap moved 24 -> 40 on the operator-s word of 2026-12-03): the census totals are counted over every installed package while the array stays bounded, at 40 now',
-    states967.ok === true && states967.totals && states967.totals.installed === 52 && states967.totals.loadable === 52
+  ok('T-967, re-cut by TODOS 227 and T-1061 (design §3): the census totals are counted over every installed package while the array stays bounded, at 40 now — one count `packages`, the resident fact beside it',
+    states967.ok === true && states967.totals && states967.totals.packages === 52 && states967.totals.resident === 1
     && states967.packages.length === 40 && states967.bounded && states967.bounded.dropped === 12
-    && states967.totals.installed !== states967.packages.length,
+    && states967.totals.packages !== states967.packages.length,
     { totals: states967.totals, array: states967.packages.length, bounded: states967.bounded });
-  ok('T-967: configured and loaded are totals too, counted over the whole census, not over the rows on screen',
-    states967.totals.configured === 2 && states967.totals.loaded === 1
+  ok('T-967, re-cut by T-1061 (design §3): the resident count is a TOTAL too, counted over the whole census, not over the rows on screen — the configured total left with the layer it counted',
+    states967.totals.resident === 1 && states967.totals.configured === undefined && states967.totals.loaded === undefined
     && /totals count every installed package/.test(String((states967.bounded || {}).note || '')),
     { totals: states967.totals, note: (states967.bounded || {}).note });
   ok('T-967: every census unit this answer names is named by the id a caller can ask that slot by - the lane primary keeps its own name',
@@ -5818,12 +5697,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         parts: ((castDouble904 || {}).parts || []).map(function (p) { return String(p.status) + ':' + String(p.error || '').slice(0, 110); }) },
       other: { ok: !!(castOther904 || {}).ok, error: String((castOther904 || {}).error || '').slice(0, 110) },
     }));
-    ok('T-904: the catalog the gate read is the one the engine spec files answered — the audit names the directory, the commit and the files it saw, including the two this fixture seeds, and the lane lists the model the gate then accepts',
-      castAudit904 && castAudit904.ok === true && castAudit904.specs_read_ok === true
-      && castAudit904.specs_files === 10   // 10 since T-906 seeds a third fixture spec on the same option
-      && !!castModels904 && (castModels904.models || []).some(function (m) { return m.id === 'vibecast-tts'; }),
-      { specs_files: castAudit904 && castAudit904.specs_files, specs_source_commit: castAudit904 && castAudit904.specs_source_commit,
-        models: (castModels904 && castModels904.models || []).map(function (m) { return m.id; }) });
+    // T-1061 re-cut (design §6): the local index is retired — the audit names no specs read; what it says about
+    // the engines is the census, and the cast facts ride the endpoint-s own page record (pinned by T-914 below).
+    ok('T-904, re-cut by T-1061 contract change: the audit answers what the engine census says and names no local read — the specs fields are gone with the index',
+      castAudit904.ok === true && /engine package census/.test(String(castAudit904.source || ''))
+      && castAudit904.specs_read_ok === undefined && castAudit904.specs_files === undefined,
+      { ok: castAudit904.ok, source: String(castAudit904.source || '').slice(0, 80) });
     // T-914 (2026-11-23, at the operator-s word "Do fix as recommended" on TODOS item 85): the same three fixture
     // families, read off the MODEL ROW instead of the dispatch door. T-904 moved the door onto the records and left
     // the row silent, so the front end could only see the one family this plugin-s own table had ever heard of.
@@ -5917,11 +5796,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // new one: the read a cast question needs is started by that question, and the refusal says what state the read
     // is in instead of answering "unknown" in the voice of a record that said no.
     // (T-986 contract change 2026-12-01) a cast question pays no read of its own: it asks the record a catalog
-    // door already holds. The one lazy kick left in the reader is the kick of a DECLARED directory — still a kick,
-    // never an await, still in the single place every cast question passes through.
-    ok('T-905 (T-986 contract change): a cast question pays no read — it asks the endpoint page a catalog door holds, and the one lazy kick left is the declared-directory kick, a kick and not an await, in the one place every cast question passes',
-      (src904.match(/!specsCache\.data && !specsInFlight645 && shellx/g) || []).length === 1
-      && /if \(SPECS_DECLARED716 && !specsCache\.data && !specsInFlight645 && shellx\) \{\s*\n\s*try \{ fetchSpecCatalog\(\)\.then/.test(src904)
+    // door already holds. T-1061 (2026-12-14): the declared-directory kick that was the one lazy kick left in
+    // the reader is retired with the local index — the reader now kicks nothing at all.
+    ok('T-905, re-cut by T-1061 contract change (design §6): a cast question pays no read — it asks the endpoint page a catalog door holds, and the declared-directory kick that was the one lazy kick in the reader is retired with the index',
+      (src904.match(/!specsCache\.data && !specsInFlight645 && shellx/g) || []).length === 0
+      && !/SPECS_DECLARED716/.test(src904) && !/fetchSpecCatalog\(\)/.test(src904)
       && (src904.match(/specCapabilitiesFor904\(/g) || []).length >= 3
       && (src904.match(/capSpecFamilyNow\(/g) || []).length >= 2,
       { lazy_kicks: (src904.match(/!specsCache\.data && !specsInFlight645 && shellx/g) || []).length,
@@ -14446,28 +14325,30 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const npLib986 = JSON.parse((await call(NP986.api, '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
     const npCap986 = JSON.parse((await call(NP986.api, '/api/deepamp/model_capabilities?fn=tts&model=vibecast-tts', 'GET')).body);
     const npEnd986 = (npLib986.endpoints || [])[0] || {};
-    ok('T-986: a served page carrying specs but no family-params map is still read for its specs — the catalog counts and the page record come from it',
-      npEnd986.catalog_readable === true && npEnd986.catalog_specs >= 5 && npEnd986.catalog_packages >= 5
+    // T-1061 re-cut (design §6): the library answer carries no catalog fields any more — the page record is what
+    // a specs-only page answers through, and that is the door this pin now reads.
+    ok('T-986, re-cut by T-1061 contract change: a served page carrying specs but no family-params map is still read for its specs — the page record answers it, and the library answer names no catalog fields',
+      npEnd986.catalog_readable === undefined && npEnd986.catalog_specs === undefined
+      && npEnd986.catalog_packages === undefined && npEnd986.catalog_note === undefined
       && npCap986.ok === true && !!npCap986.capability_page && npCap986.capability_page.read === true
       && npCap986.capability_page.specs >= 5 && npCap986.capability_page.bytes > 0,
-      { lib: { readable: npEnd986.catalog_readable, specs: npEnd986.catalog_specs, packages: npEnd986.catalog_packages,
-        source: String(npEnd986.catalog_source || '').slice(0, 90) }, page: npCap986.capability_page });
-    const few986 = JSON.parse((await call(mkCap248({ capabilityPage: SPEC_PAGE_986({ noParams986: true }) }).api,
-      '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
-    const fewEnd986 = (few986.endpoints || [])[0] || {};
-    ok('T-986: a map-free page naming only a handful of spec families is not taken for an engine page — it fails closed',
-      fewEnd986.catalog_readable === false && fewEnd986.catalog_specs === 0
-      && /no family-params map in the served page/.test(String(fewEnd986.catalog_note)),
-      { families: (SPEC_PAGE_986({ noParams986: true }).match(/schema_version/g) || []).length,
-        note: String(fewEnd986.catalog_note || '').slice(0, 120) });
+      { page: npCap986.capability_page });
+    // The fail-closed guard did not move with the fields: a page carrying neither map nor enough specs answers
+    // nothing, and the record says why — read now off the door that carries it. The catalog door is what warms
+    // the record (the T-905/T-986 shape), so it asks first, on the same fixture.
+    const FEW986 = mkCap248({ capabilityPage: SPEC_PAGE_986({ noParams986: true }) });
+    await call(FEW986.api, '/api/deepamp/endpoint_library?fn=tts', 'GET');
+    const fewCap986 = JSON.parse((await call(FEW986.api, '/api/deepamp/model_capabilities?fn=tts&model=vibecast-tts', 'GET')).body);
+    ok('T-986, re-cut by T-1061 contract change: a map-free page naming only a handful of spec families is not taken for an engine page — it fails closed, and the record names why',
+      fewCap986.capability_page && fewCap986.capability_page.specs === 0 && fewCap986.capability_page.families === 0
+      && /no family-params map in the served page/.test(String(fewCap986.capability_page.reason || '')),
+      { families: (SPEC_PAGE_986({ noParams986: true }).match(/schema_version/g) || []).length, page: fewCap986.capability_page });
     const NB986 = mkCap248({ capabilityPage: '<html><body>' + 'engine page filler, the kind a served page carries '.repeat(900)
       + '<script>const junk = { a: 1 };</script></body></html>' });
-    const nbLib986 = JSON.parse((await call(NB986.api, '/api/deepamp/endpoint_library?fn=tts', 'GET')).body);
-    const nbEnd986 = (nbLib986.endpoints || [])[0] || {};
-    ok('T-986: a page carrying neither a family-params map nor specs still fails closed — the guard did not loosen',
-      nbEnd986.catalog_readable === false && nbEnd986.catalog_specs === 0 && nbEnd986.catalog_packages === 0
-      && /no family-params map in the served page/.test(String(nbEnd986.catalog_note)),
-      { readable: nbEnd986.catalog_readable, note: String(nbEnd986.catalog_note || '').slice(0, 120) });
+    const nbCap986 = JSON.parse((await call(NB986.api, '/api/deepamp/model_capabilities?fn=tts&model=vibecast-tts', 'GET')).body);
+    ok('T-986, re-cut by T-1061 contract change: a page carrying neither a family-params map nor specs still fails closed — the guard did not loosen',
+      nbCap986.capability_page && nbCap986.capability_page.specs === 0 && nbCap986.capability_page.families === 0,
+      { page: nbCap986.capability_page });
 
     const R248 = mkCap248({ capabilityPage: fixPage248 });
     const bad248 = [
@@ -27074,13 +26955,12 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   const lsSpecs716 = SP716.bag.shellCalls.filter(function (c) {
     return new RegExp("^ls '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs").test(String(c));
   });
-  ok('T-716 f: a declared specs directory is the FIRST place the probe looks',
-    lsSpecs716.length >= 1 && /model_specs_t716/.test(String(lsSpecs716[0] || '')), lsSpecs716.slice(0, 3));
-  // T-986 (2026-12-01) contract change: a declaration adds a place to look and removes none — what it removes is
-  // the pair the plugin used to guess at. So the declaration is now the ONLY place, one ls, and the audit answers
-  // from it beside the pages.
-  ok('T-716 f (T-986 contract change): the declared directory is the only place the probe looks, and the audit still answers',
-    lsSpecs716.length === 1 && /model_specs_t716/.test(String(lsSpecs716[0] || '')) && spAud716.ok === true,
+  // T-1061 (2026-12-14) contract change, design §6: a declaration is retired, not consulted — the boot audit
+  // names it as retired, and no ls is spent on it or on any guess.
+  ok('T-716 f (re-cut by T-1061 contract change): a declared specs directory does nothing — the boot audit names it as retired, and the probe spends no ls on it',
+    lsSpecs716.length === 0 && spAud716.ok === true
+    && SP716.bag.shellCalls.filter(function (c) { return /config_declared/.test(String(c)); })
+      .some(function (c) { return /specs_dir/.test(String(c)) && /retired/.test(String(c)); }),
     { calls: lsSpecs716.slice(0, 3), ok: spAud716.ok });
   ok('T-716 f (T-986 contract change): with no declaration the probe walks NOTHING — no specs directory is guessed at',
     !D716.bag.shellCalls.some(function (c) { return /model_specs/.test(String(c)); }),
@@ -29084,12 +28964,13 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     { error: String(dispAbs1026.error || '').slice(0, 300) });
   CTX1026.bag.release();
 
-  // TODOS 227 (2026-12-03): the bound moved 24 -> 40, the bound this package states for an answer, so a node
-  // holding 25 packages answers whole. A cut above 40 is still a cut and still says so; the honesty of a cut
-  // answer (count, truncated, note) is pinned on the T-870 fixture.
-  ok('TODOS 227: the loadable-by-package-id bound is 40, so a node of this fleet holding 25 packages answers it whole',
-    /var LIBRARY_LOADABLE_MAX870 = 40;/.test(require('fs').readFileSync(LIB, 'utf8')),
-    { found: /var LIBRARY_LOADABLE_MAX870 = \d+;/.exec(require('fs').readFileSync(LIB, 'utf8')) });
+  // TODOS 227 (2026-12-03): the bound moved 24 -> 40, the bound this package states for an answer. T-1061
+  // (2026-12-14): the loadable list that bound left with the configured layer; the stated bound stands on the
+  // census half, and the honesty of a cut answer rides the model_states pins above.
+  ok('TODOS 227, re-cut by T-1061 contract change (design §3): the bound this package states for an answer is still 40 — the loadable list left with the layer it bounded, and the cut now says itself on the census half',
+    /var AVAILABILITY_ROWS_MAX993 = 40;/.test(require('fs').readFileSync(LIB, 'utf8'))
+    && !/LIBRARY_LOADABLE_MAX870/.test(require('fs').readFileSync(LIB, 'utf8')),
+    { found: /var AVAILABILITY_ROWS_MAX993 = \d+;/.exec(require('fs').readFileSync(LIB, 'utf8')) });
 
   // T-1042: sync_models — the bulk reconcile of a slot's installed packages into its serving list. The census
   // (opts.audit) reports four installed packages; the serving list names one of them, so three are the diff.
@@ -29241,7 +29122,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const rowM1045 = (ansG1045.models || []).filter(function (r) { return r.id === 'multio_tts_q8_0'; })[0];
     ok('T-1045: get_models rows carry size_bytes from the census half they already read',
       rowQ1045 && rowQ1045.size_bytes === 4096 && rowM1045 && rowM1045.size_bytes === 23410186240,
-      { packages_state: ansG1045.packages_state, models: ansG1045.models });
+      { census_state: ansG1045.census_state, models: ansG1045.models });
     const ansE1045 = JSON.parse((await call(api1045, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
     ok('T-1045: endpoint_models answers package_sizes additively from the held census',
       ansE1045.package_sizes && ansE1045.package_sizes['multio_tts_q8_0'] === 23410186240

@@ -1243,12 +1243,12 @@ function voidViolations(runtime) {
     if (lights.some(function (e) { return e.props.style.color !== '#d29922'; })) throw new Error('an unprobed endpoint was painted as something other than amber unknown');
     // T-963 CONTRACT CHANGE (2026-11-29, the operator: "the link like ... should better be a button, same for
     // the 'webui' link"): the webui affordance is the row's `open webui` control now, and the row's package
-    // read prints `models: ...`. What this block guards is unchanged: for a host that never exposed state
-    // controls the panel invents NONE of those - the two named affordances every row carries are excluded by
-    // name, and everything else must stay absent.
+    // read prints `packages: ...` (T-1061 moved the word). What this block guards is unchanged: for a host that
+    // never exposed state controls the panel invents NONE of those - the two named affordances every row carries
+    // are excluded by name, and everything else must stay absent.
     const ctls = withCls(tree, 'audio-play-ep-ctl').filter(function (e) {
       const t = ownTxt(e);
-      return t !== 'open webui' && t.indexOf('models:') !== 0;
+      return t !== 'open webui' && t.indexOf('packages:') !== 0;
     });
     if (ctls.length) throw new Error('the panel invented ' + ctls.length + ' primary control(s) the old host never exposed: ' + ctls.map(ownTxt).join('|'));
     const webui = (tree || []).filter(function (e) { return e.type === 'button' && ownTxt(e) === 'open webui'; });
@@ -1382,9 +1382,9 @@ function voidViolations(runtime) {
       // T-963 CONTRACT CHANGE (2026-11-29, the operator: "Those should all be consolidated into one function
       // to 'refresh endpoints' - and be placed on top to work for all endpoints"): the row's `read now` left
       // for the section's one control. The row's own named controls are now `open webui` and the package read
-      // `models: ...`; one identical set per group is still what this block proves.
-      { name: 'tts', core: ['enabled', 'open webui'], prefix: 'models:', slots: ['TTS1', 'TTS2', 'TTS3'] },
-      { name: 'stt', core: ['enabled', 'open webui'], prefix: 'models:', slots: ['STT1', 'STT2', 'STT3'] },
+      // `packages: ...`; one identical set per group is still what this block proves. (T-1061: the word moved.)
+      { name: 'tts', core: ['enabled', 'open webui'], prefix: 'packages:', slots: ['TTS1', 'TTS2', 'TTS3'] },
+      { name: 'stt', core: ['enabled', 'open webui'], prefix: 'packages:', slots: ['STT1', 'STT2', 'STT3'] },
     ];
     groups.forEach(function (g) {
       g.slots.forEach(function (slot, i) {
