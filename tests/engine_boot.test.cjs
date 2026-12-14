@@ -557,17 +557,23 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const t1row = await row(c, t1.job_id);
     // dispatch_stt resolves when ITS row finishes, so it must not be awaited here: the row
     // is parked. Fire it and read the row out of the queue instead.
+    const urlsBefore236d = engineUrls(c).length;   // the live TTS render is the only engine request at this point
     const s2p = call(c.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: WAV236 });
     await tick(120);
     const queued236 = (J(await call(c.api, '/api/deepamp/playlist_list?page_size=20', 'GET')).items || [])
       .filter(function (j) { return j.fn === 'stt' && j.status === 'queued'; });
     const s2row = queued236[0] || null;
-    ok('T-236 (d): the second STT row is parked, not started, while a request is in flight on that endpoint',
-      !!s2row && s2row.status === 'queued' && !!s2row.endpoint_boot_wait, { row: s2row });
-    ok('T-236 (d): the park names in_flight and NO probe was fired under the live request (today the row renders)',
-      !!s2row && !!s2row.endpoint_boot_wait && s2row.endpoint_boot_wait.reason === 'in_flight'
-      && c.healthCalls.length === probesAfterDoubt && t1row.status === 'running',
-      { reason: s2row && s2row.endpoint_boot_wait && s2row.endpoint_boot_wait.reason, probes: c.healthCalls.length, fired: probesAfterDoubt, tts: t1row.status });
+    // RE-CUT 2026-12-14 (T-1062 contract change, design §4): one engine URL is booked cross-lane now —
+    // the runner's exclusivity gate reads the shared holder scan, so the live TTS render parks this row at
+    // the slot gate with the holder NAMED by id, before the boot gate can answer. Every surviving claim is
+    // kept: parked not started, NO request and NO probe fired under the live render, the live row still
+    // running. The park is stronger than the old in_flight park: it names the row that holds the engine.
+    ok('T-236 (d): the second STT row is parked, not started, while a render is live on that engine',
+      !!s2row && s2row.status === 'queued' && !!s2row.endpoint_slot_wait, { row: s2row });
+    ok('T-236 (d): the park names the live cross-lane render as the holder, and no request or probe was fired under it',
+      !!s2row && !!s2row.endpoint_slot_wait && s2row.endpoint_slot_wait.job_id === t1.job_id
+      && engineUrls(c).length === urlsBefore236d && c.healthCalls.length === probesAfterDoubt && t1row.status === 'running',
+      { holder: s2row && s2row.endpoint_slot_wait && s2row.endpoint_slot_wait.job_id, tts: t1.job_id, urls: engineUrls(c), probes: c.healthCalls.length, fired: probesAfterDoubt, ttsStatus: t1row.status });
     c.release();
     await tick(300);
   }
@@ -721,10 +727,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         return cap >= 0 && boot > cap;
       })(),
       null);
+    // RE-CUT 2026-12-14 (T-1062 contract change): the gate's holder scan is the shared cross-lane
+    // endpointHoldersOf read against the endpoint's own limit — one rule set with placement. The claim is
+    // unchanged: the runner enforces the slot itself and names the wait on the row.
     ok('T-236 contract: the T-231 exclusivity gate is still enforced in the runner itself',
       (function () {
         const body = SRC.slice(SRC.indexOf('function startQueuedJob('), SRC.indexOf('var ac = new AbortController();'));
-        return /endpointHolderOf\(/.test(body) && /endpoint_slot_wait/.test(body);
+        return /endpointHoldersOf\(/.test(body) && /endpoint_slot_wait/.test(body);
       })(),
       null);
     // T-234a contracts: the device-lost classifier joins the wedge family at the right place and

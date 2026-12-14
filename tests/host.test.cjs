@@ -9926,10 +9926,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
     await tick(80);
     const savedA = JSON.parse(A.bag.fsMap[STATE]);
-    ok('T-188 (T-921): the registry persists in state.json under the additive key endpoint_registry — with the batch flag carried as the true it now always is',
-      !!savedA.endpoint_registry && savedA.endpoint_registry.tts.length === 1
-      && savedA.endpoint_registry.tts[0].id === 'e-1' && savedA.endpoint_registry.tts[0].batch_allowed === true,
-      savedA.endpoint_registry && savedA.endpoint_registry.tts[0]);
+    // RE-CUT 2026-12-14 (T-1062 contract change): the snapshot is host-keyed now — one group per
+    // machine, entries carrying their lane set. The claim is unchanged: exactly one entry persisted,
+    // it is e-1, and the batch flag is carried as the true it now always is.
+    const savedHostsA = (savedA.endpoint_registry && savedA.endpoint_registry.hosts) || {};
+    const allEntriesA = [];
+    Object.keys(savedHostsA).forEach(function (hk) { (savedHostsA[hk] || []).forEach(function (e) { allEntriesA.push(e); }); });
+    ok('T-188 (T-921, T-1062): the registry persists in state.json under the additive key endpoint_registry in its hosts shape — with the batch flag carried as the true it now always is',
+      !!savedA.endpoint_registry && allEntriesA.length === 1
+      && allEntriesA[0].id === 'e-1' && allEntriesA[0].batch_allowed === true,
+      savedA.endpoint_registry);
     const B = mk188({ rawSeed: JSON.stringify(savedA) });
     await tick(30);
     const listB = await listE(B.api, 'tts');
@@ -9940,8 +9946,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // T-921, the half the operator actually asked for: a state file that still carries the bar OFF comes
     // back with it off — there is no bar left to have off. This is the exact fault the card names: a slot
     // whose row read "batch on" while the flag behind it was false.
+    // RE-CUT 2026-12-14 (T-1062 contract change): the stored entry lives under its host group now —
+    // the mutation targets that entry by id; the assertion below it is unchanged.
     const OFF921 = JSON.parse(JSON.stringify(savedA));
-    OFF921.endpoint_registry.tts[0].batch_allowed = false;
+    Object.keys(OFF921.endpoint_registry.hosts).forEach(function (hk) {
+      (OFF921.endpoint_registry.hosts[hk] || []).forEach(function (e) { if (e.id === 'e-1') e.batch_allowed = false; });
+    });
     const B921 = mk188({ rawSeed: JSON.stringify(OFF921) });
     await tick(30);
     const listB921 = await listE(B921.api, 'tts');
@@ -10822,8 +10832,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       !/health/.test(H.bag.fsMap[STATE]), H.bag.fsMap[STATE].slice(0, 80));
     await tick(120);
     const hSaved = JSON.parse(H.bag.fsMap[STATE]);
+    // RE-CUT 2026-12-14 (T-1062 contract change): the snapshot is host-keyed now — walk every
+    // group. The claim is unchanged and kept non-vacuous: at least one entry persisted, and no
+    // entry carries its health record.
+    const hSavedEntries = [];
+    Object.keys((hSaved.endpoint_registry || {}).hosts || {}).forEach(function (hk) {
+      ((hSaved.endpoint_registry || {}).hosts[hk] || []).forEach(function (e) { hSavedEntries.push(e); });
+    });
     ok('T-198: a probed endpoint persists WITHOUT its health record (no stale online across a restart)',
-      !!hSaved.endpoint_registry && !('health' in hSaved.endpoint_registry.tts[0]), Object.keys(hSaved.endpoint_registry.tts[0]));
+      !!hSaved.endpoint_registry && hSavedEntries.length > 0 && hSavedEntries.every(function (e) { return !('health' in e); }),
+      hSavedEntries.map(function (e) { return Object.keys(e); }));
     const H2 = mk198({ rawSeed: H.bag.fsMap[STATE] });
     await tick(40);
     const h2List = await listE(H2.api, 'tts');
@@ -11409,16 +11427,26 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     L.bag.release();
     await tick(200);
     const lSaved = JSON.parse(String(L.bag.fsMap[STATE] || '{}'));
+    // RE-CUT 2026-12-14 (T-1062 contract change): the clock persists under the hosts shape now —
+    // walk every group; the claim is unchanged: every persisted entry carries a stamped clock.
+    const lSavedEntries = [];
+    Object.keys((lSaved.endpoint_registry || {}).hosts || {}).forEach(function (hk) {
+      ((lSaved.endpoint_registry || {}).hosts[hk] || []).forEach(function (e) { lSavedEntries.push(e); });
+    });
     ok('T-203: the LRU clock persists with the registry (endpoint_registry.last_used_at + primary_last_used_at)',
-      !!lSaved.endpoint_registry && lSaved.endpoint_registry.tts.every(function (e) { return typeof e.last_used_at === 'number' && e.last_used_at > 0; })
+      !!lSaved.endpoint_registry && lSavedEntries.every(function (e) { return typeof e.last_used_at === 'number' && e.last_used_at > 0; })
       && !!lSaved.primary_last_used_at && lSaved.primary_last_used_at.tts > 0, lSaved.primary_last_used_at);
     const L2 = mk203({ rawSeed: JSON.stringify(lSaved) });
     await tick(30);
     const l6 = J2(await call(L2.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'after a restart the endpoint that waited longest still wins' }));
     // The expected winner is read back out of the persisted state, not hardcoded: the
     // candidate with the OLDEST last_used_at takes the first job of the new process.
-    const savedCands = [{ id: '', at: (lSaved.primary_last_used_at || {}).tts || 0 }].concat(
-      lSaved.endpoint_registry.tts.map(function (e) { return { id: e.id, at: e.last_used_at || 0 }; }));
+    // RE-CUT 2026-12-14 (T-1062 contract change): the candidates are walked out of the hosts
+    // groups now; the computation below is unchanged.
+    const savedCands = [{ id: '', at: (lSaved.primary_last_used_at || {}).tts || 0 }];
+    Object.keys((lSaved.endpoint_registry || {}).hosts || {}).forEach(function (hk) {
+      ((lSaved.endpoint_registry || {}).hosts[hk] || []).forEach(function (e) { savedCands.push({ id: e.id, at: e.last_used_at || 0 }); });
+    });
     savedCands.sort(function (a, b) { return a.at - b.at; });
     ok('T-203: least-recently-used survives a restart (the clock is a fact about the fleet, not this process)',
       (l6.endpoint_id || '') === savedCands[0].id, { expected: savedCands[0].id || 'primary', got: l6.endpoint_id || 'primary', clocks: savedCands });
@@ -22810,7 +22838,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('T-502: a body that names NOTHING to do is still refused, in the same words as before - the door did not get quieter',
       // T-626 RE-POINT (2026-10-21): the sentence lists the fields the verb accepts, and `build` is one of
     // them now. The refusal itself, and the fact that a body naming nothing is still refused, is unchanged.
-      nothing502.ok === false && nothing502.error === 'nothing to change — pass url, route, enabled, batch_allowed, models or build (T-503: paused is no longer an endpoint key)',
+    // RE-CUT 2026-12-14 (T-1062 contract change): the sentence lists the endpoint-row fields the verb
+    // accepts too. The claim is unchanged: a body naming nothing is refused with the field list.
+      nothing502.ok === false && nothing502.error === 'nothing to change — pass url, route, enabled, batch_allowed, models, backend, lanes, models_root, max_loaded_models, api_key or build (T-503: paused is no longer an endpoint key)',
       nothing502.error);
     ok('T-502: a press that DOES move a value answers ok and names the key it moved in `changed`',
       real502.ok === true && real502.changed && real502.changed.join(',') === 'enabled'

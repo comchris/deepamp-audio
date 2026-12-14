@@ -72,7 +72,10 @@ meter.
   `/v1/audio/alignments`, `/v1/tasks/run|batch|stream|unload_models|unload_all_models`.
 - Engine upload root is `temp_directory_path()/("audiocpp-ui-" + microseconds)` and is `remove_all`'d
   at shutdown: **the directory is the engine process identity**.
-- `max_loaded_models: 1` per engine → one running row per endpoint.
+- `max_loaded_models: 1` per engine → one running row per endpoint. **Moved 2026-12-14 (T-1062):** the limit
+  placement and the exclusivity gate read is now the endpoint-s own declared cap (`max_loaded_models` on the
+  registry entry, declared at add/update); unread (null) falls back to the engine-s own cap, so the
+  one-running-row-per-endpoint behaviour stands until an operator declares otherwise.
 - Config supports per-model `load_options`, `session_options`, `default_request_options`,
   `voice_presets`; server-level `min_free_memory_mb`, `busy_timeout_ms`, `max_loaded_models`.
 - `builtin_voices` exists for SIX families only: kitten_tts, kitten_tts2, kokoro_tts (54),

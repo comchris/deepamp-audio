@@ -118,12 +118,12 @@ function makeCtx(opts) {
           }
           if (bag.hold) {
             return new Promise(function (res) {
-              held.push(function () { res({ exitCode: 0, stdout: { text: JSON.stringify({ audio: 'AAAA' }) }, stderr: { text: '' }, aborted: false }); });
+              held.push(function () { res({ exitCode: 0, stdout: { text: JSON.stringify(/transcriptions/.test(cmd) ? { text: 'stub transcript' } : { audio: 'AAAA' }) }, stderr: { text: '' }, aborted: false }); });
             });
           }
           const okOut = / -o '([^']+)'\.part'/.exec(cmd);
           if (okOut) bag.fsMap[okOut[1]] = 'RIFFfakewavbytes';
-          return { exitCode: 0, stdout: { text: JSON.stringify({ audio: 'AAAA' }) }, stderr: { text: '' }, aborted: false };
+          return { exitCode: 0, stdout: { text: JSON.stringify(/transcriptions/.test(cmd) ? { text: 'stub transcript' } : { audio: 'AAAA' }) }, stderr: { text: '' }, aborted: false };
         }
         if (opts.modelsPayload && /\/v1\/models(?![\/\w])/.test(cmd) && !/-X POST/.test(cmd)) {
           return { exitCode: 0, stdout: { text: JSON.stringify(opts.modelsPayload) }, stderr: { text: '' }, aborted: false };
@@ -1309,6 +1309,115 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   }
 
   // ==========================================================================
+  // T-1062 — the endpoint's own limit decides the slot bar, and one url is one engine.
+  // ==========================================================================
+  console.log('\n--- T-1062: one url is one engine across lanes; the declared limit is the bar ---');
+  {
+    // A — two lanes on ONE url: a live render on one lane books the other lane's slot.
+    const c = mk({ ttsUrl: T1, sttUrl: T1 });
+    await tick(40);
+    const a = await tts(c, { text: 'a tts row live on the shared engine' });
+    await tick(60);
+    call(c.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: WAV231 });
+    await tick(80);
+    const sttRow = (await rows(c)).filter(function (j) { return j.fn === 'stt' && j.status === 'queued'; })[0] || null;
+    ok('T-1062 (a): the tts row is live on the shared engine', a.ok === true && a.status === 'running', { st: a.status });
+    ok('T-1062 (a): the stt row on the SAME url stays queued — no transcription request was fired under the live render',
+      !!sttRow && sttRow.status === 'queued' && countUrl(speechUrls(c, 'transcriptions'), T1) === 0,
+      { row: sttRow && sttRow.status, urls: speechUrls(c, 'transcriptions') });
+    ok('T-1062 (a): the park names the cross-lane holder by id — one engine, one booked slot',
+      !!sttRow && !!sttRow.endpoint_slot_wait && sttRow.endpoint_slot_wait.job_id === a.job_id,
+      { wait: sttRow && sttRow.endpoint_slot_wait, holder: a.job_id });
+    ok('T-1062 (a): the row keeps its lane — a slot wait does not move a row onto another endpoint',
+      !!sttRow && sttRow.endpoint_id === 'primary' && sttRow.endpoint_pending !== true, sttRow && sttRow.endpoint_id);
+    c.release();
+    await tick(200);
+    c.release();
+    await tick(200);
+    const done = (await rows(c)).filter(function (j) { return j.fn === 'stt'; })[0] || null;
+    ok('T-1062 (a): when the live render ends the queued row starts and renders on the same engine',
+      !!done && done.status === 'ok' && countUrl(speechUrls(c, 'transcriptions'), T1) === 1,
+      { st: done && done.status, urls: speechUrls(c, 'transcriptions') });
+  }
+  {
+    // B — a declared limit is the bar: N rows render, the N+1-th parks.
+    const c = mk({ registry: { tts: [ep('e-1', 'tts', T2, ['moss_ttsd', 'qwen3-tts'], { max_loaded_models: 2 })], stt: [] } });
+    await tick(40);
+    const a = await tts(c, { text: 'first row on the two-slot endpoint', endpoint_id: 'e-1' });
+    await tick(60);
+    const b = await tts(c, { text: 'second row on the two-slot endpoint', endpoint_id: 'e-1' });
+    await tick(60);
+    ok('T-1062 (b): a declared limit of 2 lets two rows render on one endpoint',
+      a.status === 'running' && b.status === 'running', { a: a.status, b: b.status });
+    ok('T-1062 (b): the engine received exactly two renders — the limit is booked, not guessed',
+      countUrl(speechUrls(c), T2) === 2, speechUrls(c));
+    const d = await tts(c, { text: 'third row on the two-slot endpoint', endpoint_id: 'e-1' });
+    await tick(60);
+    const dRow = await row(c, d.job_id);
+    ok('T-1062 (b): the third row parks at the declared limit and names a holder',
+      d.status === 'queued' && !!dRow.endpoint_slot_wait && !!dRow.endpoint_slot_wait.job_id
+      && countUrl(speechUrls(c), T2) === 2,
+      { st: d.status, wait: dRow.endpoint_slot_wait });
+  }
+  {
+    // C — an unread limit is today's bar, not a guess.
+    const c = mk({ registry: { tts: [ep('e-1', 'tts', T2, ['moss_ttsd', 'qwen3-tts'], { max_loaded_models: 'two' })], stt: [] } });
+    await tick(40);
+    const a = await tts(c, { text: 'first row on the unread-limit endpoint', endpoint_id: 'e-1' });
+    await tick(60);
+    const b = await tts(c, { text: 'second row on the unread-limit endpoint', endpoint_id: 'e-1' });
+    await tick(60);
+    const bRow = await row(c, b.job_id);
+    ok('T-1062 (c): a limit the restore gate cannot read stays unread — the second row parks at the one-row bar',
+      a.status === 'running' && b.status === 'queued' && !!bRow.endpoint_slot_wait && countUrl(speechUrls(c), T2) === 1,
+      { a: a.status, b: b.status, wait: bRow.endpoint_slot_wait });
+  }
+
+  // ==========================================================================
+  // T-1062 — the endpoint row's own fields ride the wire doors.
+  // ==========================================================================
+  console.log('\n--- T-1062 wire: the endpoint row fields ride add/update, and the key never comes back ---');
+  {
+    const c = mk({});
+    await tick(40);
+    const add = J(await call(c.api, '/api/deepamp/endpoint_add', 'POST', {
+      fn: 'tts', url: T2, models: ['moss_ttsd'],
+      backend: 'audio.cpp', lanes: ['tts', 'stt'], models_root: '/mnt/models',
+      max_loaded_models: 2, api_key: 'secret-key-1',
+    }));
+    const ep = add.endpoint || {};
+    ok('T-1062 wire: endpoint_add answers the endpoint row it was given',
+      add.ok === true && ep.id === 'e-1' && ep.backend_kind === 'audio.cpp' && ep.lanes.join(',') === 'tts,stt'
+      && ep.models_root === '/mnt/models' && ep.max_loaded_models === 2 && ep.api_key_set === true,
+      { ok: add.ok, ep: ep });
+    ok('T-1062 wire: the credential is never answered back — the row says it is set, not what it is',
+      JSON.stringify(add).indexOf('secret-key-1') < 0 && ep.api_key_set === true, add);
+    const regTts = J(await call(c.api, '/api/deepamp/endpoint_registry?fn=tts', 'GET'));
+    const regStt = J(await call(c.api, '/api/deepamp/endpoint_registry?fn=stt', 'GET'));
+    ok('T-1062 wire: a multi-lane entry is listed on every lane it serves',
+      (regTts.endpoints || []).some(function (e) { return e.id === 'e-1'; })
+      && (regStt.endpoints || []).some(function (e) { return e.id === 'e-1'; }),
+      { tts: (regTts.endpoints || []).length, stt: (regStt.endpoints || []).length });
+    const upd = J(await call(c.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'e-1', max_loaded_models: null, api_key: '' }));
+    ok('T-1062 wire: update moves the row fields and names what it moved',
+      upd.ok === true && (upd.changed || []).join(',') === 'max_loaded_models,api_key'
+      && upd.endpoint.max_loaded_models === null && upd.endpoint.api_key_set === false,
+      { ok: upd.ok, changed: upd.changed, ep: upd.endpoint });
+    const badBackend = J(await call(c.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: T1B, backend: 'llvm' }));
+    ok('T-1062 wire: an unknown backend kind is refused by name',
+      badBackend.ok === false && /backend/.test(badBackend.error || ''), badBackend);
+    const badLanes = J(await call(c.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'e-1', lanes: ['audio'] }));
+    ok('T-1062 wire: a lane this plugin does not have is refused by name',
+      badLanes.ok === false && /lanes/.test(badLanes.error || ''), badLanes);
+    const badRoot = J(await call(c.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'e-1', models_root: 'relative/path' }));
+    ok('T-1062 wire: a models_root that is not an absolute path is refused by name',
+      badRoot.ok === false && /models_root/.test(badRoot.error || ''), badRoot);
+    const primRow = J(await call(c.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'primary', max_loaded_models: 2 }));
+    ok('T-1062 wire: the endpoint-row fields on the primary are refused, naming the registry entry that carries them',
+      primRow.ok === false && /registry entry/.test(primRow.error || ''), primRow);
+  }
+
+  // ==========================================================================
   // T-337 contract guards: the verdict is DATA. It is not read by placement.
   // ==========================================================================
   console.log('\n--- T-337 contract: no model affinity entered placement, no new ceiling ---');
@@ -1351,9 +1460,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const sqStart = SRC.indexOf('function startQueuedJob(');
     const sqTake = SRC.indexOf('takeQueueSlot(fn, job, ac)', sqStart);
     const sqBody = sqStart >= 0 && sqTake > sqStart ? SRC.slice(sqStart, sqTake) : '';
+    // RE-CUT 2026-12-14 (T-1062 contract change): the gate's scan is the shared cross-lane holder scan
+    // read against the endpoint's own limit — one rule set with placement. The claim is unchanged: the
+    // runner enforces the slot itself and names the wait on the row.
     ok('T-231 contract: the runner itself (startQueuedJob, the ONE place a slot is taken) enforces the endpoint slot — not only the placement helper',
-      sqBody.length > 0 && /endpointHolderOf\(/.test(sqBody) && /endpoint_slot_wait/.test(sqBody),
-      { hasStart: sqStart >= 0, mentions: (sqBody.match(/endpointHolderOf\(/g) || []).length });
+      sqBody.length > 0 && /endpointHoldersOf\(/.test(sqBody) && /endpointSlotLimit\(/.test(sqBody) && /endpoint_slot_wait/.test(sqBody),
+      { hasStart: sqStart >= 0, mentions: (sqBody.match(/endpointHoldersOf\(/g) || []).length });
     ok('T-231 contract: the drain is completion-driven — no new timer constant was introduced for an occupied endpoint',
       !/ENDPOINT_WAIT_RETRY_MS|SLOT_WAIT_RETRY_MS|ENDPOINT_SETTLE_MS/.test(SRC),
       SRC.split('\n').filter(function (l) { return /ENDPOINT_WAIT_RETRY_MS|SLOT_WAIT_RETRY_MS|ENDPOINT_SETTLE_MS/.test(l); }).slice(0, 3));

@@ -197,7 +197,7 @@ function renderTool715(audioPlay) {
       endpoint_id: {
         type: 'string',
         description:
-          'Only when the operator has named a slot: primary, or an e-<digits> id from audio_status (slots). A pin is evaluated alone and never falls back to another slot. Leave it out and the lane places the job itself.',
+          'Only when the operator has named a slot: primary, or an e-<digits> id from audio_status (slots). A pin is evaluated alone and never falls back to another slot; it aims at the lanes that endpoint serves. Leave it out and the lane places the job itself.',
       },
     },
     output: jsonOut715(),
@@ -302,7 +302,7 @@ function statusTool715(audioPlay) {
         type: 'string', required: true,
         enum: ['lane', 'slots', 'slot_health', 'slot_models', 'lane_models', 'job', 'models', 'storage', 'recent'],
         description:
-          'lane is queue state across both lanes, including which machines already hold jobs. slots is the endpoint registry for one lane. slot_health probes whether a slot answers, right now. slot_models is what one slot serves (needs id). job is one job row (needs job_id). models is the plugin\'s model audit across its slots. storage is what the store holds. recent is what the lane tools have already done.',
+          'lane is queue state across both lanes, including which machines already hold jobs. slots is the endpoint registry for one lane — each entry names the lanes it serves. slot_health probes whether a slot answers, right now. slot_models is what one slot serves (needs id). job is one job row (needs job_id). models is the plugin\'s model audit across its slots. storage is what the store holds. recent is what the lane tools have already done.',
       },
       fn: { type: 'string', enum: ['tts', 'stt'], description: 'Which lane. slots, slot_models and lane_models need it; lane answers both lanes at once; slot_health without it reads both.' },
       id: { type: 'string', description: 'For slot_models: the slot to ask about, from slots — primary, or an e-<digits> id. For slot_health it is optional, and with no id that read covers the primary and every registered entry of the lane it is asked of.' },
@@ -401,7 +401,7 @@ function registryTool715(audioPlay) {
   return {
     name: 'audio_registry',
     description:
-      'The endpoint registry this plugin holds — the slots a lane places work on. add registers a slot the operator has named; update changes a slot-s own flags; remove takes one out. A write decides where the lane can send work, so it is for machines the operator has admitted: never add a slot to work around a hold, and a held or disabled slot takes its whole machine with it. Reads — what slots exist, whether one answers, what one serves — are in audio_status; this tool changes the registry and nothing else.',
+      'The endpoint registry this plugin holds — the slots a lane places work on. add registers a slot the operator has named; update changes a slot-s own flags and its endpoint row; remove takes one out. An endpoint row carries the lanes the endpoint serves, its models root, how many models it holds at once, and whether an api key is set (the key itself is never logged and never answered back). A write decides where the lane can send work, so it is for machines the operator has admitted: never add a slot to work around a hold, and a held or disabled slot takes its whole machine with it. Reads — what slots exist, which lanes each serves, whether one answers, what one serves — are in audio_status; this tool changes the registry and nothing else.',
     parameters: {
       what: {
         type: 'string', required: true,
@@ -420,6 +420,15 @@ function registryTool715(audioPlay) {
         items: { type: 'string' },
         description: 'For add and update: a declared model list — only what the operator has named; the usual answer is to leave it out and let audio_status (slot_models) read the engine-s own.',
       },
+      backend: { type: 'string', description: 'For add and update: the engine-s own kind — audio.cpp. Defaults to audio.cpp.' },
+      lanes: {
+        type: 'array',
+        items: { type: 'string', enum: ['tts', 'stt'] },
+        description: 'For add and update: the lanes this endpoint serves — one or both. An endpoint that serves both is one endpoint, not two slots. Defaults to the fn named.',
+      },
+      models_root: { type: 'string', description: 'For add and update: the absolute path of the model root on that machine. An empty string clears it.' },
+      max_loaded_models: { type: 'number', description: 'For add and update: how many models this endpoint holds at once — a whole number of 0 or more, or null for unread (scheduling then falls back to its default cap).' },
+      api_key: { type: 'string', description: 'For add and update: the engine-s api key. Never logged and never answered back — the registry row says whether a key is set (api_key_set), not the key. An empty string clears it.' },
       clear: { type: 'boolean', description: 'For remove on the primary: true unsets the primary — the fresh-install state. Without it the primary cannot be removed.' },
     },
     output: jsonOut715(),
@@ -431,7 +440,7 @@ function registryTool715(audioPlay) {
         }
         return lane(audioPlay, 'endpoint_add', {
           method: 'POST',
-          body: { fn: args.fn, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models },
+          body: { fn: args.fn, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key },
         }).then(laneAnswer715);
       }
       if (what === 'update' || what === 'remove') {
@@ -440,7 +449,7 @@ function registryTool715(audioPlay) {
         }
         var verb715 = what === 'update' ? 'endpoint_update' : 'endpoint_remove';
         var body715 = what === 'update'
-          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models }
+          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key }
           : { fn: args.fn, id: args.id, clear: args.clear };
         return lane(audioPlay, verb715, { method: 'POST', body: body715 }).then(laneAnswer715);
       }

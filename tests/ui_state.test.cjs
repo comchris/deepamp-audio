@@ -15500,6 +15500,36 @@ check('T-388 source: the navigation controls open the window with the same calls
       && findAll801(listNoStore802, "audio-play-storage-row").length === 1,
       rowText801(listNoStore802));
   }
+  // ==========================================================================
+  // T-1062 — the endpoint row names the lanes it serves.
+  // ==========================================================================
+  {
+    console.log('\n--- T-1062: an endpoint row names the lanes it serves ---');
+    t235_reset();
+    const t1062_plain = await t235_openEp();
+    check('T-1062: a single-lane entry carries no lane chip — the section it is listed under already names its lane',
+      t204_byClass(t1062_plain, 'audio-play-ep-lanes').length === 0,
+      t204_byClass(t1062_plain, 'audio-play-ep-lanes').map(ownText));
+    // The same fixture, but an entry serves BOTH lanes: one endpoint, both lane lists name it.
+    regTts.length = 0;
+    regTts.push(Object.assign({}, T235_E1, { lanes: ['tts', 'stt'] }));
+    regTts.push(Object.assign({}, T235_E3));
+    regStt.length = 0;
+    regStt.push(Object.assign({}, T235_E2, { lanes: ['tts', 'stt'] }));
+    const t1062_multi = await t235_openEp();
+    const t1062_chips = t204_byClass(t1062_multi, 'audio-play-ep-lanes').map(ownText);
+    check('T-1062: an entry that serves more than one lane carries the lane chip on its row — one endpoint, both lanes named',
+      t1062_chips.length === 2 && t1062_chips.every(function (t) { return t === 'tts + stt'; }),
+      t1062_chips);
+    // The chip follows the host answer: back to the single-lane fixture, it is gone on the next read.
+    t235_reset();
+    const t1062_back = await t235_openEp();
+    check('T-1062: the chip follows the host answer — a single-lane read carries no chip again',
+      t204_byClass(t1062_back, 'audio-play-ep-lanes').length === 0,
+      t204_byClass(t1062_back, 'audio-play-ep-lanes').map(ownText));
+  }
+
+
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) {

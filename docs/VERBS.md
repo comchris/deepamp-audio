@@ -153,8 +153,8 @@ answers — is read in the session that needs it, never copied here.
 
 | Route | Method | What it does |
 |---|---|---|
-| `endpoint_add` | POST only `{fn, url, …}` | Register a slot. Ids come from a global sequence and are never reused, so a number means only the entry it was given. |
-| `endpoint_update` | POST only `{fn, id, …}` | Change an entry: url, route, enabled, batch_allowed. It answers the entry rather than "nothing to change". |
+| `endpoint_add` | POST only `{fn, url, …}` | Register a slot. Ids come from a global sequence and are never reused, so a number means only the entry it was given. Optional endpoint-row fields: backend, lanes, models_root, max_loaded_models, api_key. |
+| `endpoint_update` | POST only `{fn, id, …}` | Change an entry: url, route, enabled, batch_allowed, and the endpoint row — backend, lanes, models_root, max_loaded_models, api_key. The key is never logged and never answered back; the row says whether one is set. It answers the entry rather than "nothing to change". |
 | `endpoint_remove` | POST only `{fn, id[, clear]}` | Remove an entry. |
 | `endpoint_pause` | POST only `{fn, id}` | Hold a slot. A held slot takes no new work; rows already on it are not cut off. |
 | `endpoint_resume` | POST only `{fn, id}` | Release a held slot. The order stays "start the unit, then release the slot". |
