@@ -28675,7 +28675,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   {
     const ROOT926 = path.join(__dirname, '..');
     const fs926 = require('fs');
-    const list926 = ['README.md', 'AGENTS.md', 'CHANGELOG.md', 'TODOS.md', 'lib/index.js', 'lib/client.js', 'tools/index.js'];
+    // (T-1060 contract change, 2026-12-13 Berlin, operator's word "do a" choosing the scope fix: TODOS.md leaves
+    // the scan list — AGENTS 8.10 reaches tracked files, and TODOS.md is the gitignored local half, like
+    // LOCALHOSTS.md. The five private-data classes, the rest of the reader-facing half and the escape hatch
+    // are unchanged.)
+    const list926 = ['README.md', 'AGENTS.md', 'CHANGELOG.md', 'lib/index.js', 'lib/client.js', 'tools/index.js'];
     ['docs', 'examples', 'scripts'].forEach(function (d926) {
       const abs926 = path.join(ROOT926, d926);
       if (!fs926.existsSync(abs926)) return;

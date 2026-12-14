@@ -467,8 +467,12 @@ function makeToolCtx(lane, agents) {
     // (T-953 contract change, 2026-11-29 Berlin, `TODOS.md` item 27 card C2: the enum is eight. `model_install`
     // is appended in the same shape — a job put on the lane and tracked as a row, here a package install an
     // endpoint runs through its own door. Nothing was replaced, and the order-plus-count guard is intact.)
-    ok('T-839 a1 (T-899 seven kinds, T-953 eight: each new kind appended beside the rest): the render tool offers a generation kind, and it sits with the kinds it joins rather than replacing one',
-      kinds9.join(',') === 'take,generate,scene,plan,transcribe,analysis,convert,model_install' && kinds9.length === 8, kinds9);
+    // (T-1059 contract change, 2026-12-13 Berlin, operator's word "fix as suggested": the enum is nine.
+    // `load_model` is appended in the same shape — the load half model_install points at, an installed package
+    // becoming a dispatchable model through the host's own door, a job put on the lane and tracked as a row.
+    // Nothing was replaced, and the order-plus-count guard is intact.)
+    ok('T-839 a1 (T-899 seven, T-953 eight, T-1059 nine: each new kind appended beside the rest): the render tool offers a generation kind, and it sits with the kinds it joins rather than replacing one',
+      kinds9.join(',') === 'take,generate,scene,plan,transcribe,analysis,convert,model_install,load_model' && kinds9.length === 9, kinds9);
     ok('T-839 a2: the new kind is described as what it is — one generated take from a prompt, and the row cannot name which side of the generator answered',
       /generate is one generated take from a prompt/.test(String(renderDef9.parameters.kind.description || ''))
       && /row cannot say which side it got/.test(String(renderDef9.parameters.kind.description || ''))
@@ -536,6 +540,22 @@ function makeToolCtx(lane, agents) {
       noPkg953 && noPkg953.ok === false && /needs a package_id/.test(String(noPkg953.error))
       && /endpoint_library \{fn, id\}/.test(String(noPkg953.error)) && laneI9.calls.length === asksBefore953,
       noPkg953);
+
+    // T-1059 (2026-12-13): the agent can ask one endpoint to load an already-installed package too — the load
+    // half model_install points at — and it chooses no package.
+    await run9('audio_render', { kind: 'load_model', fn: 'tts', package_id: 'loaded_pkg', endpoint_id: 'e-4' });
+    const c1059 = laneI9.calls[laneI9.calls.length - 1] || {};
+    const c1059Body = (c1059.opts && c1059.opts.body) || {};
+    ok('T-1059 f1: the load kind asks the host verb of the same name with the lane, the slot and the package the caller named, and nothing of its own choosing',
+      c1059.verb === 'load_model' && c1059.opts && c1059.opts.method === 'POST' && c1059.opts.via === 'agent'
+      && c1059Body.fn === 'tts' && c1059Body.package_id === 'loaded_pkg' && c1059Body.endpoint_id === 'e-4',
+      c1059);
+    const asksBefore1059 = laneI9.calls.length;
+    const noPkg1059 = await run9('audio_render', { kind: 'load_model', endpoint_id: 'e-4' });
+    ok('T-1059 f2: a load with no package named is refused at the tool door, pointed at the read that lists what a slot has installed, and the lane is asked for nothing',
+      noPkg1059 && noPkg1059.ok === false && /needs a package_id/.test(String(noPkg1059.error))
+      && /endpoint_library \{fn, id\}/.test(String(noPkg1059.error)) && laneI9.calls.length === asksBefore1059,
+      noPkg1059);
   }
 
   // ---- 9. T-852: the four descriptions read against the host, and the facts put where they belong ----

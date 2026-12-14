@@ -123,3 +123,29 @@ docs as PROMPT_... and point at it from AGENTS.md").
 2. No model named as the model to use, and no count of what a catalog lists.
 3. No Config table - it is in `AGENTS.md` section 6, and a second copy of it would drift.
 4. No verb list - `tests/verb_contract.test.cjs` is the reference, and a list in a document is a claim that can age.
+
+## 7. The endpoint-count rework (tracked 2026-12-14, direction set by the operator)
+
+What an endpoint "has" is answered today through several overlapping numbers - configured model
+rows, models loaded since boot, packages installed on the node, packages loadable - and the
+listings mix them: the endpoint menu prints the installed-package count under the word "models",
+so a node can show a large package count there while its reported-model count is 0.
+
+The direction set 2026-12-14:
+
+1. Clear the configured-models layer - an endpoint is judged by the packages found in its folders.
+2. Consolidate to ONE uniform package count, resolved from the package data the endpoints/nodes
+   answer, and forward it as a number to every function and listing that asks.
+3. Remove the local index and the cloned page (`specs_dir` / `DEEPAMP_SPECS_DIR` and the local
+   catalog read) - the endpoint's own served page stays the only source of a package's family and
+   metadata, version-matched per endpoint, and complexity comes down.
+4. Orient packages/models/quant naming to upstream (the engine's own task handling) so one name
+   carries across api, code and interface, cross-checked against the panel's model picker,
+   families and counters.
+5. AGENTS.md is updated only AFTER the code is consolidated, and then it explains the optimised
+   shape - how the agent reads one number from one place, with limited code exposure.
+
+Until the rework lands, name the source of every count you read: `models_raw` is the engine's
+`/v1/models` list (configured rows plus packages loaded by id since boot), `packages_installed` is
+the node's census. Never pass one off as the other, and never print a package count under the word
+"models".
