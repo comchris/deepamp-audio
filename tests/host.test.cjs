@@ -7224,6 +7224,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-217: hostKeyOf survives the shelf (placement and machines use it; T-247 removed its engine_voices consumer)',
       H217.hostKeyOf('http://cpu1.test:8963') === 'cpu1.test'
       && H217.hostKeyOf('http://10.0.0.20:8963') === '10.0.0.20', H217.hostKeyOf('http://cpu1.test:8963'));
+    // T-1063 (hosts-endpoints extension): the parsing chain is IPv6-safe and folds the loopback forms to
+    // one machine. A bracketed IPv6 host passes the gate and keys as the loopback machine; 127.0.0.1 and
+    // the name localhost key the same; a bare IPv6 literal and a zone id are refused by the gate.
+    ok('T-1063: a bracketed IPv6 host passes the url gate and keys as the loopback machine',
+      H217.isSafeUrl('http://[::1]:8963') === true && H217.hostKeyOf('http://[::1]:8963') === 'localhost',
+      { safe: H217.isSafeUrl('http://[::1]:8963'), key: H217.hostKeyOf('http://[::1]:8963') });
+    ok('T-1063: 127.0.0.1 and localhost key as the same loopback machine as ::1',
+      H217.hostKeyOf('http://127.0.0.1:8963') === 'localhost' && H217.hostKeyOf('http://localhost:8963') === 'localhost',
+      { v4: H217.hostKeyOf('http://127.0.0.1:8963'), name: H217.hostKeyOf('http://localhost:8963') });
+    ok('T-1063: a bare IPv6 literal and an IPv6 zone id are refused by the url gate',
+      H217.isSafeUrl('http://::1:8963') === false && H217.isSafeUrl('http://[fe80::1%25eth0]') === false,
+      { bare: H217.isSafeUrl('http://::1:8963'), zone: H217.isSafeUrl('http://[fe80::1%25eth0]') });
     const GONE217 = ['remoteShelfPathOf', 'remoteShelfTargetOf', 'voiceCopyCommandOf', 'sshCommandOf',
       'shelfListRemoteCmdOf', 'shelfListCommandOf', 'voicePullCommandOf', 'shelfRemoveCommandOf',
       'shelfListingOf', 'shelfPromptTextOf', 'VOICE_COPY_SCP_FLAGS', 'SHELF_SSH_FLAGS',
@@ -22840,7 +22852,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // them now. The refusal itself, and the fact that a body naming nothing is still refused, is unchanged.
     // RE-CUT 2026-12-14 (T-1062 contract change): the sentence lists the endpoint-row fields the verb
     // accepts too. The claim is unchanged: a body naming nothing is refused with the field list.
-      nothing502.ok === false && nothing502.error === 'nothing to change — pass url, route, enabled, batch_allowed, models, backend, lanes, models_root, max_loaded_models, api_key or build (T-503: paused is no longer an endpoint key)',
+    // RE-CUT 2026-12-14 (hosts-endpoints extension): the alias field joins the list. The claim is
+    // unchanged: a body naming nothing is refused with the field list.
+      nothing502.ok === false && nothing502.error === 'nothing to change — pass url, route, enabled, batch_allowed, models, backend, lanes, models_root, max_loaded_models, api_key, alias or build (T-503: paused is no longer an endpoint key)',
       nothing502.error);
     ok('T-502: a press that DOES move a value answers ok and names the key it moved in `changed`',
       real502.ok === true && real502.changed && real502.changed.join(',') === 'enabled'

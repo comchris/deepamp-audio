@@ -429,6 +429,7 @@ function registryTool715(audioPlay) {
       models_root: { type: 'string', description: 'For add and update: the absolute path of the model root on that machine. An empty string clears it.' },
       max_loaded_models: { type: 'number', description: 'For add and update: how many models this endpoint holds at once — a whole number of 0 or more, or null for unread (scheduling then falls back to its default cap).' },
       api_key: { type: 'string', description: 'For add and update: the engine-s api key. Never logged and never answered back — the registry row says whether a key is set (api_key_set), not the key. An empty string clears it.' },
+      alias: { type: 'string', description: 'For add and update: the host-s display name for this endpoint (letters, digits, dot, underscore or hyphen, at most 64). Display only — the host is keyed by its url, so two adds naming one machine group together whether or not an alias was typed. An empty string clears it.' },
       clear: { type: 'boolean', description: 'For remove on the primary: true unsets the primary — the fresh-install state. Without it the primary cannot be removed.' },
     },
     output: jsonOut715(),
@@ -440,7 +441,7 @@ function registryTool715(audioPlay) {
         }
         return lane(audioPlay, 'endpoint_add', {
           method: 'POST',
-          body: { fn: args.fn, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key },
+          body: { fn: args.fn, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key, alias: args.alias },
         }).then(laneAnswer715);
       }
       if (what === 'update' || what === 'remove') {
@@ -449,7 +450,7 @@ function registryTool715(audioPlay) {
         }
         var verb715 = what === 'update' ? 'endpoint_update' : 'endpoint_remove';
         var body715 = what === 'update'
-          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key }
+          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key, alias: args.alias }
           : { fn: args.fn, id: args.id, clear: args.clear };
         return lane(audioPlay, verb715, { method: 'POST', body: body715 }).then(laneAnswer715);
       }

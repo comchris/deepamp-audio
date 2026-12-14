@@ -2667,7 +2667,10 @@ let shim_rt = null;
   const r9 = render195();
   const addForm = r9.filter(function (e) { return e.props && e.props.className === 'audio-play-ep-add'; }).pop();
   const addInput = addForm ? (r9.filter(function (e) {
-    return e.type === 'input' && /ADDITIONAL tts endpoint/.test(String(e.props.placeholder || ''));
+    // RE-CUT 2026-12-14 (hosts-endpoints extension): the url control's placeholder no longer carries the
+    // lane name, so the finder keys on the phrase the new placeholder carries. The claim is unchanged:
+    // the typed url is trimmed and sent, with no client-side validation beyond the trim.
+    return e.type === 'input' && /an endpoint on this host/.test(String(e.props.placeholder || ''));
   }).pop()) : null;
   if (addInput) addInput.props.onChange({ target: { value: '  http://cpu2.test:8964  ' } });
   bag = commit();
@@ -2675,8 +2678,11 @@ let shim_rt = null;
   const addBtn = btnByText(r10, /^add endpoint$/);
   if (addBtn) addBtn.props.onClick();
   await flush();
-  check('T-195: add endpoint -> POST endpoint_add {fn,url,route} with the url TRIMMED and nothing else (no client-side validation)',
-    lastBody(/endpoint_add/) === '{"fn":"tts","url":"http://cpu2.test:8964","route":"speech"}', lastBody(/endpoint_add/));
+  // RE-CUT 2026-12-14 (hosts-endpoints extension): the add body now carries the lane set the form
+  // offers, alongside fn/url/route; the alias rides only when one is named (this add names none). The
+  // claim is unchanged: the url is trimmed and sent with no client-side validation beyond the trim.
+  check('T-195: add endpoint -> POST endpoint_add {fn,url,route,lanes} with the url TRIMMED (no client-side validation beyond the trim)',
+    lastBody(/endpoint_add/) === '{"fn":"tts","url":"http://cpu2.test:8964","route":"speech","lanes":["tts"]}', lastBody(/endpoint_add/));
   // T-925 (2026-11-26, the fresh-install report item 10 third bullet, the operator: "endpoint_add route default
   // unexplained") built this pin. T-1007 (2026-12-04, TODOS 238, at the operator-s word: "update/create a card for
   // b and c (refining endpoints should already have a todo) for v 0.1.2") re-cut it — the control now names the two
@@ -2697,7 +2703,7 @@ let shim_rt = null;
     epRowsIn(shim.rt.created).map(ownText));
   addRefusal = 'that url IS the primary tts endpoint — set_endpoint changes it; endpoint_add registers an ADDITIONAL endpoint';
   const r11 = render195();
-  const addInput2 = r11.filter(function (e) { return e.type === 'input' && /ADDITIONAL tts endpoint/.test(String(e.props.placeholder || '')); }).pop();
+  const addInput2 = r11.filter(function (e) { return e.type === 'input' && /an endpoint on this host/.test(String(e.props.placeholder || '')); }).pop();
   if (addInput2) addInput2.props.onChange({ target: { value: 'http://cpu1.test:8963' } });
   bag = commit();
   const addBtn2 = btnByText(render195(), /^add endpoint$/);
@@ -10024,7 +10030,7 @@ check('T-388 source: the navigation controls open the window with the same calls
     // endpoint's feature set…"): the new slot-read control is one more control, and it wears the SAME shared
     // input style as its neighbours on the row rather than inventing one. Nothing about the harmonization rule
     // moved — the counts moved because the panel gained a control, which is what these two numbers are for.
-    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603, T-752 and T-1037 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word; 2026-12-11: the feed row\'s mode selector left with the mode retired): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 18 controls, and the 12px inputStyle family is still what everything outside Settings uses (42 adopts measured since T-924 added its two slot-read controls, T-947 its model-scope select and T-978 the transcription section\'s copy of that select; the quick music dropdown is the one control that left it, and why is recorded above)',
+    check('T-510 source, re-pointed by T-508, T-468, T-537, T-538, T-552, T-541, T-555, T-572, T-605, T-602, T-621 item 12, T-662, T-603, T-752 and T-1037 (2026-11-07, twice: the two visualizer drawing settings joined the shared box, then left it for the Visualizer table\'s own box on the operator\'s word; 2026-12-11: the feed row\'s mode selector left with the mode retired): the harmonization STOPPED at Settings, exactly as the user scoped it — the shared box is adopted by 18 controls, and the 12px inputStyle family is still what everything outside Settings uses (44 adopts measured since T-924 added its two slot-read controls, T-947 its model-scope select and T-978 the transcription section\'s copy of that select; the quick music dropdown is the one control that left it, and why is recorded above)',
       // T-830 contract change (2026-11-13, operator: "we only need a single load field, and it should have same
       // size as the other fields above ... uniform across the different engine types"). Four per-form preset boxes
       // (two pickers, two clear selects, each with its own width in its own drawing) became TWO shared boxes used
@@ -10065,7 +10071,13 @@ check('T-388 source: the navigation controls open the window with the same calls
         // T-1037 RE-POINT (2026-12-11, the operator's ruling: "move our default to send source for all options"):
         // 19 -> 18. The feed row's mode selector retired with the mode, and it wore the shared box; the two
         // preset buttons the rework added wear the panel's btnStyle, which this scan does not count.
-        return adopted510 === 18 && outside510 === 41
+        // RE-CUT 2026-12-14 (hosts-endpoints extension): 41 -> 42. The add-endpoint form's alias field wears
+        // the 12px input box like the url field beside it, so it joins the outside count. The adopted-by-the-
+        // shared-box count is unchanged at 18: nothing in Settings moved.
+        // RE-CUT 2026-12-14 (T-1063, the edit form): 42 -> 44. The registered row's editor gained an alias
+        // field and a lanes select, both wearing the same 12px box as the url field beside them; nothing in
+        // Settings moved, so the adopted count stays 18.
+        return adopted510 === 18 && outside510 === 44
           && src510.indexOf('var selectStyle510 = settingBox510') > 0
           && src510.indexOf('var numStyle510 = settingBox510') > 0
           // The two shared preset boxes are part of the same family, which is the point of the card: the load
