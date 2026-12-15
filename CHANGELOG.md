@@ -188,6 +188,18 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
+## Tracker clearing pass: eighteen CLOSED part-one lines cleared into their cards (2026-12-15)
+
+`TODOS.md` part one is the OPEN-cards index; closed lines had accumulated in it. This pass drops the eighteen lines whose
+**State:** word was CLOSED at the time of reading (items 25, 80, 89, 91, 92, 96, 128, 131, 132, 139, 141, 142, 156,
+157, 169, 174, 218, 226). Each cleared line's work already lives in the `CHANGELOG.md` card named on that line when it
+was closed; two lines were their own record and are summarized here instead: item 139 (`specs_dir` pointing at a dead
+path) was retired by `T-1061` — the local specs index is gone and the endpoint-s own page is the only source; item 226
+(the truncated-tracker incident: a bad splice once cut 21 cards plus lines out of this file, restored from a snapshot)
+stays recorded here so the history is not lost with the line. Lines carrying any other state word (PARTLY CLOSED,
+BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
+copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
+
 ## Disabled slots stop being probed and read once per url; the light says disabled (T-1066) (2026-12-15 — implementation and measurement)
 
 Ruling (operator, 2026-12-15): "make a disabled lane show as yellow and disabled and also disable the \"online checks\"
