@@ -75,37 +75,9 @@ none dropped. The host suite runs as a background job read by its exit code.
 
 ## 6. The post-implementation analysis (the operator's PS)
 
-The whole parsing chain, audited site by site after the code landed. Per site: is it IPv6-safe, does it
-canonicalize loopback, and what gap was found.
-
-- **The url gate and `isSafeUrl` / `urlRefusal`** — rewritten on the WHATWG parser, and now the one place that
-  decides both safety and the reason. A bracketed IPv6 literal (`http://[::1]:8963`) is accepted; a bare IPv6
-  literal is refused with a reason naming the fix; an IPv6 zone id is refused; userinfo is refused. A path is
-  allowed here — that is the pinned `shell_safety` contract, which holds `isSafeUrl` accepts a url with a path —
-  and is refused one door up, at the endpoint gate. The old `URL_RE`, whose host class excluded brackets and
-  colons and so refused every IPv6 literal, is gone.
-- **`hostKeyOf`** — parser-first: the WHATWG parser strips brackets and lowercases, then `canonicalHostKey` folds
-  the loopback forms; a scheme-less or unparseable input falls back to the legacy regex reading and the same
-  canonicalization. IPv6-safe and loopback-canonical at every call site that keys a machine — registry filing,
-  restore, the placement caps, job stamps, the machines view, census resolution and the promote path.
-- **`canonicalHostKey`** — the single place that decides case, brackets and loopback: lowercase, strip a bracket
-  pair, fold `127.0.0.1`, `::1` and `localhost` to one key. The live fleet's dns and IPv4 keys are unchanged by
-  it, so nothing migrates.
-- **The endpoint gate** — answers `urlRefusal`'s named reason, then refuses a path: an endpoint url is
-  host[:port], and a path would send every engine call to the wrong place.
-- **The origin allow-list (`canonicalAuthority935`)** — unchanged, and its strictness is intended: its canonical
-  form drops the brackets the parser strips, so a bracketed IPv6 authority never equals its raw form and is
-  refused. An IPv6 authority in `allowed_origins` is therefore not accepted. It is a security door and the lane
-  is reached over IPv4 and dns in practice, so it is left as ruled; closing it would mean bracket-preserving
-  canonicalization of a security matcher.
-- **The Host/loopback fence (`hostAdmitted983`)** — already IPv6-safe: it strips a bracket pair and admits `::1`,
-  `0:0:0:0:0:0:0:1`, `localhost`, any `.localhost` name and any `127.x.x.x`. No gap found, no change made.
-- **The client's display** — shows the url and the derived host; the alias and the loopback marker ride on the
-  entry view as `alias` and `local` and are drawn on the row (§4).
-
-**Found and closed:** a bare IPv6 literal is refused with a reason naming the fix; loopback is one key at every
-host-keyed site; IPv6 literals pass the gate and `hostKeyOf`. **Left by design:** the origin allow-list does not
-accept an IPv6 authority (a security door with a strict canonical form).
+The site-by-site audit of the parsing chain after the code landed now lives in `docs/FACTS.md` ("The hosts–endpoints
+parsing chain, audited site by site"), so this doc carries the design and the ruling record only and the audit has
+one source.
 
 ## 7. Sequencing
 

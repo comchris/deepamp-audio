@@ -1597,3 +1597,37 @@ A same-day session ran the four follow-ups the operator-s morning directive name
 5. **The task-kind bar named a mismatch before any row existed.** `voice_isolator_safetensors` declares task `s2s`; dispatched as `sep` it was refused with "model voice_isolator_safetensors is task "s2s", not "sep" — pick the matching tool lane" — no id spent, the refusal names both kinds. The re-dispatch on its declared kind is the correct leg, and family task records can differ between quants/variants of one product family (the f32 isolator variants ran as sep legs in earlier passes; this variant reads s2s) — read the record per package, not per family name.
 6. **Pinning, resolution, routing — measured shapes.** A pinned stt dispatch needs its `endpoint_models {fn,id}` census read first; a TASK-kind (sep/s2s) pin needs the `load_model` preload first; refusals land pre-row, self-document, and auto-request a fresh census. The diar default re-resolution is visible on rows: a chain name resolves to the endpoint-s listed `is_default` package. One slot is one url: fn-stt jobs ride the same multi-task engine on the speech port, and task-kind sep/s2s rows were measured landing on that unit — "which lane does separation ride" is answered by the row-s endpoint_url, not by the group name. Diarization over-segmentation converged cleanly on a 3-voice scene: raw frame clusters said 8 speakers; the turn-merge pass (`merge_gap_s` 0.8) settled at **exactly 3**, 25 turns → 11 runs.
 7. **The separation timing comparison set, one 44.1 kHz baseline take (~30.6 s), same node.** htdemucs family: q8_0 116 s (earlier pass) / **6stems_q8_0 92.8 s** / **6stems_f16 92.4 s** / f16 116.7 s — the 6-stem variants are the fastest completions this node has produced in the family, and quant buys size only (92.x s either way). tf_gridnet 494 s; voice_isolator f32 variants ~365–406 s. mossformer2 ss_16k: f16 681 s vs **f32 752 s** — the family stays at ~25x realtime on this CPU node, slow but terminal. The roformer family got its measured refinement same session: **mel_band_roformer_q8_0 completed in 860 s (~28x realtime, inside a 1 300 s cap)** where bs_roformer_q8_0 never reached terminal (63 min+) and the mel_band f16 leg has no completion evidence — the family verdict must name the package and its quant, not the family.
+
+8. **The suggested small packages, retested on the same English matrix text (2026-12-15, ~13:0xZ).** Seventeen sanotts language packs and one piper decoder were installed through the engine's install door; HF's anonymous rate limit (HTTP 429) stopped the first consecutive burst after six packages, so the rest ran on a spaced pass. §8.15 word counts: every pack answered except `sanotts_vi_orig`, which returned an **empty transcript** on English text — the same empty-answer family as the feed-shape case above; it is recorded MEASURED-EMPTY in the matrix, not as a lane failure. The others span 20–106 words (English read through each pack's own phonemizer); a low count such as ne's 20 is a language mismatch, not silence. The piper leg installed but its load was refused — "missing model package file" against the builtin spec for family `piper_tts`: the rk3588-targeted decoder is not loadable in this node's engine shape, so it carries no matrix row and no take.
+9. **The catalog's dead entries were upstream renames, not node damage (measured 2026-12-15).** The package-sizes door's three error rows named HF files that no longer exist (HTTP 404 inside repos that still answer 200): RE-USE-GGUF now carries only `*-f32` variants and the Chatterbox-Turbo-GGUF folder only q8_0. The node's own model_specs still listed the gone quant entries; they were removed there (on-node backups kept) and the catalog re-read at the next idle restart answers the live set. The four gated rows are a token-and-license question on the HF side, not a defect of either tree.
+
+## The hosts–endpoints parsing chain, audited site by site (design 2026-12-14, carried here 2026-12-15)
+
+The audit that followed the hosts–endpoints extension landing, one site per line: is it IPv6-safe, does it
+canonicalize loopback, and what gap was found. The design doc carries the plan and the ruling; this section
+carries the audit so there is one source for it.
+
+- **The url gate and `isSafeUrl` / `urlRefusal`** — rewritten on the WHATWG parser, and now the one place that
+  decides both safety and the reason. A bracketed IPv6 literal is accepted; a bare IPv6 literal is refused with a
+  reason naming the fix; an IPv6 zone id is refused; userinfo is refused. A path is allowed here — the pinned
+  `shell_safety` contract holds that `isSafeUrl` accepts a url with a path — and is refused one door up, at the
+  endpoint gate. The old `URL_RE`, whose host class excluded brackets and colons, is gone.
+- **`hostKeyOf`** — parser-first: the WHATWG parser strips brackets and lowercases, then `canonicalHostKey` folds
+  the loopback forms; scheme-less or unparseable input falls back to the legacy regex reading and the same
+  canonicalization. IPv6-safe and loopback-canonical at every call site that keys a machine.
+- **`canonicalHostKey`** — the single place that decides case, brackets and loopback: lowercase, strip a bracket
+  pair, fold `127.0.0.1`, `::1` and `localhost` to one key. The live fleet's dns and IPv4 keys are unchanged by
+  it, so nothing migrates.
+- **The endpoint gate** — answers `urlRefusal`'s named reason, then refuses a path: an endpoint url is host[:port].
+- **The origin allow-list (`canonicalAuthority935`)** — unchanged, and its strictness is intended: its canonical
+  form drops the brackets the parser strips, so a bracketed IPv6 authority never equals its raw form and is
+  refused. An IPv6 authority in `allowed_origins` is therefore not accepted. It is a security door and the lane
+  is reached over IPv4 and dns in practice, so it is left as ruled.
+- **The Host/loopback fence (`hostAdmitted983`)** — already IPv6-safe: it strips a bracket pair and admits `::1`,
+  `0:0:0:0:0:0:0:1`, `localhost`, any `.localhost` name and any `127.x.x.x`. No gap found, no change made.
+- **The client's display** — shows the url and the derived host; the alias and the loopback marker ride on the
+  entry view as `alias` and `local` and are drawn on the row.
+
+**Found and closed:** a bare IPv6 literal is refused with a reason naming the fix; loopback is one key at every
+host-keyed site; IPv6 literals pass the gate and `hostKeyOf`. **Left by design:** the origin allow-list does not
+accept an IPv6 authority (a security door with a strict canonical form).

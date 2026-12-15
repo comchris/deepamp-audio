@@ -3415,8 +3415,23 @@ let shim_rt = null;
   check('T-199: the stems group (the expanded row that overflowed) WRAPS and may shrink instead of widening the panel',
     !!t99_stemSpan && t99_stemSpan.props.style.flexWrap === 'wrap' && t99_stemSpan.props.style.minWidth === '0' && t99_stemSpan.props.style.flexShrink === undefined,
     t99_stemSpan && t99_stemSpan.props.style);
-  check('T-199: all six stems still render (the fix wraps them, it does not hide them)',
-    epActIn(t99_rp1, '^play stem').length === 6, epActIn(t99_rp1, '^play stem').length);
+  // (T-1065 contract change, operator 2026-12-15: "move the extra buttons per returned streams into the
+  // dropdown menu like we do for conversation jobs") - the closed row keeps its main chip plus the toggle;
+  // the six play controls live in the menu and render when it is open. The old shape wrapped all six on the
+  // row itself, onto three lines at panel width.
+  check('T-199/T-1065: a closed six-stem row keeps its main chip on the row',
+    epActIn(t99_rp1, '^play stem').length === 1, epActIn(t99_rp1, '^play stem').length);
+  const t99_toggle = t99_rp1.filter(function (e) { return e.type === 'button' && String(e.props.className || '').indexOf('audio-stems-toggle476') >= 0; }).pop();
+  check('T-199/T-1065: the closed row carries the stems menu toggle', !!t99_toggle);
+  if (t99_toggle) {
+    t99_toggle.props.onClick();
+    await tickStatus();
+    const t99_rp2 = render195();
+    check('T-199/T-1065: opening the menu renders all six stem play controls',
+      epActIn(t99_rp2, '^play stem').length === 6, epActIn(t99_rp2, '^play stem').length);
+    const t99_toggle2 = t99_rp2.filter(function (e) { return e.type === 'button' && String(e.props.className || '').indexOf('audio-stems-toggle476') >= 0; }).pop();
+    if (t99_toggle2) t99_toggle2.props.onClick();
+  }
   plItems.pop();
   const t99_longTok = 'https://audio.cpp.invalid/' + 'x'.repeat(120) + '/stem.wav';
   plItems.push({ id: 'ap-0402', fn: 'stt', kind: 'diar', status: 'ok', text: 'long token', model: 'nemotron_3_diar', transcript: t99_longTok, speaker_turns: [{ speaker_id: '0', start: 0, end: 3, confidence: 0.9, text: t99_longTok }], route_url: '/deepamp/ap-0402', src_url: '/deepamp/ap-0402?src=1' });
@@ -5349,14 +5364,25 @@ let shim_rt = null;
       t476_mainChips.length === 1 && /MAIN output of the row/.test(String(t476_mainChips[0].props.title))
         && ownText(t476_mainChips[0]) === '\u25B6 vocals',
       t476_mainChips.map(function (b) { return [ownText(b), b.props.title]; }));
-    const t476_drums = epActIn(t476_rp, '^play stem drums').pop();
-    check('T-476: a stem that is NOT the main one says which stem the row play button plays, so the difference is never a guess',
+    // (T-1065 contract change, operator 2026-12-15: "move the extra buttons per returned streams into the
+    // dropdown menu like we do for conversation jobs") - the non-main chips and their hovers ride the row's
+    // stems menu now; the two checks below read against the OPEN menu, the marked-chip check above against the
+    // closed row, where the main chip still sits.
+    const t476_toggle = t476_rp.filter(function (e) {
+      return e.type === 'button' && String(e.props.className || '').indexOf('audio-stems-toggle476') >= 0
+        && String(e.props['data-stem-row'] || '') === 'ap-0476';
+    }).pop();
+    if (t476_toggle) t476_toggle.props.onClick();
+    await tickStatus();
+    const t476_rp2 = render195();
+    const t476_drums = epActIn(t476_rp2, '^play stem drums').pop();
+    check('T-199/T-476/T-1065: a stem that is NOT the main one says which stem the row play button plays, so the difference is never a guess',
       !!t476_drums && /own play button plays vocals/.test(String(t476_drums.props.title)),
       t476_drums && t476_drums.props.title);
-    check('T-476: the marked chip is marked by STYLE and HOVER only - the chip text a person reads is the stem name, unchanged from T-199',
+    check('T-199/T-476/T-1065: the marked chip is marked by STYLE and HOVER only - the chip text a person reads is the stem name, unchanged from T-199',
       t476_mainChips.length === 1 && t476_mainChips[0].props.style.borderColor === '#8ab4f8cc'
-        && epActIn(t476_rp, '^play stem').length === 4,
-      { marked: t476_mainChips.length, chips: epActIn(t476_rp, '^play stem').length });
+        && epActIn(t476_rp2, '^play stem').length === 4,
+      { marked: t476_mainChips.length, chips: epActIn(t476_rp2, '^play stem').length });
     plItems.pop();
     // A row written by a host that predates T-476 carries no main_stem at all. The panel must then name the stem
     // such a host ACTUALLY plays (its first stem) and mark NOTHING, rather than claiming a main it was not told.
