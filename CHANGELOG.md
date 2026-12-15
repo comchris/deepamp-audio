@@ -188,6 +188,30 @@ Moved out of `TODOS.md` item 110 on 2026-12-02; it is a record of work done on 2
 4. **Two items that are rules, not work, and are already carried where a session reads them.** **115** — README is the operator-s file, a change verified by them first; stated in `AGENTS.md` §10 and pinned by `TODOS.md` item 115-s own text. **223** — every audio.cpp endpoint this fleet adds joins the same vanilla unit shape; RULED and written to `LOCALHOSTS.md`. Both leave the open index as rules already carried, not as work completed.
 5. **Measured.** `host` **2 954 pass, 0 fail**. Pre-change copy `scratch/CHANGELOG.md.before_T1013`. Card id read from this file-s newest card (T-1012).
 
+## Disabled slots stop being probed and read once per url; the light says disabled (T-1066) (2026-12-15 — implementation and measurement)
+
+Ruling (operator, 2026-12-15): "make a disabled lane show as yellow and disabled and also disable the \"online checks\"
+for disabled lanes (do a check on state change from disabled to enabled that results in a refresh to green or red -
+otherwise , ignore disabled endpoints during \"startup scans and other resfresh actions\" and implement the per-url(+port)
+dedupe for the actions as suggested"; follow-up same day: "we still have error reading e-5 gave no model list" — the
+stale saved-pin class, self-healed here. The full analysis, site by site, is `docs/DESIGN_ENDPOINT_STATUS_AND_DEDUPE_20261215.md`,
+targeted v0.1.2; tracker line 287 cleared into this card.
+
+- Client: the endpoint light reads the registry flag — a disabled slot paints the panel yellow (`#e3b341`) with the
+  word "disabled" and ignores a stale health answer; its hover says taken out of play, scans skip it, switch-back
+  probes once. Operator confirmed the look on the panel before this commit ("yes, disabled light look good").
+- Host: `endpoint_health` walks answer disabled slots `{skipped:"disabled"}` without touching their url; a false→true
+  transition marks the slot dirty and probes it once immediately. Live verification after the restart: probe-everything
+  answered both primaries online and skipped all eight disabled slots.
+- Host: raw `/v1/models` reads route through one in-flight memo per canonical url — concurrent readers of one url
+  share a single engine read; sequential reads still each pay their own, which keeps the dead-endpoint honesty pin
+  true. Invalidation at census start, load, unload, url-change, transition and remove.
+- Client: a saved slot pin naming an id absent from today's registry is cleared once with one info line instead of an
+  error toast; no extra read is paid.
+- Re-cuts (dated and quoted in the suites): probe-site pins T-245(g)/T-253(h) 3→4, the T-645 source pin names the memo
+  helper, the T-867 function slice widens, engine_boot's T-240 caller count 2→3 call sites.
+- Measured: host / ui_state / tooltips / engine_boot green; full gate EXIT=0 (`scratch/npm_test_T287_c.log`). State: DONE.
+
 ## Playlist stems ride a menu, install rows name their target, and the node catalog's dead entries go (T-1065) (2026-12-15 — implementation and measurement)
 
 1. **Ruling.** The operator's directive of 2026-12-15 midday: "fix the defects found in the catalog / retest with the smaller models suggested / also, take a look at the playlist entries for the seperation jobs - the alignment of the many buttons sometimes takes now 3 rows, maybe we can optimise the alignment for those special cases - and move the extra buttons per returned streams into the dropdown menu like we do for conversation jobs / also, the install jobs could show more details in the scroll text / suggest an implementation / update accordingly".

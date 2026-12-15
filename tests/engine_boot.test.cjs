@@ -809,9 +809,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       /if \(entry\) entry\.health = rec; else primaryHealth\[fn\] = rec;/.test(SRC)
       && /checked_at: Date\.now\(\)/.test(SRC)
       && /dropStagedEndpoint\(url, 'endpoint_health online:false:/.test(SRC), null);
-    ok('T-240 host: the host gained NO poller and NO new health caller — /health is still reached from exactly two call sites (the route and the pre-flight)',
+    // RE-CUT 2026-12-15 (T-287 contract change, operator: "do a check on state change from disabled to enabled
+    // that results in a refresh to green or red"): the third caller is the transition probe; still no poller.
+    ok('T-240 host: the host gained NO poller and NO new health caller — /health is still reached from exactly three call sites (the route, the pre-flight and the T-287 transition probe)',
       !/setInterval\(/.test(SRC) && !/timex\.interval\(/.test(SRC)
-      && SRC.split('probeEndpointHealth(').length - 1 === 3,
+      && SRC.split('probeEndpointHealth(').length - 1 === 4,
       { callSites: SRC.split('probeEndpointHealth(').length - 1 });
   }
   {

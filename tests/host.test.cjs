@@ -1929,7 +1929,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const warmRow645 = (warm645.models || []).filter(function (x) { return x.id === 'kitten-tts2'; })[0];
   ok('T-645 cold start, second half (T-986 contract change): a catalog door warmed the endpoint page, so the next get_models answers the family from the engine\'s own task list',
     warmRow645 && warmRow645.clone_optional === true, { kitten: warmRow645 });
-  // T-645 source pin, re-cut by T-1061 contract change: the door-s shape is unchanged — the model list first,
+  // T-645 source pin, re-cut by T-1061 and again by T-287 (2026-12-15): the model read now names itself through
+  // the per-url in-flight memo helper; the order claim is unchanged — the model list first,
+  // the endpoint-s own page record beside it in the same Promise.all,
   // the endpoint-s own page record beside it in the same Promise.all — and the local specs kick this card
   // used to order after the read no longer exists anywhere in the source.
   ok('T-645 source (re-cut as a T-1061 contract change): the lane-wide model list still pays no page read, and the per-slot door pays its own endpoint-s page beside its model read — never in front of it, and no local specs kick exists',
@@ -1937,7 +1939,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const src645c = require('fs').readFileSync(LIB, 'utf8');
       return !/fetchSpecCatalog\(\)/.test(src645c) && !/SPECS_DECLARED716/.test(src645c)
         && !/await capSpecRecord\(capScopeUrl986/.test(src645c)
-        && /Promise\.all\(\[getJson\(url \+ '\/v1\/models', 15000\), capSpecRecord\(url\)\]\)/.test(src645c);
+        && /Promise\.all\(\[fetchModelsDoc\(url, 15000\), capSpecRecord\(url\)\]\)/.test(src645c);
     })(), { note: 'get_models answers first; a page read belongs to the catalog doors' });
   CW645.bag.release();
 
@@ -8046,8 +8048,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && /if \(!isStagedSampleUnopenable\(engineErr\)\) return r;/.test(SRC245), null);
     ok('T-245 (g): ONE re-stage per row is enforced by a row flag, and the retry reuses the SAME row (no second row, no loop)',
       /if \(job\.stage_restaged === true\) return r;/.test(SRC245) && /job\.stage_restaged = true;/.test(SRC245), null);
-    ok('T-245 (g): no new health leg was introduced for staleness — probeEndpointHealth still has 3 sites and ENDPOINT_HEALTH_PATH 2',
-      (SRC245.match(/probeEndpointHealth\(/g) || []).length === 3
+    // RE-CUT 2026-12-15 (T-287 contract change, operator: "do a check on state change from disabled to enabled
+    // that results in a refresh to green or red"): the fourth probe site IS the transition probe.
+    ok('T-245 (g): no new health leg was introduced for staleness — probeEndpointHealth has 4 sites (the fourth is the T-287 transition probe) and ENDPOINT_HEALTH_PATH 2',
+      (SRC245.match(/probeEndpointHealth\(/g) || []).length === 4
       && (SRC245.match(/ENDPOINT_HEALTH_PATH/g) || []).length === 2,
       { probes: (SRC245.match(/probeEndpointHealth\(/g) || []).length, paths: (SRC245.match(/ENDPOINT_HEALTH_PATH/g) || []).length });
     ok('T-245 (g): the wedge machinery is untouched — no new ceiling or streak constant, and the existing counts are the ones the suite already measured',
@@ -8483,8 +8487,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         /function dropStagedCast\(url, names, why\) \{[\s\S]{0,200}stagedSamples\[url\]/.test(SRC253)
         && /function dropStagedVoice\(name\) \{[\s\S]{0,120}Object\.keys\(stagedSamples\)\.forEach/.test(SRC253),
         fnBody253('dropStagedCast').slice(0, 300));
-      ok('T-253 (h) guard: the cast gate closes the gap with NO new probe, NO poller and NO new engine leg - probeEndpointHealth is still called at 3 sites, ENDPOINT_HEALTH_PATH still appears twice, no interval was added to the stage leg, and the only write the stage leg makes is POST /v1/ui/upload',
-        (SRC253.match(/probeEndpointHealth\(/g) || []).length === 3
+      // RE-CUT 2026-12-15 (T-287 contract change): the fourth probe site is the disabled-to-enabled transition probe.
+    ok('T-253 (h) guard: the cast gate closes the gap with NO new probe, NO poller and NO new engine leg - probeEndpointHealth is called at 4 sites (the fourth is the T-287 transition probe), ENDPOINT_HEALTH_PATH still appears twice, no interval was added to the stage leg, and the only write the stage leg makes is POST /v1/ui/upload',
+        (SRC253.match(/probeEndpointHealth\(/g) || []).length === 4
         && (SRC253.match(/ENDPOINT_HEALTH_PATH/g) || []).length === 2
         && !/setInterval|\.interval\(/.test(fnBody253('stageJobSamples') + fnBody253('restageCastIfIdentityMoved') + fnBody253('castStageOrder'))
         && /\/v1\/ui\/upload/.test(fnBody253('uploadRemote')),
@@ -10776,6 +10781,34 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-198: an unset primary adds no machine and no endpoints key (hosts keep their own entries)',
       !c3q.machines[''] && !!c3q.machines['10.0.0.20'] && c3q.machines['10.0.0.20'].endpoints.length === 1
       && c3q.machines['10.0.0.20'].endpoints[0].id === 'e-1', c3q.machines);
+
+    // ---- T-287: disabled slots skipped by scans; switch-back probes once; one url, one model read ----
+    console.log('\n--- T-287 disabled skip, transition probe, per-url model dedupe ---');
+    const H87 = mk198();
+    await tick(30);
+    await addE(H87.api, { fn: 'tts', url: 'http://10.0.0.30:8963', models: ['moss_ttsd'] });
+    await tick(60);
+    const off87 = await verb(H87, 'endpoint_update', { fn: 'tts', id: 'e-1', enabled: false });
+    const hSkip87 = await verb(H87, 'endpoint_health', { fn: 'tts' });
+    ok('T-287: a disabled slot is answered skipped from the registry flag and its url is NOT probed by the scan',
+      off87.ok === true && hSkip87.ok === true
+      && hSkip87.endpoints.some(function (x) { return x.id === 'e-1' && x.skipped === 'disabled' && x.online === null; })
+      && !H87.bag.healthCalls.some(function (c) { return c.indexOf('10.0.0.30') >= 0; }), hSkip87.endpoints);
+    const on87 = await verb(H87, 'endpoint_update', { fn: 'tts', id: 'e-1', enabled: true });
+    await tick(80);
+    const hOn87 = await verb(H87, 'endpoint_health', { fn: 'tts', id: 'e-1' });
+    ok('T-287: a false-to-true transition probes the slot once and answers green/red instead of skipping',
+      on87.ok === true && hOn87.ok === true && !hOn87.endpoints.some(function (x) { return x.skipped; })
+      && H87.bag.healthCalls.filter(function (c) { return c.indexOf('10.0.0.30') >= 0; }).length >= 1, hOn87.endpoints);
+    const hits87 = function () { return H87.bag.shellCalls.filter(function (x) { return x.indexOf('/v1/models') >= 0 && x.indexOf('10.0.0.10') >= 0; }).length; };
+    const src87 = require('fs').readFileSync(LIB, 'utf8');
+    ok('T-287: every raw model-list read routes through the per-url in-flight memo helper - the only direct getJson of /v1/models left is the helper-s own',
+      (src87.match(/getJson\([^)]*'\/v1\/models'/g) || []).length === 2 && /fetchModelsDoc\(endpoint\.url, 15000\)/.test(src87), {});
+    const seqBefore87 = hits87();
+    await call(H87.api, '/api/deepamp/get_models?fn=tts', 'GET');
+    await verb(H87, 'endpoint_models', { fn: 'tts', id: 'primary' });
+    ok('T-287: sequential reads of one url each pay their own engine read - a stopped endpoint still answers stale (the T-198 pin stays true)',
+      hits87() - seqBefore87 === 2, { delta: hits87() - seqBefore87 });
 
     // ---- endpoint_health: on demand only, cached, never a throw ----
     console.log('\n--- T-198 endpoint_health: on demand, cached, no poller ---');
@@ -22809,7 +22842,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     //     the same as loadUnload's.
     {
       const src867 = require('fs').readFileSync(LIB, 'utf8');
-      const fn867 = src867.slice(src867.indexOf('function unloadAllModels('), src867.indexOf('function unloadAllModels(') + 6200);
+      // RE-CUT 2026-12-15 (T-287 contract change): the memo-invalidation line lengthened the unload body; the window
+      // widens so the pin's three claims keep pointing at the same code.
+      const fn867 = src867.slice(src867.indexOf('function unloadAllModels('), src867.indexOf('function unloadAllModels(') + 6800);
       ok('T-867 source: the verb stands in the same door as load_model / unload_model, keeps that door\'s endpoint_id shape check, and names the engine route it talks to',
         /if \(parts\[0\] === 'load_model' \|\| parts\[0\] === 'unload_model' \|\| parts\[0\] === 'unload_all_models'\) \{/.test(src867)
         && /unloadAllModels\(body\.fn \|\| 'tts', mEid498\)/.test(src867)
