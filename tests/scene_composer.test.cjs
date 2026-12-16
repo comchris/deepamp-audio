@@ -2585,7 +2585,9 @@ Seven of Nine: Noted twice.`;
         var nameRule = /function sceneTurns613\(lines\) \{[\s\S]{0,900}?NAME_RE381/.test(src613) ? 1 : 0;
         var flatOld = (src613.match(/setText\(body \+ \(body \? "\\n" : ""\) \+ who \+ ": " \+ words\);/g) || []).length;
         var rawAppend = (src613.match(/setText\((body|seedBody584) \+ \((body|seedBody584) \? "\\n" : ""\)/g) || []).length;
-        return write === 5 && clause === 5 && counts === 4 && refuse === 0 && setTexts === 1 && turns === 4
+        // T-1072 (2026-12-16): the dead first sceneTurns613 declaration is deleted, so this source count is 3
+        // (one declaration plus the two call sites), not the 4 the duplicate left.
+        return write === 5 && clause === 5 && counts === 4 && refuse === 0 && setTexts === 1 && turns === 3
           && nameRule === 1 && flatOld === 0 && rawAppend === 0;
       })(), (function () {
         var s613 = require('fs').readFileSync(TARGET, 'utf8');

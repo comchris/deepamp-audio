@@ -200,6 +200,14 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## The two duplicate client.js declarations are deleted — sceneTurns613's dead first copy and selModelRef's orphaned useRef; the scene-composer count fingerprint re-cut 4→3 (T-1072) (2026-12-16 — duplicate-artifact deletion)
+
+**The deletion (handoff Step 2 Tier 1 (c), the operator's word "do (Step 2, still Tier 1): b,c").** Two duplicate declarations in lib/client.js are removed, both recorded as editing artifacts (audit entries 57a/58a): `sceneTurns613`'s dead first copy — the second declaration shadows it under function hoisting — with its canonical comment and the stray 3-line reuse-write fragment; and `selModelRef`'s orphaned first `React.useRef` — a `var` redeclaration whose value is never read, all nine usages sitting after the surviving declaration — with its async-mirror comment. The surviving declarations and their comments stay. Measured before/after: client.js 31,275 → 31,255 lines; `sceneTurns613(` source occurrences 4 → 3; `selModelRef` useRef declarations 2 → 1; `node --check` passes.
+
+**The test re-cut (§8 item 5 — re-expressed, never dropped).** `tests/scene_composer.test.cjs` pins the source-count fingerprint `turns === 4` (two declarations plus two call sites). With the dead declaration gone the count is 3, so that one conjunct is re-cut `turns === 4` → `turns === 3` under a dated note; every other conjunct (write, clause, counts, refuse, setTexts, nameRule, flatOld, rawAppend) is untouched, and `nameRule === 1` still matches the surviving declaration.
+
+**State:** DONE — deletions verified by count and `node --check`. Pre-change copies `scratch/lib_client.js.pre_duplicate_artifact_deletion_20261216` + `scratch/scene_composer.test.cjs.pre_turns_recut_20261216`. No test run (§9 item 5 — none requested; the re-cut is count-verified). Nothing pushed.
+
 ## The possessive-corruption class is cleaned across the docs half — 1529 restorations, zero residual; the code/test half and its pins ride v0.1.2 (T-1071) (2026-12-16 — corruption cleanup, docs half)
 
 **The pass (entry 99 item 3, gated by T-1070 to its own class).** The hyphenated possessive corruption — "X's" written "X-s" — is repaired across the four docs-half files (CHANGELOG/TODOS/docs/FACTS/AGENTS, zero test coupling) in the v0.1.1 round. The restoration is word-boundary-anchored (`X-s`/`X-S` → `X's`/`X'S`) behind a hyphen-follow guard, so compounds ("two-slot", "two-stream") survive untouched; the one hyphenated form (`operator-s-call`) is restored by hand. Counts: CHANGELOG 704, TODOS 510, docs/FACTS 284, AGENTS 31 — 1529. Residual after the pass: 0 "-s own", 0 uppercase "-S", 0 non-`own` "X-s word".
