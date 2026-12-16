@@ -294,6 +294,22 @@ Errors: **28 wrong-lane** (`requires an audio ...` — ASR or separation model o
 
 7. **The whole cycle measured on the live lane, 2026-11-17 23:25–23:52 Berlin — the park chain, the exhaustion, and the orphan behind it.** A pinned voice-less row (`ap-1733`, primary) met an engine whose slot was held by an orphan: a 30 s music generation the plugin had cancelled at 22:29 kept computing inside the engine. The perf log carries the chain minute for minute — `engine_capacity_park` at +2 s, +302 s and +604 s (the re-arms land on the engine's own 300 s window), `engine_capacity_park_exhausted` at +905 s on the fourth busy answer — and the row then ended in error naming the engine's own 503 sentence, with no brake, no lane pause and no ceiling credit spent (the same log carries 19 `no_brake_capacity_refusal` lines beside it). A later row (`ap-1734`) reached the OTHER half of the split and took its old behaviour whole: `model 'minimax-music3' is busy: current inference has run 5 919 342 ms (busy_timeout_ms=300000); the previous request has likely wedged and cannot be cancelled`. Recovery was a restart of the node's tts unit — the unit was "in use" only by that orphan, nothing waited for it; the unit and the cost are named on the session record — followed by the re-reads item 12 of the agent guide requires before any further dispatch. The park keys were re-read live and are correct in all three shapes: a row behind a plugin row names `job_id`; a row behind the engine names `engine_hold`; and a row the pump re-places names the out-of-play candidate it parked behind (`endpoint_wait` on the held GPU slot with `held_by:"operator"`) **while the row's own placement keys keep naming its pin** — a row pinned to the primary that is re-placed behind a held candidate is not un-pinned, and its `endpoint_id`/`endpoint_pinned` stay on the pin it holds.
 
+## The lane and slot views are last-reconciled snapshots (ruled 2026-12-15 at the operator's word choosing the doc-only option, verbatim: "do 2a") — compare the as-of fields against the node's idle knob before believing a hold
+
+`queue_status` and `slots` answer occupancy from reads this plugin already holds; the view builder's own contract
+says it: "nothing here asks an engine anything, and an empty `idle_model` is 'not read', never 'free'" (the WM-38
+7(b) block in `lib/index.js`, beside "The engine-slot park" above). The corollary cuts both ways, measured
+2026-12-15 on a CPU node during a campaign night: one slot's `holds_idle_model` named a model as held for roughly
+two and a half hours after the engine had already idle-unloaded it per its own configured knob — the cached read
+predated the unload and no reconciling read happened in between; a second same-night case showed a slot's
+`loaded_models` still naming a model after the unit behind it had been restarted empty. **The discipline this
+ruling adds: compare the as-of fields (`idle_model_at`, `models_at`, `checked_at`) against the node's own
+`idle_unload_ms` (the fleet value is 1800000 — thirty minutes, AGENTS.md §5 item 21) before treating a hold or a
+loaded row as current; an as-of older than the knob means "not known", in either direction.** The engine-side
+truth is one read away when it matters: `endpoint_health`, `endpoint_models` (POST `{fn, id}`), or the node's own
+`/v1/models`. No behavior change is asked for — the cheap-view design stands, and this line only says what a
+reader owes before believing it.
+
 ## The wedge brake (T-246, 2026-10-08) — do not re-derive
 **Re-read 2026-12-04, the half this section did not carry:** when a Vulkan endpoint wedged mid-run the brake did what this section says — the fn lane auto-paused with the wedge text, and the endpoint was taken out of play (`enabled:false`, `out_of_play:true`, `held_by:plugin`). What was not stated anywhere: **`resume_fn {fn}` cleared the pause and re-enabled that same endpoint in one press** (`enabled:true`, `out_of_play:false`, `held_by` empty), so the press that brings a healthy lane back also puts the wedged endpoint back on the lane. Re-holding took a per-slot `endpoint_pause`, which records the hold as the operator-s. A resume verb is not hold-aware.
 

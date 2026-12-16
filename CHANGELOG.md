@@ -200,6 +200,26 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## The guide's limit is a soft 80k for now, cached entries sort later, and the stale line limits are retired (T-1068) (2026-12-16 — operator ruling + doc pass)
+
+**The ruling, verbatim:** "set the limit to soft 80k for now so we can 'cache some entries for later sorting'" — AGENTS.md's working limit is a SOFT 80,000 BYTES; dialogue and reference entries may be cached in the guide until a sorting pass moves them to their homes. The harness's injection window still truncates the injected copy at 65,536 bytes — that mechanism is unchanged by this ruling, and what it costs first is the cache tail.
+
+**Where it landed:** `docs/PROMPT_DOC_UPDATE.md` §7 item 3 carries the new check in place of the retired line limits (300 soft / 400 hard LINES — stale since the guide passed them; measured 2026-12-16: the file stood at 571 lines when T-1067's trim took it from 66,644 B to 64,924 B). `TODOS.md` part one item 288 carries the ruling and the owed sorting pass. No other prompt or doc file states a size limit (grep-verified 2026-12-16 over docs/ and README).
+
+**State:** BUILT — doc-pass change; no code, and no suite reads these files' prose (§9 item 5: no test run without an explicit request).
+
+## The working version is v0.1.1 — the SSOT ruling, the guide trimmed back under its budget, and three tracker lines refreshed (T-1067) (2026-12-16 — operator ruling + doc pass)
+
+**The ruling, verbatim:** "about SSOT verdicts: We are working on v0.1.1..." — `package.json`'s 0.1.1 IS the working version and the SSOT. This narrows the version drift the full-read audit filed (report entries 23/97/98) to its legs: the AGENTS/TODOS v0.1.0 framing was stale, the bump of 2026-12-11 (c0eb81b) had no card — this card is its record together with the ruling — and no v0.1.1 tag exists until the release round cuts it. The tag leg was settled earlier: v0.1.0 moved four times on 2026-11-20 at the operator's word (`TODOS.md` part two item 16) and stands as the dated record.
+
+**The guide trim, at the operator's word of the same day:** "move 'dialouge items or references' into CHANGELOG accordingly". AGENTS.md stood at **66,644 B** against the 65,536 instruction budget (breach filed by the audit, entry 16; lineage T-729 18,763 → T-757 22,547 → T-861 41,611 → 66,644), and every session injection truncated it to 65,143 B — the guide's tail silently lost. Moved out of AGENTS.md: the two TODOS-creation quotes (they live on TODOS.md's own lines), the job_timeout ruling recitals (the T-876/T-912/T-930 cards carry them), the stt-feed campaign narration (`docs/FACTS.md` + T-1037/T-1064 carry it) and the store-conversion history (T-742 carries it). Every rule stands; every moved passage keeps its pointer. **Measured after: 64,924 B — under budget by 612 B.** Pre-change copy: `scratch/AGENTS.md.pre_v011_round_20261216`.
+
+**Tracker refresh:** TODOS part two item 2 carries the SSOT update; item 254's owed reminder ("remind me next session", operator word 2026-12-12) was delivered in this session — the fresh-node prep and the manual run stay the operator's; item 287 was re-read against today's tree — the deferral stands and both cited pins are live (`lib/client.js:13987` / `:18362`).
+
+**The audit's leak ruling on voice names:** "vocie names are ok to keep" (operator word 2026-12-16) — the registered-voice-name cluster needs no sanitisation. The 10.0.0.N mock form was already sanctioned by this file's own header of 2026-11-18 (neutral tokens; the mapping lives in LOCALHOSTS.md).
+
+**State:** BUILT — docs-only pass. No code changed; no suite reads these files' prose, and per AGENTS §9 item 5 no test run was started without an explicit request. The campaign commit carries the suite run on its own checklist.
+
 ## Disabled slots stop being probed and read once per url; the light says disabled (T-1066) (2026-12-15 — implementation and measurement)
 
 Ruling (operator, 2026-12-15): "make a disabled lane show as yellow and disabled and also disable the \"online checks\"

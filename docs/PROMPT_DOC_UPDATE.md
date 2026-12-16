@@ -170,8 +170,13 @@ A pointer to the guide that carries a related subject goes inside the line that 
 1. Grep every image path you wrote and confirm the file exists at that exact name.
 2. Confirm no document links a path that no longer exists, and no file in `docs/` sits unlinked from the README
    and from the document map in `AGENTS.md`.
-3. Confirm the line limits hold: README stays short, `AGENTS.md` stays inside 300 soft / 400 hard, a changelog
-   card stays around twelve lines.
+3. Confirm the size limits hold: README stays short, a changelog card stays around twelve lines, and `AGENTS.md`
+   stays inside a **soft 80,000 bytes** — re-ruled 2026-12-16 at the operator's word: "set the limit to soft 80k
+   for now so we can 'cache some entries for later sorting'". The old line limits (300 soft / 400 hard) are
+   retired; they had been stale since the guide passed them. Dialogue and reference entries may be cached in the
+   guide until a sorting pass moves them to their homes (`TODOS.md` part one item 288 carries that pass). The
+   harness's own injection window still truncates the injected copy at 65,536 bytes — that mechanism is unchanged
+   by this ruling.
 4. Confirm no emoji, no banned adjective, no model named as the model to use, no address or port, no fleet state
    in a guide (WM-23, WM-27).
 5. Run `npm test` when the pass touched a file a suite reads with a real read — `docs/MODELS_TABLE.md`,
