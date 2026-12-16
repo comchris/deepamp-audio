@@ -146,7 +146,7 @@ browser keys are `deepamp:*`.
    slots, slot health and models, one job, store, recent), `audio_voices` (list, register, remove,
    modes, measure), `audio_control` (play a row, stop, clear the playlist, arm or disengage the panel's
    auto-generation chain), and `audio_registry` (add, update, remove — the registry-mutation door: a slot the
-   operator has named is registered, a slot-s own flags are changed, a slot is taken out; which slot is primary
+   operator has named is registered, a slot's own flags are changed, a slot is taken out; which slot is primary
    is not this tool). Each is independently
    switchable through the tool row's Config.
 
@@ -160,7 +160,7 @@ browser keys are `deepamp:*`.
    POST because it goes and asks that engine and stores what it answered — or the
    engine's own `/v1/models`. This is a rule of this package, not a style preference.
    **What it bars is prescribing a model for a dispatch — not suggesting packages at a setup** (the operator's word of 2026-12-01; CHANGELOG.md T-1019). A setup guide may name a suggested set — by
-   role, by the size of the machine that must carry it, with each package-s cost, dated — and the node-s own catalog
+   role, by the size of the machine that must carry it, with each package's cost, dated — and the node's own catalog
    stays the gate that outranks it. `docs/PROMPT_FIRST_SETUP.md` §5 item 4 is that set. A suggestion there is not a
    choice: a package that node does not offer is skipped and said.
 3. **No fleet state in a document, dated or not.** Which slot is `primary`, which is held, what a catalog
@@ -204,10 +204,10 @@ a voice-set comparison had to be re-run because a 400-character preview had been
 9. **The capability bar refuses from KNOWN capability only.** What this item states is the lane's runtime behaviour — what the bar refuses, what a dispatch pays, what a cold record answers — and it is not a rule about how code may change: it is never a reason to decline a change, and a change that moves one of these behaviours is ruled on as that behaviour change. An unknown model or an unreadable capability
    page stays permissive; `force:true` steps over the bar and leaves a row note and one override record.
    A bar refusal happens before a row exists: no id spent, nothing counted against any ceiling.
-   **A family-s record also names which parameters a request MUST carry, and that flag is KNOWN capability
+   **A family's record also names which parameters a request MUST carry, and that flag is KNOWN capability
    too** (T-877): a required option the request does not carry is refused by the same bar, on both doors —
    the speech lane and the generated-take lane — and the refusal names the parameter, says which record the
-   requirement came from (the engine-s, where this side has read one; this plugin-s own dated row
+   requirement came from (the engine's, where this side has read one; this plugin's own dated row
    otherwise), and says whether the request carried nothing at all or carried a value this lane cannot
    send. Three things are NOT refusals under this rule, and each is the old behaviour kept: a name this
    plugin supplies itself (from the voice registry, or from its own request field) is not a missing one; a
@@ -222,7 +222,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    question — the cleaner, the note door, and the bar's own drop-preview — ask it once, through one
    function, and a refusal says which bound the value broke. What a record can do to that ceiling is tighten
    it, never lift it.
-   **Where a record comes from (`docs/FACTS.md`, §"What the engine answers per model, and what only its specs carry").** The parameters a model accepts — types, bounds, defaults, enumerated values (a preset row arrives with its values resolved) and **required** flags — are answered **per model by the engine itself**, in the same answer as its model list; that is the source this bar reads. What that answer does **not** carry — the family-s `capabilities` map, its category, its tasks and modes, the packages its spec names — comes from **the engine-s own served page** (`CHANGELOG.md` T-986), so the record is version-matched to the endpoint it was read from and no copy is kept here. **A page carrying no map is read for its specs and says so; nothing is invented for the missing half.** The read is bounded and is paid **only** by the catalog doors — `endpoint_library`, `models_audit`, the pipeline view, a package load, a package install, and since `CHANGELOG.md` T-1005 the door that lists what one named slot can run (`get_models?fn=&id=`). **A dispatch pays it never**, and neither does the lane-wide model list: a gate asks a record already held, a cold record is a no-answer and never a licence, and the refusal says which read is missing. **One carve-out since `CHANGELOG.md` T-1040**: a clone carrying `reference_text` whose family record is cold pulls the page once, before the payload builds — the reader-s own cache, one request per endpoint per TTL, deduped in flight, never a poller — so the T-1034 `reference_text` gate answers from the record instead of dropping a key the engine requires; the measured fault was a clone family that requires the key answering the engine-s 500 when the gate dropped it on a cold cache. The pull asks for a family the package census has already resolved for that model, and where that census cache is cold the family stays unresolved: there is nothing to pull for, and the key is dropped with its note although the engine declares the record — a resolution gap filed for v0.1.1 (`TODOS.md` item 282), not the intended shape. A cached record, a failed pull, or a record that does not name the key all fall through to the drop-and-note behaviour above, and a dispatch carrying no reference text pays nothing. The bar-s own decisions are untouched by the carve-out: a hot family still costs nothing, a cold record is still a no-answer for the bar, and a refusal still happens before a row exists. A local spec directory is **retired** (`CHANGELOG.md` T-1061): the endpoint-s own served page is the only source of family records, and no path outside this package is read by default. What a missing record does is narrow the bar; it does not blind it.
+   **Where a record comes from (`docs/FACTS.md`, §"What the engine answers per model, and what only its specs carry").** The parameters a model accepts — types, bounds, defaults, enumerated values (a preset row arrives with its values resolved) and **required** flags — are answered **per model by the engine itself**, in the same answer as its model list; that is the source this bar reads. What that answer does **not** carry — the family's `capabilities` map, its category, its tasks and modes, the packages its spec names — comes from **the engine's own served page** (`CHANGELOG.md` T-986), so the record is version-matched to the endpoint it was read from and no copy is kept here. **A page carrying no map is read for its specs and says so; nothing is invented for the missing half.** The read is bounded and is paid **only** by the catalog doors — `endpoint_library`, `models_audit`, the pipeline view, a package load, a package install, and since `CHANGELOG.md` T-1005 the door that lists what one named slot can run (`get_models?fn=&id=`). **A dispatch pays it never**, and neither does the lane-wide model list: a gate asks a record already held, a cold record is a no-answer and never a licence, and the refusal says which read is missing. **One carve-out since `CHANGELOG.md` T-1040**: a clone carrying `reference_text` whose family record is cold pulls the page once, before the payload builds — the reader's own cache, one request per endpoint per TTL, deduped in flight, never a poller — so the T-1034 `reference_text` gate answers from the record instead of dropping a key the engine requires; the measured fault was a clone family that requires the key answering the engine's 500 when the gate dropped it on a cold cache. The pull asks for a family the package census has already resolved for that model, and where that census cache is cold the family stays unresolved: there is nothing to pull for, and the key is dropped with its note although the engine declares the record — a resolution gap filed for v0.1.1 (`TODOS.md` item 282), not the intended shape. A cached record, a failed pull, or a record that does not name the key all fall through to the drop-and-note behaviour above, and a dispatch carrying no reference text pays nothing. The bar's own decisions are untouched by the carve-out: a hot family still costs nothing, a cold record is still a no-answer for the bar, and a refusal still happens before a row exists. A local spec directory is **retired** (`CHANGELOG.md` T-1061): the endpoint's own served page is the only source of family records, and no path outside this package is read by default. What a missing record does is narrow the bar; it does not blind it.
 10. **Voice modes have one vocabulary**, declared once in the host: `no_voice | preset_speaker |
     clone_sample | voice_design | dialogue_positional`. A family that lists built-in voices needs a name;
     a family that lists none renders on its own voice. `GET voice_modes` answers what a model can serve
@@ -232,7 +232,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     The result is a new stem on the bed row. A multi-stem bed is chosen by stem name or by an explicit
     `stem_id`; an ambiguous one is refused with its stem list, never guessed. At most 12 layers, and a layer
     path lies under the plugin's store root — or it is a file the `import_outside_store` declaration allows.
-    That is one rule for every door that takes a path since `CHANGELOG.md` T-938 (2026-11-27, at the operator-s
+    That is one rule for every door that takes a path since `CHANGELOG.md` T-938 (2026-11-27, at the operator's
     choice quoted in section 6); the `.` / `..` half of it is refused whatever that switch says.
 12. **A wedged engine is not a failed engine.** An engine that loses its GPU context can keep answering
     `/health` with `ok` for hours while every model reads `loaded:false`, and a unit that exits
@@ -284,7 +284,7 @@ a voice-set comparison had to be re-run because a 400-character preview had been
     unit up means it keeps running the old binary beside the new one, and a config key is per unit too, so a key
     wanted for both lanes needs the edit and the restart on each (ruled 2026-11-29; CHANGELOG.md T-1019).**
     What is worth keeping is the code and not the binaries — a small code-only archive of this package plus the
-    index files of the tree it was made in, written to that tree's own backup location (this machine-s path for it is named in `LOCALHOSTS.md`). **And nothing a node holds is ever archived here (operator's word 2026-11-12; CHANGELOG.md T-1019).** A node's source is its own git checkout and its
+    index files of the tree it was made in, written to that tree's own backup location (this machine's path for it is named in `LOCALHOSTS.md`). **And nothing a node holds is ever archived here (operator's word 2026-11-12; CHANGELOG.md T-1019).** A node's source is its own git checkout and its
     version is read from it — `git describe` on that checkout answers what it is, and a slot's own health and model
     reads answer what is running. No engine build tree, no binary and no copy of a node's checkout goes into a
     backup or onto the shared store. What is archived is this package's own code, locally, as above. **And a rebuild of a node's engine keeps the model-manager build flag on** (measured 2026-11-29, `docs/PROMPT_FIRST_SETUP.md`
@@ -324,7 +324,7 @@ binary before the build, are what make either change one command to undo.
 18. **The side a preset carries is read off its folder, and the model a preset carries is the model it was run
    with.** Two records, both read from what happened, and no third source. A prompt that came from a preset under
    `texts/presets/<folder>/` names its side — `music`, `sfx` or `tts` — and the plugin reads that off the path, the
-   same reading the panel-s picker makes; a prompt typed into a field carries no side, and nothing is invented for
+   same reading the panel's picker makes; a prompt typed into a field carries no side, and nothing is invented for
    it. A run records the pairing: the preset, the model that row ran on, and the time, reported back on the same
    listing that offered the preset (`used_model` / `used_side` on a `batch_text_list` entry). **Why this is not done
    by naming a model per side: no engine record names a side.** Two generator models on one slot were measured on
@@ -378,7 +378,7 @@ point (`CHANGELOG.md` T-1061).
 | `job_timeout_sec` | number | 30 … 7200 | Seconds a single engine request may run; the range was widened from 3600 on 2026-11-16 (`CHANGELOG.md` T-876 — the operator's ruling words are in that card). The **default is still 3600**, and what the lane runs on is read with `GET job_timeout`, never carried here. Since T-912 (2026-11-23) an engine request runs with no deadline from the harness shell executor and this plugin's own wall — re-armed against the time actually left rather than trusted once, with a cancel the row already carries chained into it — so the whole range is payable on any profile and no profile setting has to be raised. Short calls (probes, model loads, the ffmpeg legs) keep the executor's deadline, safely under its documented default clamp of 600 000 ms; the capture download asks 900 000 ms and since T-930 follows the engine-request rule at the 900 s asked for. **A wall on the call is not a wall on the work**: cutting the HTTP call does not stop the engine generating or free the model slot (`docs/FACTS.md`, "The engine-slot park"). |
 | `generation_ceiling_s` | number | 0 … 3600 | Longest take the plugin will ask an engine for. `0` is no ceiling. |
 | `perf_log` | boolean | — | Whether the plugin writes its own performance log. |
-| `import_outside_store` | boolean | — | Whether a file that lives outside the store may be used. Named for its original reach (an import); **since `CHANGELOG.md` T-938 (2026-11-27, at the operator-s choice on which roots a path may name: "The store, plus a file the declared Config allowed") it is the one switch every door that takes a path asks** when that path lies outside the roots this plugin owns — a mix layer, a resample source, a remux audio track, a video to re-dub. What declaring it accepts is stated here because it is not obvious: a write may then land outside the store too, since a remux writes beside its video and a resample copy beside its source. It never makes a `.` or `..` segment acceptable — that half is refused whatever the switch says. |
+| `import_outside_store` | boolean | — | Whether a file that lives outside the store may be used. Named for its original reach (an import); **since `CHANGELOG.md` T-938 (2026-11-27, at the operator's choice on which roots a path may name: "The store, plus a file the declared Config allowed") it is the one switch every door that takes a path asks** when that path lies outside the roots this plugin owns — a mix layer, a resample source, a remux audio track, a video to re-dub. What declaring it accepts is stated here because it is not obvious: a write may then land outside the store too, since a remux writes beside its video and a resample copy beside its source. It never makes a `.` or `..` segment acceptable — that half is refused whatever the switch says. |
 | `takes_limit.mode` | string | `off` \| `limit` \| `auto_delete` | How the take-size cap behaves. |
 | `takes_limit.max_bytes` | number | 1 MiB … 1 TiB | The byte line for that mode. |
 | `stt_feed.rate` | number \| string | `"source"`, or 8000 … 48000 (nine values) | Sample rate the lane is fed at. `"source"` feeds the file's own rate — the shipped default. |
@@ -387,7 +387,7 @@ point (`CHANGELOG.md` T-1061).
 
 **The transcription feed default is the source's own shape — `source / source`, no processing — on the operator's ruling of 2026-12-11 (`CHANGELOG.md` T-1037; the ruling words are in that card).** The shape is rate + channels; the old `mode` key and the `stereo` channel value are retired — a POST carrying mode is refused in words naming the replacement, and a persisted old-format state maps to the shipped default when restored. The default moved after the 2026-12-11 rate campaign: 156 legs across two nodes, every model answered a full transcript at every rate except one, which answered empty at 22050 and 24000 Hz for one sample; the numbers, and the closure of the open 300 s question on 2026-12-15 (a 305.6 s feed answered in full, no truncation), are in `docs/FACTS.md` and T-1064. The empty-answer error now hints at this setting for that model, and if more errors turn up at source/source the issue is revisited. The T-163 forced-.wav rule survives the shape: a path curl cannot feed is still transcoded, at the source rate. A session that has a safety reason to lower the shape says so and lowers it (`GET|POST stt_feed`, nine rates). **A bounded answer preview is not a transcript** (§5 item 4). The diar lane is not covered by this setting at all: 16 kHz mono always — the diarisation model rejects any other rate, measured live 2026-12-11.
 
-**The origin door is a security setting, so the operator declares it and nothing else opens it.** By default the lane answers only the origin it is already answering: a request carrying an `Origin` other than the address it was addressed to is refused at the API prefix (`CHANGELOG.md` T-931) and — since `CHANGELOG.md` T-1018 — at the serve route as well. `allowed_origins` widens that with named authorities, or `*` for every page. The shape is the harness-s own and the whole reading is in `docs/FACTS.md`. Three consequences follow from the kind of setting it is: an entry that is not a bare authority in canonical form **refuses the whole list** and is named verbatim in the boot audit, because a half-applied allow-list is a door nobody intended; a port-less entry answers that host on any port, and an entry that names a port answers that authority only; and the policy is **read** (`GET origin_policy`) and **changed** only through the door that asks for a confirm word (`POST origin_policy {allowed, confirm}`), which the panel offers as a marked Settings press (`CHANGELOG.md` T-969, T-971). The widening is a person-s decision, never something a page does to itself quietly. Two things it is **not**: it is not authentication (a caller that sends no `Origin` is not gated at all), and it is not the Host question — a separate fence the lane has had since `CHANGELOG.md` T-983, which refuses a `Host` that is neither loopback nor the address the lane was addressed as, records the refusal, and answers an admitted origin its `OPTIONS` preflight. Whether a browser can reach this host **at all** is not this plugin-s knob either: it is the webserver-s own `host` Config (`docs/FACTS.md`, the same section).
+**The origin door is a security setting, so the operator declares it and nothing else opens it.** By default the lane answers only the origin it is already answering: a request carrying an `Origin` other than the address it was addressed to is refused at the API prefix (`CHANGELOG.md` T-931) and — since `CHANGELOG.md` T-1018 — at the serve route as well. `allowed_origins` widens that with named authorities, or `*` for every page. The shape is the harness's own and the whole reading is in `docs/FACTS.md`. Three consequences follow from the kind of setting it is: an entry that is not a bare authority in canonical form **refuses the whole list** and is named verbatim in the boot audit, because a half-applied allow-list is a door nobody intended; a port-less entry answers that host on any port, and an entry that names a port answers that authority only; and the policy is **read** (`GET origin_policy`) and **changed** only through the door that asks for a confirm word (`POST origin_policy {allowed, confirm}`), which the panel offers as a marked Settings press (`CHANGELOG.md` T-969, T-971). The widening is a person's decision, never something a page does to itself quietly. Two things it is **not**: it is not authentication (a caller that sends no `Origin` is not gated at all), and it is not the Host question — a separate fence the lane has had since `CHANGELOG.md` T-983, which refuses a `Host` that is neither loopback nor the address the lane was addressed as, records the refusal, and answers an admitted origin its `OPTIONS` preflight. Whether a browser can reach this host **at all** is not this plugin's knob either: it is the webserver's own `host` Config (`docs/FACTS.md`, the same section).
 
 One knob is not a Config field: the per-machine job cap. It is a persisted Settings switch
 (`limit_one_per_host`) overridable by `DEEPAMP_MAX_JOBS_PER_HOST` (1 … 8), and the environment
@@ -446,7 +446,7 @@ new one, for a dated transition, and the boot audit names which key actually ans
    **A source comment is short, and it carries no quotation.** One or two sentences naming what the code guards and
    which dated card it came from (`T-NNN`) is the whole shape. No operator sentence, no machine name, no account,
    no port, no absolute path — item 10 is that rule, and a general form such as `<home>/.dsh/deepamp-audio` is the
-   only path shape a source may name. Ruled 2026-11-28, at the operator-s word: "While you are updating and fixing
+   only path shape a source may name. Ruled 2026-11-28, at the operator's word: "While you are updating and fixing
    comments during coding, please keep em more brief and short in general with local/private info exclusion rules
    and no quotes of the operator -> apply globally while working on the code".
    **What it reaches is the comment a session writes or touches, not the whole file.** A quotation sitting in code
@@ -459,8 +459,8 @@ new one, for a dated transition, and the boot audit names which key actually ans
    history and superseded intermediate notes do not travel.
 10. **Private data is not tracked inside this repository (the operator's rule of 2026-11-15).** An account
     handle, a home directory or an absolute local path, a machine name or address, a local task id, a
-    credential state, a backup location or a disk measurement, **and a person-s utterance — a voice
-    sample-s transcript** (2026-12-06) does not belong in a tracked file of this
+    credential state, a backup location or a disk measurement, **and a person's utterance — a voice
+    sample's transcript** (2026-12-06) does not belong in a tracked file of this
     package. **The place for them is `LOCALHOSTS.md`, which this package's `.gitignore` names**: git never
     tracks it, and it carries the machine names, this machine's paths, the account handle and the ids. A repository document carries the **role word** ("the primary slot", "a CPU node") and
     a pointer to that file, and where a path must be named it is named in its general form
@@ -474,12 +474,12 @@ new one, for a dated transition, and the boot audit names which key actually ans
     **A commit message is short: brief facts, no prose (operator ruling 2026-11-29; CHANGELOG.md T-1019).** A subject line and a few lines of what
     changed — no narrative, no restating the reason at length.
 
-12. **An agent never pushes.** A commit is the end of the agent-s half of the work: no `git push`, and no asking whether to push —
+12. **An agent never pushes.** A commit is the end of the agent's half of the work: no `git push`, and no asking whether to push —
     the operator pushes, when they choose to (ruled 2026-11-28; CHANGELOG.md T-1019). Nothing in a plan waits on a push, and the count of unpushed commits is not a thing to report as owed.
 
 13. **Nothing is restored without the operator's word (ruled 2026-11-29; CHANGELOG.md T-1019).** A `git checkout` / `git restore` over a working file, a `git pull` that would move working-tree
     state, a `git stash`, and any copy back out of `scratch/` are asked for first and named exactly — which
-    command, on which files, losing what. **Destructive git is never run without the operator-s explicit authorization
+    command, on which files, losing what. **Destructive git is never run without the operator's explicit authorization
     in the moment it is used (operator word 2026-12-12, verbatim: "YOU MUST NOT USE destructive GIT without user auth") —
     `checkout --`, `restore`, `reset`, `clean`, `stash` and any pull that moves working-tree state are all inside it,
     and naming a command in a plan is not authorization.** What is always allowed is the read: `git status`, `git diff`, `git log`,
@@ -497,14 +497,14 @@ new one, for a dated transition, and the boot audit names which key actually ans
     sample zero, transcription 0 words). The objective check is a transcription word count; levels catch silence
     but not garbage. Promoted from `TODOS.md` item 212.
 16. **Long-running jobs run as background jobs; the waiting time is worked.** A node build, a full-suite matrix, an
-    engine campaign — anything measured in minutes — starts as a background job (the shell tool-s own background flag)
+    engine campaign — anything measured in minutes — starts as a background job (the shell tool's own background flag)
     and is never held as a blocking call while payable work exists. The turn that started it keeps doing: docs and
     cards, tracker lines, the next region of code, or a report to the operator naming the job id. A finished job is
     collected at its completion notice; a blocking wait is for when nothing else is payable and the answer is
     genuinely needed now. (Operator instruction, 2026-12-12, verbatim: "do not get stuck in such long running bash
     jobs, do those as background jobs and do update your docs while those run instead of waiting for those or do
     something else useful or return to the user but try to optimise time usage during long running jobs globbaly,
-    update as your instruction somewhere".) **A suite run is inside this rule by the operator-s repeat of 2026-12-12:**
+    update as your instruction somewhere".) **A suite run is inside this rule by the operator's repeat of 2026-12-12:**
     `npm test` and every single-suite run — the host suite measures minutes — start as a background job writing its
     log under `scratch/`, read by their exit code at the completion notice, never by a blocking wait; the turn that
     started one keeps working — docs, cards, tracker lines, the next region of code — instead of holding it.
@@ -519,7 +519,7 @@ is started, and no test writes into a real store. Every suite resolves the file 
 `path.join(__dirname, '..', 'lib', …)`, so the suites test the tree they are in.
 
 1. Three files outside `tests/` are read with a real `readFileSync` and are part of the package: `docs/MODELS_TABLE.md`,
-   `docs/MODEL_PROVENANCE.md`, and `docs/VERBS.md` — `tests/verb_contract.test.cjs` compares that file-s table rows
+   `docs/MODEL_PROVENANCE.md`, and `docs/VERBS.md` — `tests/verb_contract.test.cjs` compares that file's table rows
    against the routes it reads out of the host and fails when the two disagree (`CHANGELOG.md` T-893; this line said
    TWO until the pre-freeze sanity pass, `CHANGELOG.md` T-900). The two captured engine pages the host suite reads
    live inside the tests tree at `tests/fixture/…` since 2026-11-12 (T-816) and are part of the package in exactly
@@ -541,7 +541,7 @@ is started, and no test writes into a real store. Every suite resolves the file 
 
 The full map of every file in and beside the package, and what each is authoritative for, is
 **`docs/DOCUMENT_MAP.md`** (moved out 2026-12-05). Short form: `README.md` is what a
-person sees first and is the operator-s file; this file carries the rules;
+person sees first and is the operator's file; this file carries the rules;
 `CHANGELOG.md` is the history and where a cited `T-` id resolves; `docs/FACTS.md` is the measured record;
 `docs/VERBS.md` is pinned by `tests/verb_contract.test.cjs`; `docs/DETAILS_*.md` are the panel-section guides;
 `TODOS.md` and `LOCALHOSTS.md` are the gitignored local half.
@@ -565,7 +565,7 @@ person sees first and is the operator-s file; this file carries the rules;
 8. **A preset control is ONE control, drawn once and mounted by every form that carries one.** The row that loads a
    preset, the name to save it under, the save doors and the clear door are one drawing shared by the music / sfx
    form and the voice form; a per-form copy of that row is the drift this rule exists to prevent, and "uniform
-   across the different engine types" is the operator-s word for it (2026-11-13). Two corollaries were ruled in the same breath — **one load field**, and **all kinds offered in every form**; both are decisions, not oversights (`docs/ENGINE_OPS.md`, `CHANGELOG.md` T-830).
-   **One named exception: the player window-s quick music line offers the music side, and only the music side.** It drives the same picker and dispatch as the form, so it is not a second copy of the preset row; its list is the music folder only. The finding, the ruling that named the line an exception rather than widening the rule, and the card are in `docs/ENGINE_OPS.md` (`CHANGELOG.md` T-847).
+   across the different engine types" is the operator's word for it (2026-11-13). Two corollaries were ruled in the same breath — **one load field**, and **all kinds offered in every form**; both are decisions, not oversights (`docs/ENGINE_OPS.md`, `CHANGELOG.md` T-830).
+   **One named exception: the player window's quick music line offers the music side, and only the music side.** It drives the same picker and dispatch as the form, so it is not a second copy of the preset row; its list is the music folder only. The finding, the ruling that named the line an exception rather than widening the rule, and the card are in `docs/ENGINE_OPS.md` (`CHANGELOG.md` T-847).
 9. Fleet state, addresses, ports and model choices are read, never carried. The details behind 1-8, with
    their dates and measurements, are in `docs/FACTS.md`.
