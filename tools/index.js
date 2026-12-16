@@ -133,7 +133,7 @@ function laneAnswer715(answer) {
   return bounded715(answer.json);
 }
 
-// --- the four tools -------------------------------------------------------------------------
+// --- the five tools -------------------------------------------------------------------------
 // Each definition below follows one rule set: describe behaviour rather than implementation, put a
 // parameter's rule on the parameter, state each fact once, and leave out the constraints that are
 // obvious from the parameter's own name and type. The names are the ones agreed for this lane, and a

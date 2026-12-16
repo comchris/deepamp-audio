@@ -103,7 +103,7 @@ async function openPage() {
   await flush(); pg.commit(); await flush();
 
   const stored = JSON.parse(global.localStorage.raw(KEY) || 'null');
-  check('U-8a: an event the panel reported is written to storage under audio-play:events',
+  check('U-8a: an event the panel reported is written to storage under deepamp:events',
     Array.isArray(stored) && stored.length >= 1 && /playback stopped/.test(stored[0].text), stored);
   check('U-8a: the stored entry keeps severity and timestamp, not just the sentence',
     Array.isArray(stored) && typeof stored[0].ts === 'number' && stored[0].ts > 0

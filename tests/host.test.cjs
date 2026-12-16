@@ -15249,14 +15249,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && !((embed895.capability || {}).why === 'no_clone_channel_for_family')
       && !/voice_embedding_file/.test(String(pathVoice895.error || '')),
       { refused: String(pathVoice895.error || '').slice(0, 200), served: { ok: embed895.ok, mode: embed895.dispatch_mode } });
-    // (T-898 contract change, 2026-11-20 Berlin.) This assertion pinned a REFUSAL: a stored voice on a family whose
-    // record names its reference as a file under a fourth name had no channel, and the bar refused it before a row
-    // existed. The operator ruled that gap away on `TODOS.md` part one item 80, verbatim: "yes, now". Read in the
-    // engine, a family of this class takes that reference out of the REQUEST-S OPTIONS map (its session calls
-    // find_option(request.options, {"target_voice"}) and opens the path from its own disk), and this lane can stage
-    // the sample and name it there. So what this block used to refuse is now what it carries: the take runs, and it
-    // rides the family-s own parameter. The refusal itself is kept - and pinned below, on the family that names a
-    // plain path instead of a WAV - and no assertion here was dropped.
+    // (T-898 contract change, 2026-11-20 - the full note is above; the same ruling.)
     ok('T-895 (T-898 contract change): the same parameters under the clone task run on that channel too, and the family-s OWN voice-less refusal is the one the lane has always had - this card did not replace it',
       cloneVoice895.ok === true && !!cloneVoice895.job_id
       && !((cloneVoice895.capability || {}).why === 'no_clone_channel_for_family')
@@ -15285,14 +15278,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
           && (body895.match(/cloneChannelFault\(fam\)/g) || []).length === 1
           && (body895.match(/clone_none_reason/g) || []).length === 2;
       })(), null);
-    // (T-898 contract change, 2026-11-20 Berlin.) This assertion pinned a REFUSAL: a stored voice on a family whose
-    // record names its reference as a file under a fourth name had no channel, and the bar refused it before a row
-    // existed. The operator ruled that gap away on `TODOS.md` part one item 80, verbatim: "yes, now". Read in the
-    // engine, a family of this class takes that reference out of the REQUEST-S OPTIONS map (its session calls
-    // find_option(request.options, {"target_voice"}) and opens the path from its own disk), and this lane can stage
-    // the sample and name it there. So what this block used to refuse is now what it carries: the take runs, and it
-    // rides the family-s own parameter. The refusal itself is kept - and pinned below, on the family that names a
-    // plain path instead of a WAV - and no assertion here was dropped.
+    // (T-898 contract change, 2026-11-20 - the full note is above; the same ruling.)
     ok('T-895 (T-898 contract change): on the clone-required form the mode IS offered now, and the answer names the parameter the reference will ride; no_voice is still kept out for the reason it always had',
       JSON.stringify(modes895(modesClone895)) === JSON.stringify(['clone_sample'])
       && modesClone895.clone_ref_key === 'target_voice'

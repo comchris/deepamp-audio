@@ -12,7 +12,7 @@
 //   2. the slider's own number is the TRANSPARENCY percent, 0 to 90, never further;
 //   3. the floor is 0.10 opacity - the window may go nearly ghost, it may never disappear;
 //   4. it is the panel element's own opacity, so header, transport and every section fade as one window;
-//   5. it is persisted under audio-play:opacity like the panel size, and a stored value is clamped on the way
+//   5. it is persisted under deepamp:opacity like the panel size, and a stored value is clamped on the way
 //      back in - a corrupted or out-of-range key can never produce an invisible panel.
 // =====================================================================================================================
 
@@ -188,7 +188,7 @@ async function mount(b) {
   teardown();
 
   // ------------------------------------------------------------------ F: dragging it, and what gets persisted
-  console.log('F  dragging the slider changes the window AND persists it, clamped, under audio-play:opacity');
+  console.log('F  dragging the slider changes the window AND persists it, clamped, under deepamp:opacity');
   b = makeBrowser({});
   m = await mount(b);
   bag = m.commit(); await flush();
@@ -198,7 +198,7 @@ async function mount(b) {
     m.opacityNow());
   check('T-302: and the read-out follows the same number the user dragged to',
     m.slider().props.value === '45' && m.readout() === '45% transparent', [m.slider().props.value, m.readout()]);
-  check('T-302: persisted under audio-play:opacity as the OPACITY, like audio-play:size is the size',
+  check('T-302: persisted under deepamp:opacity as the OPACITY, like deepamp:size is the size',
     b.store['deepamp:opacity'] === '0.55', b.store['deepamp:opacity']);
   m.drag(50); m.commit();
   check('T-408 CONTRACT: dragging to the far end lands on 0.50 opacity - half a window, never a ghost',

@@ -9,7 +9,7 @@
 //   shut     - the header row ALONE, player hidden and sections hidden, the pointer opening it again
 //
 // What this suite pins, because each one is a way this could have been built wrong:
-//   1. shut is persisted (audio-play:shut), so a reload keeps the panel closed to its title bar.
+//   1. shut is persisted (deepamp:shut), so a reload keeps the panel closed to its title bar.
 //   2. shut HIDES the player strip and the sections body, it does not unmount them. The <audio> element
 //      lives inside the player strip; unmounting that subtree would stop a take that is already playing.
 //   3. hover opens a shut panel and it STAYS open - a later mouse-leave does not close it again. That is
@@ -182,7 +182,7 @@ function teardown() { delete global.localStorage; }
     !!closeBtn && /move the mouse onto it to open it again/.test(String(closeBtn.props.title)), closeBtn && closeBtn.props.title);
   closeBtn.props.onClick();
   m.commit();
-  check('T-301: pressing close writes audio-play:shut', store['deepamp:shut'] === '1', store['deepamp:shut']);
+  check('T-301: pressing close writes deepamp:shut', store['deepamp:shut'] === '1', store['deepamp:shut']);
   check('T-301: a shut panel hides the player strip and the sections body',
     m.playerEl().props.style.display === 'none' && m.bodyEl().props.style.display === 'none',
     [m.playerEl().props.style.display, m.bodyEl().props.style.display]);
@@ -391,7 +391,7 @@ function teardown() { delete global.localStorage; }
   store = makeStore({ 'deepamp:shut': '1' });
   m = await mount(store);
   await m.open();
-  check('T-301: a panel reloaded with audio-play:shut comes up closed to its title bar',
+  check('T-301: a panel reloaded with deepamp:shut comes up closed to its title bar',
     m.playerEl().props.style.display === 'none' && m.bodyEl().props.style.display === 'none',
     [m.playerEl().props.style.display, m.bodyEl().props.style.display]);
   // RE-POINTED 2026-10-28 by T-680 and its correction the same day: a panel reloaded into the closed bar comes up

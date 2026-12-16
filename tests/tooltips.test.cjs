@@ -13,7 +13,7 @@
 //   2. A row key or a field name (endpoint_wait, endpoint_pending, machine_wait, endpoint_id). Those are how
 //      the lane reports a state, not what the person sees on the row.
 //   3. A task or artifact id (T-242, U-18, WM-11). Nobody reading a hover is looking for a ticket.
-//   4. A storage key (audio-play:scope.mode) or a source file name (client.js). Both are where the panel
+//   4. A storage key (deepamp:scope.mode) or a source file name (client.js). Both are where the panel
 //      keeps things, not what a hover is for.
 //   5. A browser API name (captureStream, AudioContext, createMediaElementSource). The visualizer hover used
 //      to carry exactly this; it now says what the strip does to what you are hearing.

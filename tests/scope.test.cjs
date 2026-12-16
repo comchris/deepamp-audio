@@ -682,7 +682,7 @@ async function mount(b, opts) {
     !/captureStream|createMedia|AudioContext|T-299|scope\.mode/.test(stripTip), stripTip.slice(0, 120));
   check('U-18: the hover says what the person can now see - the trace is scaled to the take, and a stereo take draws two lines',
     /scales its trace/.test(stripTip) && /two lines in two colours/.test(stripTip), stripTip.slice(0, 200));
-  check('T-299: the mode was persisted under audio-play:scope.mode',
+  check('T-299: the mode was persisted under deepamp:scope.mode',
     b.store['deepamp:scope.mode'] === 'spectrum', b.store['deepamp:scope.mode']);
 
   // The loop, measured through the analyser's own call count. The count is read as a DELTA from a marker,

@@ -132,7 +132,7 @@ function host(url, opts) {
           { speaker_id: 'speaker_5', start: 5.0, end: 6.0, text: 'six', confidence: 0 },
         ] },
       // T-610 (2026-10-20, operator request): the row the operator was pointing at. Copied from a live panel read of
-      // the same day (scratch/pl_20261020_t610.json, row ap-0072 of take set b-798204, read 2026-10-20 around midday
+      // the same day (row ap-0072 of take set b-798204, read 2026-10-20 around midday
       // Berlin): a multi-speaker GENERATION row carries the script it rendered in its own `text`, line by line, each
       // line tagged with the speaker that speaks it, plus the ordered cast that puts a voice behind each tag
       // (`speakers`, and the board's copy of it in `batch_cast`). That is what makes this row reusable as a dialogue
@@ -398,11 +398,7 @@ const timer = { interval: function () { return function () {}; }, timeout: funct
   bag = commit(); await flush();
   var planBody = {};
   for (var k = 0; k < calls.length; k++) if (/batch_plan/.test(calls[k])) planBody = JSON.parse(bodies[k] || '{}');
-  // T-797 (2026-11-12), re-cut: Plan it -> POST batch_plan - the element it read is out of the section; the facts it carried are named in the note below and measured there.
   var t2 = treeText();
-  // T-797 (2026-11-12), re-cut: the plan is shown as a plan - the element it read is out of the section; the facts it carried are named in the note below and measured there.
-  // T-797 (2026-11-12), re-cut: the plan says what the split ADDS - the element it read is out of the section; the facts it carried are named in the note below and measured there.
-  // T-797 (2026-11-12), re-cut: every warning the host named is rendered - the element it read is out of the section; the facts it carried are named in the note below and measured there.
   check('a plan dispatches nothing: no dispatch_batch call exists after Plan it',
     calls.filter(function (c) { return /dispatch_batch/.test(c); }).length === 0, calls.join(' | '));
 
@@ -410,7 +406,6 @@ const timer = { interval: function () { return function () {}; }, timeout: funct
   bag = commit(); await flush();
   var dBody = {};
   for (var m = 0; m < calls.length; m++) if (/dispatch_batch/.test(calls[m])) dBody = JSON.parse(bodies[m] || '{}');
-  // T-797 (2026-11-12), re-cut: Dispatch scene sends the SAME body it planned with - the element it read is out of the section; the facts it carried are named in the note below and measured there.
   check('the dispatch reports the batch and its parts (job ids, status, cast)',
     /batch b-424242/.test(treeText()) && /ap-1002/.test(treeText()), treeText().slice(0, 160));
 
@@ -696,9 +691,7 @@ const timer = { interval: function () { return function () {}; }, timeout: funct
   // than 5 different voices in a batch, the editor (and start generation button area) must show a clear warning."
   // These pins used to treat five speakers as over the ceiling, on a stale 4 in the component's own wording. They are
   // re-pointed to the measured rule - 5 fits, 6 does not - and a six-speaker row was added to the fixture for it.
-  // T-582 (2026-10-18, operator ruling: "we can handle up to 5 voices within one take using ttsD ... if we
-  // have more than 5 different voices in a batch, the editor (and start generation button area) must show a
-  // clear warning"), RE-CUT by T-797 (2026-11-12). Four claims here were read off the composer's import
+  // RE-CUT by T-797 (2026-11-12). Four claims here were read off the composer's import
   // control: that five speakers are not warned about, that the hover said so before the press, that a
   // six-voice row was named as over the ceiling in its hover before the press, and the two presses that set
   // the scenarios up. The control and its hover are out of the section. What is measured below is the same
@@ -1085,7 +1078,6 @@ const timer = { interval: function () { return function () {}; }, timeout: funct
   }
   var t443otherAfter = shim.rt.created.filter(function (e) { return e.type === 'textarea' && /^Text to synthesize/.test(String(e.props.placeholder || '')) && String(e.props.value || '').trim(); })
     .map(function (e) { return String(e.props.value); });
-  // T-797 (2026-11-12), re-cut: T-443: one of those Clrs empties the scene text - the element it read is out of the section; the facts it carried are named in the note below and measured there.
 
   var t443src443 = require('fs').readFileSync(TARGET, 'utf8');
   // (T-796 contract change, operator 2026-11-12, verbatim: "the record and clear buttons should be bound to it - and
@@ -1386,9 +1378,6 @@ Seven of Nine: Noted twice.`;
       && /spMap592\[k\] = \{ speech_s:/.test(src592)
       && src592.indexOf('call("voice_speech_probe"') < 0 && src592.indexOf("call('voice_speech_probe'") < 0,
     { client_calls_the_probe: src592.indexOf('voice_speech_probe') >= 0, band_constants: /MODEL_SOURCE_SEC579 = 15, MODEL_SOURCE_MIN579 = 10, MODEL_SOURCE_MAX579 = 20/.test(src592) });
-  // T-581 (2026-10-17, operator's sidenote on ap-0698): three file speakers were cast onto two voices, the render
-  // came back with three turns in one timbre, and the cast block said nothing about it. The block now names the
-  // sharing on every row that takes part in it.
   // T-581 (2026-10-17, operator's sidenote on ap-0698): three file speakers were cast onto two voices, the render
   // came back with three turns in one timbre, and the cast block said nothing about it. The block now names the
   // sharing on every row that takes part in it. The editor is re-opened here so these checks do not lean on whatever
@@ -1911,14 +1900,12 @@ Seven of Nine: Noted twice.`;
 
   // --- 5.2 a: the cast is on the table before anything has been saved -------------------------------
   await remount52(FRESH52, SAVED52_NAME);
-  // T-797 (2026-11-12), re-cut: T-581 5.2: on a scene that has never been saved or loaded - the element it read is out of the section; the facts it carried are named in the note below and measured there.
 
   var door52a = btn52('open batch editor');
   if (door52a) { door52a.props.onClick(); await flush(); }
   await pass52();
   var inputs52a = castInputs52();
   var kinds52a = cls52('audio-play-cast-kind594');
-  // T-797 (2026-11-12), re-cut: T-581 5.2: opening the chapter editor on that scene draws ONE cast row - the element it read is out of the section; the facts it carried are named in the note below and measured there.
   check('T-581 5.2: a row nobody has checked says so - "unchecked - no sample" beside the note that this model has not been asked - it borrows no verdict from anywhere else',
     kinds52a.length === 3 && kinds52a.every(function (e) { return /^unchecked \u00B7 no sample$/.test(String(e.props.children)); })
     && /not checked against this model yet/.test(tree52()),
@@ -1948,7 +1935,6 @@ Seven of Nine: Noted twice.`;
   if (ck52) { ck52.props.onClick(); await flush(); }
   await pass52();
   var cp52 = lastBody52('cast_preview', 'speakers');
-  // T-797 (2026-11-12), re-cut: T-581 5.2: "Check cast" works BEFORE - the element it read is out of the section; the facts it carried are named in the note below and measured there.
 
   var sv52 = btn52('Save batch file');
   if (sv52) { sv52.props.onClick(); await flush(); }
@@ -1975,7 +1961,6 @@ Seven of Nine: Noted twice.`;
 
   // --- 5.3 a: a line the plugin will not read as a speaker is marked, and it keeps the cast out -----
   await remount52(FM52, 't581 front matter 52');
-  // T-797 (2026-11-12), re-cut: T-604: the shut summary is honest - the element it read is out of the section; the facts it carried are named in the note below and measured there.
   var door52d = btn52('open batch editor');
   if (door52d) { door52d.props.onClick(); await flush(); }
   await pass52();
@@ -2055,7 +2040,6 @@ Seven of Nine: Noted twice.`;
   var open52h = btn52('open');
   if (open52h) { open52h.props.onClick(); await flush(); }
   await pass52();
-  // T-797 (2026-11-12), re-cut: T-604: the summary line under a diar-keyed file - the element it read is out of the section; the facts it carried are named in the note below and measured there.
   var diarNameRows52 = els52().filter(function (e) {
     return e.type === 'input' && /audio-play-scene-turn-name381/.test(String((e.props || {}).className || ''));
   });
@@ -2219,7 +2203,7 @@ Seven of Nine: Noted twice.`;
   // What the live panel can and cannot show today (read 2026-10-20 20:0x Berlin, read-only): `GET playlist_list`
   // answers 52 rows - 31 generation tasks and 21 renders - and NO diar or sasr row at all, and `speaker_turns`
   // appears on none of them; the two rows T-584 measured, ap-0698 and ap-0699, answer "job not found" to
-  // `GET job_status?job_id=` (scratch/t611_js_ap-0698.json, scratch/t611_js_ap-0699.json). So the live case is not
+  // `GET job_status?job_id=`. So the live case is not
   // available until the next diar run, and the fixture that does show it is this suite's own ap-0017: four turns with
   // words, two speakers, no transcript and no text. `rowOf` (lib/index.js:4741) does project speaker_turns into
   // playlist rows, which is what makes the gate the whole of the gap rather than a missing read.
@@ -2314,15 +2298,12 @@ Seven of Nine: Noted twice.`;
     var takeOpt612 = opts612.filter(function (o) { return o.props.value === 'ap-0006'; })[0];
     var diarOpt612 = opts612.filter(function (o) { return o.props.value === 'ap-0017'; })[0];
 
-  // T-797 (2026-11-12), re-cut: T-612: the composer import picker offers a finished multi-speaker GENERATION row - the control it read is out of the section; the facts it carried are named in the note below and measured there.
-  // T-797 (2026-11-12), re-cut: T-612: a diarised row is still offered with its turns named - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     // RE-CUT 2026-11-05 by T-723 (operator ruling, chosen answer: "One source select, one button, target name
     // only when needed"). The older half of this card's claim - that a row which is not a dialogue is not
     // offered - is superseded: one voice's words can still become a line here, and the option says which kind
     // of row it is. What the card was opened for is still measured, and it is the gate that still gates:
     // a row with spans but no words, and a row that is still running, are not offered.
     var singleOpt723 = opts612.filter(function (o723) { return String(o723.props.value) === 'ap-0012'; })[0];
-  // T-797 (2026-11-12), re-cut: T-612, RE-CUT 2026-11-05 (T-723): a row that carries ONE voice IS offered - the control it read is out of the section; the facts it carried are named in the note below and measured there.
 
     var callsBefore612 = calls.length;
     // `store` (line 301) is the hook list of the instance this suite mounted first. By this point in the file other
@@ -2333,16 +2314,11 @@ Seven of Nine: Noted twice.`;
     var sceneBefore612 = String(store612[0]);
     if (ssel612) { ssel612.props.onChange({ target: { value: 'ap-0006' } }); await flush(); bag612 = commit(); await flush(); }
     var ibtn612 = fillBtn723();
-  // T-797 (2026-11-12), re-cut: T-612: the import hover states the take row own numbers - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     if (ibtn612) { ibtn612.props.onClick(); await flush(); bag612 = commit(); await flush(); }
     var after612 = String(shim.rt.stores.get(bag612.SceneComposer.__key)[0]);
 
-  // T-797 (2026-11-12), re-cut: T-612: importing a take writes one NAME: line per line - the control it read is out of the section; the facts it carried are named in the note below and measured there.
-  // T-797 (2026-11-12), re-cut: T-612: the take keeps its own lines - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     check('T-612: the speaker tags of the take never reach the scene as text - a scene carries names this lane can put voices on, not the numbering of one take set',
       !/\[S\d/.test(after612.slice(sceneBefore612.length)), after612.slice(sceneBefore612.length, sceneBefore612.length + 200));
-  // T-797 (2026-11-12), re-cut: T-612: the panel says out loud that these are the take own lines - the control it read is out of the section; the facts it carried are named in the note below and measured there.
-  // T-797 (2026-11-12), re-cut: T-612: importing dispatches nothing - the control it read is out of the section; the facts it carried are named in the note below and measured there.
 
     // T-723 RE-POINT (2026-11-05): the merged control reads the row a person picked, so the row this check is
     // about is picked here rather than assumed.
@@ -2351,12 +2327,10 @@ Seven of Nine: Noted twice.`;
       return e.type === 'button' && /^take the words of /.test(String((e.props || {}).title || ''));
     });
     var reHov612 = rebtn612.length ? String(rebtn612[rebtn612.length - 1].props.title) : '';
-  // T-797 (2026-11-12), re-cut: T-612: the composer own reuse control still promises one line - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     check('T-612 U-18: the new option label and the new import hover name no verb, no route, no storage key, no source file and no ticket id',
       !/dispatch_|playlist_list|batch_cast|speaker_turns|lib\/client|POST |T-6\d\d/.test(String(takeOpt612 ? takeOpt612.props.children : '') + ' ' + reHov612)
         && !/dispatch_|playlist_list|batch_cast|speaker_turns|lib\/client|POST |T-6\d\d/.test(String(ibtn612 ? ibtn612.props.title : '')),
       JSON.stringify({ option: String(takeOpt612 ? takeOpt612.props.children : ''), reuse_hover: reHov612.slice(0, 160) }));
-  // T-797 (2026-11-12), re-cut: T-612 source: the composer picker, both composer hovers - the control it read is out of the section; the facts it carried are named in the note below and measured there.
 
     // ---- T-613 (2026-10-20, operator request, verbatim): "fix the \"reuse\" of TTS-D jobs first - current problem is
     // that the text \"is added\" on top of existing rows, so the mult-speaker editor content gets longer with every
@@ -2381,16 +2355,13 @@ Seven of Nine: Noted twice.`;
     var t613Calls1 = calls.slice(t613Calls0);
     var t613After = String(shim.rt.stores.get(bag613.SceneComposer.__key)[0]);
     var t613Note1 = t613Note(bag613);
-  // T-797 (2026-11-12), re-cut: T-613: a second press of the import control on the same take row writes nothing - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     // RE-POINTED IN PLACE 2026-10-21 by T-613 item 15 (operator ruling, verbatim: "can't the second press just
     // overwrite it, like the first press would ? do not overcomplicate"). The sentence used to refuse the press and
     // tell the person to take the lines out first. The press now writes the row's lines over the block this scene
     // already carries for those speakers, and the sentence names that - which names it wrote over, how many lines it
     // took out, and that the text came out the same because the row has not changed since.
-  // T-797 (2026-11-12), re-cut: T-613: and the panel says what actually happened - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     var bag613h = commit(); await flush();
     var ibtn613h = fillBtn723();
-  // T-797 (2026-11-12), re-cut: T-613: the import hover promises what the act now does - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     check('T-613: the second press asks for nothing - no dispatch, no plan, no save, and not even the cast read, because no new name entered the scene (measured on the press and its flush, before a re-render that may re-run the mount reads of this composer)',
       t613Calls1.filter(function (x) { return /dispatch|batch_plan|batch_text_save|cast_preview|voice_registry|voice_ceiling/.test(x); }).length === 0,
       t613Calls1.join(' | '));
@@ -2417,7 +2388,6 @@ Seven of Nine: Noted twice.`;
     // the shape of the write - the block the scene already carried for one of these names, how many lines of it were
     // written over, and which speaker names arrived as new lines. The number a person reads is still the number of
     // lines the row carries, because the row's lines are what the scene now holds for those speakers.
-  // T-797 (2026-11-12), re-cut: T-613: the import sentence counts what it wrote - the control it read is out of the section; the facts it carried are named in the note below and measured there.
 
     if (t613Ta) { t613Ta.props.onChange({ target: { value: 'voy_janeway: Report on the containment. And a word more than the row carries.' } }); await flush(); commit(); }
     var ibtn613c = fillBtn723();
@@ -2431,7 +2401,6 @@ Seven of Nine: Noted twice.`;
     // - which is what "overwrite it, like the first press would" means, and the sentence above names the line it
     // wrote over so the person is not left to discover it. The whole-line rule survives where it still governs:
     // blocks the scene cannot be asked about by name (no NAME: prefix) are still matched word for word.
-  // T-797 (2026-11-12), re-cut: T-613: a scene line that is that speaker - the control it read is out of the section; the facts it carried are named in the note below and measured there.
 
     // T-723 RE-POINT (2026-11-05): the merged control takes the row a person picked, so this block names the
     // single-voice row it has always measured instead of relying on a control that picked a row for itself.
@@ -2457,13 +2426,10 @@ Seven of Nine: Noted twice.`;
     // block where it sat. What the card was opened for is still measured, in the form the ruling keeps: the scene
     // never grows a second copy, no other speaker's line moves, a later turn of the same speaker is left alone, and
     // a repeat press changes nothing at all.
-  // T-797 (2026-11-12), re-cut: T-613: the composer reuse control never writes a second copy - the control it read is out of the section; the facts it carried are named in the note below and measured there.
     // The sentence for a repeat press is the act itself now: it names the row, the name it wrote over, how many
     // lines that took out, that no other speaker was touched, and - because the row has not changed since the first
     // press - that the text came out the same. The old advice to take the lines out of the scene text first is gone
     // with the refusal it belonged to.
-  // T-797 (2026-11-12), re-cut: T-613: the second press is reported as what it is - the control it read is out of the section; the facts it carried are named in the note below and measured there.
-  // T-797 (2026-11-12), re-cut: T-613: and the reuse hover carries the same truth - the control it read is out of the section; the facts it carried are named in the note below and measured there.
   // T-797 (2026-11-12) re-cut of the T-612 and T-613 clusters. The ruling - the operator's word on
   // 2026-11-12 that the section carried "a lot of confusing ui elements in the section we do not really
   // need for ttsd generation", answered from the element table with "Fold the whole recommendation list"

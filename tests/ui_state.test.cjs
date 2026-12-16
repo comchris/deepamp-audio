@@ -2056,7 +2056,7 @@ let shim_rt = null;
     check('corner drag drops its document listeners (no leak)',
       (doc.listeners.mousemove || []).length === 0 && (doc.listeners.mouseup || []).length === 0,
       { mm: (doc.listeners.mousemove || []).length, mu: (doc.listeners.mouseup || []).length });
-    check('corner drag persists the geometry to audio-play:size',
+    check('corner drag persists the geometry to deepamp:size',
       /"w":\d+,"h":\d+/.test(String(ls.getItem('deepamp:size'))), ls.getItem('deepamp:size'));
     const stR0 = (panelEl() && panelEl().props.style) || {};
     const resetBtn = shim.rt.created.filter(function (e) {
@@ -2740,7 +2740,7 @@ let shim_rt = null;
   const pinBody = lastBody(/dispatch_tts/);
   check('T-195: lane TTS2 sends endpoint_id:"e-1" (the host id, not a url)',
     /"endpoint_id":"e-1"/.test(String(pinBody)), pinBody);
-  check('T-195: the lane pick persists in the panel\'s own selection store (audio-play:sel)',
+  check('T-195: the lane pick persists in the panel\'s own selection store (deepamp:sel)',
     /"tts_lane":"e-1"/.test(String(ls.getItem('deepamp:sel'))), ls.getItem('deepamp:sel'));
   const r14 = render195();
   check('T-195: the lane pick survives a re-render (still e-1 on the select)',
@@ -2993,7 +2993,7 @@ let shim_rt = null;
   if (t99_limSel) t99_limSel.props.onChange({ target: { value: '10' } });
   bag = commit();
   const t99_rl3 = render195();
-  check('T-199: 10 rows are listed t99_after the change, and the choice is PERSISTED (audio-play:loglimit)',
+  check('T-199: 10 rows are listed t99_after the change, and the choice is PERSISTED (deepamp:loglimit)',
     t99_logRowsIn(t99_rl3).length === 10 && ls.getItem('deepamp:loglimit') === '10',
     [t99_logRowsIn(t99_rl3).length, ls.getItem('deepamp:loglimit')]);
   const t99_rl4 = render195();
@@ -3026,7 +3026,7 @@ let shim_rt = null;
     /50 event\(s\) kept \u00B7 showing all 50/.test(t99_keptAll) &&
     !/\+ \d+ older/.test(t99_keptAll),
     [t99_logRowsIn(t99_rlAll).length, t99_keptAll.slice(0, 90)]);
-  check('T-223: "all" is PERSISTED like every other row count (audio-play:loglimit = 0)',
+  check('T-223: "all" is PERSISTED like every other row count (deepamp:loglimit = 0)',
     ls.getItem('deepamp:loglimit') === '0', ls.getItem('deepamp:loglimit'));
   const t99_limBack = t99_byClass(t99_rlAll, 'audio-play-log-limit')[0];
   if (t99_limBack) t99_limBack.props.onChange({ target: { value: '20' } });
@@ -6870,7 +6870,7 @@ let shim_rt = null;
 
     await t242_lane('e-1');
     const t242_rPin = render195();
-    check('T-242: the tool-kind lane pick is remembered in the panel\'s own selection store (audio-play:sel)',
+    check('T-242: the tool-kind lane pick is remembered in the panel\'s own selection store (deepamp:sel)',
       /"tts_lane":"e-1"/.test(String(ls.getItem('deepamp:sel'))), ls.getItem('deepamp:sel'));
     check('T-242: and it is still on screen after a re-render with the tool kind selected',
       laneSelectsIn(t242_rPin).length === 2 && laneSelectsIn(t242_rPin)[0].props.value === 'e-1',
@@ -10428,7 +10428,7 @@ check('T-388 source: the navigation controls open the window with the same calls
       }).pop() || null;
     };
     const r0511 = render511();
-    // The persisted open state (audio-play:sections) leaves THIS mount with Settings already open — which is
+    // The persisted open state (deepamp:sections) leaves THIS mount with Settings already open — which is
     // exactly the state a reload leaves a real panel in. Before T-511 such a page read NOTHING until the person
     // closed and reopened the section, and that is the mechanism behind "appeared reset" / "seems empty again".
     check('T-511: a panel that mounts with Settings ALREADY open (the state a reload leaves) reads its host values at mount — it used to read nothing until a press',
@@ -11252,7 +11252,7 @@ check('T-388 source: the navigation controls open the window with the same calls
       format: 'preset', folder: 'presets/tts', title: 'deepamp starter - the voice line', bytes: 140 };
     presetRows572 = [ROW_M, ROW_T];
     // T-705 item 1 (accepted 2026-11-02 08:08 Berlin, "5.1 ok"): a pick that names the other form now MOVES the
-    // form, and moving the kind is the same write the kind select makes — so this pick persists audio-play:sel.
+    // form, and moving the kind is the same write the kind select makes — so this pick persists deepamp:sel.
     // The block keeps the key and puts it back at the end, the way the blocks around it do for
     // 'deepamp:sections', so no later fixture is measured against a kind this block chose.
     const savedSel688 = Object.prototype.hasOwnProperty.call(ls.s, 'deepamp:sel') ? ls.s['deepamp:sel'] : null;
