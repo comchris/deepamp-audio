@@ -20583,10 +20583,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const mulaRun880 = G880.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /cover line/.test(String(s.stdin || '')); });
     const heartRun880 = G880.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /deep house/.test(String(s.stdin || '')); });
     const mulaJs880 = G880.J(await call(apiG880, '/api/deepamp/job_status?job_id=' + mulaR880.job_id, 'GET'));
-    ok('T-880 (5): mulacover keeps no length on the engine body (its handler refused one after paying a 16.3 s load — ap-1708) and the row names the drop; heartmula keeps its length, because the denial is evidence-based and never widens (ap-1639)',
-      !!mulaRun880 && String(mulaRun880.stdin).indexOf('duration_seconds') < 0
-      && /dropped duration_seconds/.test(String(mulaJs880.note || ''))
-      && !!heartRun880 && /"duration_seconds":"30"/.test(String(heartRun880.stdin)),
+    ok('T-880 (5): mulacover and heartmula both keep their length on the engine body under the record-s own duration_sec (T-1076 contract change: the mulacover deny is retired because its record declares duration_sec and the rename was proven on a live take — the T-880 entry-s own "replace with a rename" half)',
+      !!mulaRun880 && /"duration_sec":"30"/.test(String(mulaRun880.stdin))
+      && !/dropped duration_seconds/.test(String(mulaJs880.note || ''))
+      && !!heartRun880 && /"duration_sec":"30"/.test(String(heartRun880.stdin)),
       { mula: String(mulaRun880 && mulaRun880.stdin).slice(0, 160), note: String(mulaJs880.note || '').slice(0, 80), heart: String(heartRun880 && heartRun880.stdin).slice(0, 120) });
     G880.bag.release();
 
@@ -27842,9 +27842,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     await tick(400);
     const r837b = await A837.row(d837b.job_id);
     const body837b = A837.bodyOf('a string pad under a moving train');
-    ok('T-837 (b): a generated take with no length named is sent to the engine WITH the length the record declares — the wire keeps the name the runner accepts, duration_seconds, and the value the record carries',
-      r837b.status === 'ok' && /"options":\{"duration_seconds":"120"\}/.test(body837b)
-      && r837b.options && r837b.options.duration_seconds === '120',
+    ok('T-837 (b): a generated take with no length named is sent to the engine WITH the length the record declares — the wire carries the record-s own spelling, duration_sec (T-1076 contract change, the operator ruled the non-legacy variants), and the value the record carries',
+      r837b.status === 'ok' && /"options":\{"duration_sec":"120"\}/.test(body837b)
+      && r837b.options && r837b.options.duration_sec === '120',
       { body: body837b.slice(0, 260), row_options: r837b.options });
     ok('T-837 (c): the row names the fill and the record it came from — the family, the list, the parameter name, the number, and that the request named none',
       /length filled from the t837_music record \(params duration_sec default 120 s\): this request named none/.test(String(r837b.note || '')),
@@ -27860,8 +27860,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     await tick(400);
     const r837e = await A837.row(d837e.job_id);
     const body837e = A837.bodyOf('a caller named this length first');
-    ok('T-837 (e): a length a caller named is kept exactly — the record-s 120 does not overrule a 7, and no fill note is written',
-      /"duration_seconds":"7"/.test(body837e) && !/"duration_seconds":"120"/.test(body837e)
+    ok('T-837 (e): a length a caller named is kept exactly — the record-s 120 does not overrule a 7, and no fill note is written (T-1076: the wire carries duration_sec, the row keeps the caller-s own spelling)',
+      /"duration_sec":"7"/.test(body837e) && !/"duration_sec":"120"/.test(body837e)
       && !/length filled/.test(String(r837e.note || '')) && r837e.options.duration_seconds === '7',
       { body: body837e.slice(0, 260), note: r837e.note });
 
@@ -27897,8 +27897,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     await tick(400);
     const r837i = await A837.row(d837i.job_id);
     const body837i = A837.bodyOf('a record that uses the wire spelling');
-    ok('T-837 (i): a record that declares the wire spelling is filled from it, and the request carries ONE spelling of the knob — never two, because the engine throws when two spellings disagree',
-      /"duration_seconds":"30"/.test(body837i) && (body837i.match(/duration_sec/g) || []).length === 1
+    ok('T-837 (i): a record that declares the legacy spelling is filled from it, and the request carries ONE spelling of the knob — the record-s own duration_sec (T-1076) — never two, because the engine throws when two spellings disagree',
+      /"duration_sec":"30"/.test(body837i) && (body837i.match(/duration_sec/g) || []).length === 1
       && /length filled from the t837_wire record \(params duration_seconds default 30 s\)/.test(String(r837i.note || '')),
       { body: body837i.slice(0, 260), note: r837i.note });
 
@@ -27935,9 +27935,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     //     reads the raw record (params / request_options), and it never reads the panel projection.
     const src837 = require('fs').readFileSync(LIB, 'utf8');
     const callAt837 = src837.indexOf('fillGenDuration837(job, endpoint)');
-    const reqAt837 = src837.indexOf('if (job.options && Object.keys(job.options).length > 0) req.options = job.options;');
+    const reqAt837 = src837.indexOf('req.options = renameDurationWire837(job.options)');
     const fnAt837 = src837.indexOf('function fillGenDuration837');
-    ok('T-837 (l): the fill runs on the tick the options reach the engine and before the request object is built — the first point where the node is known, so the record read is that node-s',
+    ok('T-837 (l): the fill runs on the tick the options reach the engine and before the request object is built (T-1076: the request build renames the wire spelling) — the first point where the node is known, so the record read is that node-s',
       callAt837 > 0 && reqAt837 > callAt837 && fnAt837 > 0,
       { call_at: callAt837, request_build_at: reqAt837, helper_at: fnAt837 });
     // (T-877 contract change, 2026-11-16.) The claim stands unchanged: the fill reads the raw record, and
@@ -28481,12 +28481,12 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     await tick(260);
     const body885 = taskBody885('minimax_music3_q8_0');
     const row885a = dLyr885.job_id ? await J885('/api/deepamp/job_status?job_id=' + dLyr885.job_id, 'GET') : {};
-    ok('T-885 (a): a lyrics value written the way the engine documents it — brackets, line breaks, an apostrophe, 214 characters — is carried to the engine byte for byte on a family whose record declares that parameter a string, and the row carries no drop note',
+    ok('T-885 (a): a lyrics value written the way the engine documents it — brackets, line breaks, an apostrophe, 214 characters — is carried to the engine byte for byte on a family whose record declares that parameter a string, and the row carries no drop note (T-1076: the duration knob rides as the record-s own duration_sec)',
       LYRIC885.length > 120 && lyrRec885.type === 'string'
       && dLyr885.ok === true && !!dLyr885.job_id
       && (body885.request || {}).options && (body885.request.options || {}).lyrics === LYRIC885
       && !/option value dropped/.test(String(row885a.note || ''))
-      && Object.keys((body885.request || {}).options || {}).every(function (k) { return k === 'lyrics' || k === 'duration_seconds'; })
+      && Object.keys((body885.request || {}).options || {}).every(function (k) { return k === 'lyrics' || k === 'duration_sec'; })
       && evRecords885('option_value_dropped').length === 0,
       { lyric_length: LYRIC885.length, sent_options: Object.keys((body885.request || {}).options || {}), note: String(row885a.note || '').slice(0, 200) });
 

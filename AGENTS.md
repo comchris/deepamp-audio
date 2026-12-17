@@ -309,9 +309,10 @@ binary before the build, are what make either change one command to undo.
    `gen` row carrying no length takes the number that node's capability record declares as that parameter's
    default. The row names the fill and which record it came from, the lane log carries one record per fill, and
    the panel needs no change to show it: the number lands in the row's own options. The record spells the
-   parameter `duration_sec` (measured in both captured engine pages the suites read); the wire name stays
-   `duration_seconds`, and only one spelling is ever sent, because the engine throws when two spellings of one
-   knob disagree. **Nothing is filled, and each of these is the old behaviour kept, not a new refusal:** a
+   parameter `duration_sec` (measured in both captured engine pages the suites read); the wire now carries the
+   record's own `duration_sec` (T-1076, the operator ruled the non-legacy variants), renamed at the wire from a
+   caller's legacy `duration_seconds`, and only one spelling is ever sent, because the engine throws when two
+   spellings of one knob disagree. **Nothing is filled, and each of these is the old behaviour kept, not a new refusal:** a
    caller that named a length under either spelling (a person's number outranks a record's); a record that is
    unreadable or declares no entry for that parameter; a default that is zero, negative or not a number — a
    non-positive `duration_sec` is the engine's own planner choosing, and a planner is not a length; a family

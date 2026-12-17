@@ -200,6 +200,20 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## The generated-take wire carries the record's own duration_sec, not the legacy duration_seconds — the xref across the full model list, the rename, and the moss_soundeffect / mulacover denies retired (T-1076) (2026-12-17 — duration wire rename)
+
+**The ruling, verbatim.** "we should switch to use the "non legacy" variants as a long term solution, do a xref check across the full model list what others can handle and rename (b) - then run a full test suite with the new code as a smoke test for each family"
+
+**The xref (mr3 engine source).** No family spec declares `duration_seconds`; every gen-length family declares `duration_sec`. 17 sessions alias the legacy name through `apply_option_v1_compatibility` (demucs, heartmula, …, stable_audio, supertonic); ace_music's session does not, so its strict option validation refused the wire name (ap-1324/ap-1326). The deny-list resolution falls out of the xref: moss_soundeffect and mulacover records declare `duration_sec`, so the rename carries the caller's length instead of refusing it — the T-880 entry's own "replace with a rename" half; controlfoley keeps a deny on both spellings (its "no length knob" claim is untested against the non-legacy spelling, and it is a sep family).
+
+**The change.** `DURATION_WIRE837` is now `duration_sec`; one helper `renameDurationWire837` owns the wire spelling at the gen request build (`req.options`), renaming a caller's legacy `duration_seconds` and never sending both spellings. The fill writes `duration_sec`. The read side still accepts both spellings so a record using the legacy name fills the same way.
+
+**The proof that settled the rename.** ace_music `duration_sec:3` against the warm model answered 200 after 273 s and wrote a 3.0 s stereo 48 kHz wav — the raw-engine re-run the T-880 note left open. CPU-node speed caveat: 3 s of music took 273 s (~91x); Vulkan nodes untested with this family.
+
+**Tests re-cut, none dropped.** T-837 (b), (e), (i), (l) and T-880 (5) carry dated T-1076 notes; T-137 and T-837 (f) are unchanged (controlfoley still drops-and-noted, still not filled).
+
+**State:** BUILT — host half; goes live on the operator's restart (AGENTS.md §3 item 5). Pre-change copies `scratch/rename_duration_20261217/{index.js,host.test.cjs,AGENTS.md,CHANGELOG.md}.pre`. Nothing pushed.
+
 ## The voice doors reach the family spec when the params table is silent — voice_modes and refresh_voices fall through to the spec page the catalog doors already pay for (T-1075) (2026-12-17 — voice-discovery fix)
 
 **The fault and the fix (operator's word: "fix DSH functionality as suggested").** The engine's params-path capability record is session-scoped — after a fresh restart it answers empty, and the two discovery doors (`voice_modes`, `refresh_voices`) answered no built-in names for a family whose checkpoints carry no `voice_id` parameter row, while the engine's served page declares `ui.builtin_voices` + `ui.default_voice` in the family spec. Both doors now fall through to that spec record — the read `endpoint_library`, `models_audit` and `get_models?fn=&id=` already pay for: the family by name, else by the model id the spec names among its packages. Guards: a model whose own record declares no built-in speaker keeps that answer (the `declared_empty` rule of T-369/T-1050, unchanged); a record whose own source IS a spec harvest needs no second read; the dispatch bar pays no page read (AGENTS.md §5 item 9).
