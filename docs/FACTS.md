@@ -1289,6 +1289,8 @@ first live read: the fail-closed guard used to rest on finding a params map, and
 now rests on the specs — a page naming no map anchor it can parse, or fewer than 40 spec families, is not an engine
 page and fails closed.
 
+**The params-path record is session-scoped on the current engine tag, and the two voice-discovery doors read the family spec when it is silent (measured 2026-12-17 on v0.9.8-mr3-acemusic; `CHANGELOG.md` T-1075).** `/v1/models?include_params=1` answers a session-scoped list that is empty after a fresh engine restart — `/health` reading `models:0` at the same moment is the same fact, and the slot's own listing door (the package census) is the discovery authority meanwhile. A family whose checkpoints carry no `voice_id` parameter row therefore answers no built-in names on the params path while the served page's family spec declares `ui.builtin_voices` + `ui.default_voice`. `voice_modes` and `refresh_voices` fall through to that spec record on their cold path — the family by name, else by the model id the spec names among its packages — and a warm answer costs no further read. A model whose own record declares no built-in speaker keeps that answer (`declared_empty`), and the dispatch bar pays no page read (`AGENTS.md` §5 item 9).
+
 ## The engine's package install is a server API that runs its own worker thread (measured 2026-11-29, **corrected the same day**)
 
 The install door the engine serves when `ui_management` is on answers a job record whose first state is
