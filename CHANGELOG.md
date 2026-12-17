@@ -200,6 +200,18 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## The endpoint row drops the lane chip and leads with its state light; TTS Lanes / STT Lanes headers, an Add Endpoint header, and the lanes dropdown reads TTS and STT (T-1077) (2026-12-17 — endpoint display rework)
+
+**The ruling, verbatim.** "i think our endpoint display is confusing: the tag tts-stt … i would drop the tag 'tts + stt' and move the enabled / disabled tag in it's place, fold in existing todo and do now … Add a header for 'TTS Lanes' and 'STT Lanes' … add a header for add endpoint section 'Add Endpoint' … rename dropdown selection 'both' to 'TTS and STT'". On the light: "combining the light and the enable/disable button into one function? showing the 3 states in 3 colors? enabled: online (green), enabled: offline (red), disabled: OFF (yellow)" — that combining is already built (item 272's design, the `OnlineLight`: green online / red offline / yellow disabled / amber unknown), so this card moves it to the front of the row. Slot labels stay ("Keep both").
+
+**What changed (`lib/client.js`).** The per-row `(tts + stt)` chip (T-1062) is dropped — the lane is named by the section headers. The liveness light moves from mid-row to the front of every row (after the slot label), so the state reads first; one indicator, nothing duplicated. `TTS Lanes` / `STT Lanes` bold headers replace the faint `TTS endpoint` / `STT endpoint` labels; an `Add Endpoint` header sits over the add form; the lanes dropdown's `both` reads `TTS and STT` (row editor + add form).
+
+**Tests.** `tests/ui_state.test.cjs` T-1062 re-cut with a dated `(T-1077 contract change)` note quoting the ruling — a multi-lane entry now carries no chip (§8.5). Full suite: 26 suites, 6683 pass, 0 fail.
+
+**Folds in `TODOS.md` item 272** (the endpoint-display rework): the display half is built here by the operator's 2026-12-17 design; the probe-gating and per-url dedupe halves stay as `docs/DESIGN_ENDPOINT_STATUS_AND_DEDUPE_20261215.md` specifies.
+
+State: BUILT — operator confirmed the look (2026-12-17). Client-only: live on a browser refresh.
+
 ## The generated-take wire carries the record's own duration_sec, not the legacy duration_seconds — the xref across the full model list, the rename, and the moss_soundeffect / mulacover denies retired (T-1076) (2026-12-17 — duration wire rename)
 
 **The ruling, verbatim.** "we should switch to use the "non legacy" variants as a long term solution, do a xref check across the full model list what others can handle and rename (b) - then run a full test suite with the new code as a smoke test for each family"

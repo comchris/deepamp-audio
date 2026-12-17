@@ -15539,10 +15539,10 @@ check('T-388 source: the navigation controls open the window with the same calls
       rowText801(listNoStore802));
   }
   // ==========================================================================
-  // T-1062 — the endpoint row names the lanes it serves.
+  // T-1062 / T-1077 — the lane chip is dropped; the section headers name the lane.
   // ==========================================================================
   {
-    console.log('\n--- T-1062: an endpoint row names the lanes it serves ---');
+    console.log('\n--- T-1062 / T-1077: the lane chip is dropped ---');
     t235_reset();
     const t1062_plain = await t235_openEp();
     check('T-1062: a single-lane entry carries no lane chip — the section it is listed under already names its lane',
@@ -15555,9 +15555,12 @@ check('T-388 source: the navigation controls open the window with the same calls
     regStt.length = 0;
     regStt.push(Object.assign({}, T235_E2, { lanes: ['tts', 'stt'] }));
     const t1062_multi = await t235_openEp();
+    // T-1077 CONTRACT CHANGE (operator 2026-12-17: "i would drop the tag 'tts + stt'"): the lane chip is
+    // dropped — the lane is named by the TTS Lanes / STT Lanes section headers, not a per-row chip, so a
+    // multi-lane entry carries no chip either.
     const t1062_chips = t204_byClass(t1062_multi, 'audio-play-ep-lanes').map(ownText);
-    check('T-1062: an entry that serves more than one lane carries the lane chip on its row — one endpoint, both lanes named',
-      t1062_chips.length === 2 && t1062_chips.every(function (t) { return t === 'tts + stt'; }),
+    check('T-1062 (T-1077 contract change): the lane chip is dropped — a multi-lane entry carries no chip; the section headers name the lane',
+      t1062_chips.length === 0,
       t1062_chips);
     // The chip follows the host answer: back to the single-lane fixture, it is gone on the next read.
     t235_reset();
