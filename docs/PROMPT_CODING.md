@@ -47,7 +47,7 @@ docs as PROMPT_... and point at it from AGENTS.md").
    T-877 tree run, from the two logs side by side): the 2026-11-16 T-876 summary recorded `model_matrix pass=0`
    while that suite answers `=== 16 pass, 0 fail ===` and its own log carries 16 PASS lines — the PASS lines of
    that suite are not indented, and the summary counted the indented form other suites print. So: read a tally
-   from the suite-s own summary line, or re-run that suite and read its log; do not count a marker whose shape
+   from the suite's own summary line, or re-run that suite and read its log; do not count a marker whose shape
    varies between suites. When a card quotes a whole-tree figure, it names the figure it is compared against and
    how that one was produced — a total that was produced by a different rule is not a baseline.
 
@@ -148,5 +148,5 @@ The direction set 2026-12-14:
 **Phase A of that direction is BUILT 2026-12-14 (`CHANGELOG.md` T-1061; status in
 `docs/DESIGN_PACKAGE_ENDPOINT_OVERHAUL.md`).** One count per endpoint answers from the node's
 census — `packages`, with `resident` beside it as its own fact — the configured layer is retired,
-and the panel-s row read is labelled `packages:`. Name the source of every count you read and
+and the panel's row read is labelled `packages:`. Name the source of every count you read and
 never pass one off as the other; Phase B (the endpoint overhaul) is not started.

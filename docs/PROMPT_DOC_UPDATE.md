@@ -37,7 +37,7 @@ below. A document that changes because the thing it describes did not change is 
    into it. Read against the frames on disk (checked 2026-11-14): the auto-play frame shows one slot with its arm
    checkbox empty and its session select on `(newest session)`, and the TTS/MUSIC/SFX frame shows an empty text field
    and an empty preset-name field. Those frames are not re-shot for this; it is a requirement on the next round.
-   The same round carries the operator-s second named ask of 2026-11-14, verbatim: "we want the player in playing
+   The same round carries the operator's second named ask of 2026-11-14, verbatim: "we want the player in playing
    state and have a different model and voice selected - not always showing the same content, and also showing
    different visualizer or clock faces". So: the player window in these frames is playing, not idle; the model select
    and the voice select do not carry the same pair in every frame; and the display block is shown in more than one
@@ -46,7 +46,7 @@ below. A document that changes because the thing it describes did not change is 
    target v0.1.1, card `CHANGELOG.md` T-860.
 3. Each `DETAILS_<SECTION>.md` carries one full-resolution screenshot of that section, and a second frame only when
    that section opens a window and the operator asks for that window on its own. Not a gallery. The second case was
-   ruled 2026-11-14, the operator-s words: "the ttsd file should also show a snapshot of the multi-speaker dialouge
+   ruled 2026-11-14, the operator's words: "the ttsd file should also show a snapshot of the multi-speaker dialouge
    edit window as a standalone picture showing a short example batch" — so `DETAILS_TTSD.md` carries the section
    frame and the batch-editor frame, and the example written in the guide is the example shown in the frame.
 4. The README hero is ONE frame of the player in action at the panel's own rendered size (operator ruling
@@ -59,18 +59,18 @@ below. A document that changes because the thing it describes did not change is 
 5. Visualizers: one shot per visualizer mode the panel offers, same take, same frame, only the mode changed, so
    a reader can tell them apart side by side. The round shows the modes as a set rather than one mode repeated
    through the other frames, and the clock faces are treated the same way — more than one of them appears in the
-   set. The operator-s word of 2026-11-14: "also showing different visualizer or clock faces".
+   set. The operator's word of 2026-11-14: "also showing different visualizer or clock faces".
 6. No debug chrome in a shot: no console overlay, no cursor, no clipped panel, no browser chrome, no test marks.
 7. Audio in a shot is not needed to prove it works; the alt text names what is in the frame and there is no caption,
    and the example in the text is runnable.
 8. Check the playlist for error rows BEFORE any shot is taken. A red `error` row inside the frame is a defect of
-   the round, not of the picture. The operator-s rule of 2026-12-13, verbatim: "add as screenshot rule, check
-   playlist for errors first". The check runs first; what it finds is retired through the panel-s clear (a held
+   the round, not of the picture. The operator's rule of 2026-12-13, verbatim: "add as screenshot rule, check
+   playlist for errors first". The check runs first; what it finds is retired through the panel's clear (a held
    action when no panel is open — §5 item 5) or waited out before a frame is chosen, never photographed over.
 9. Every taken picture is read back into context afterwards and checked for private text on screen. The same
    operator, same day, verbatim: "check for private text on screen for each taken picture by reading into context
    afterwards". The check-list is `AGENTS.md` §8 item 10-s — machine names or addresses, absolute paths, the
-   account handle, local ids, a credential state, and a person-s utterance (a voice sample-s transcript). A frame
+   account handle, local ids, a credential state, and a person's utterance (a voice sample's transcript). A frame
    carrying any of it is re-shot from different state or not used. The read-back happens for EVERY capture, not
    a sample, and a picture that was never read back is not counted as taken.
 
@@ -142,9 +142,9 @@ below. A document that changes because the thing it describes did not change is 
 
 ## 5. A DETAILS file — the layout
 
-Re-ruled 2026-11-14 at the operator-s card, verbatim: "sentences like … -> remove - is redundant / also drop section 'What is deliberately not here.' / we want to explain each section in short and have a details section if needed for complex stuff / focus the guides more on the user who wants a fast explanation - no long sentences that have no meaning". Items 1 and 6 changed. The rest of the layout stands.
+Re-ruled 2026-11-14 at the operator's card, verbatim: "sentences like … -> remove - is redundant / also drop section 'What is deliberately not here.' / we want to explain each section in short and have a details section if needed for complex stuff / focus the guides more on the user who wants a fast explanation - no long sentences that have no meaning". Items 1 and 6 changed. The rest of the layout stands.
 
-1. **One line that names what the section does, in plain functional words.** The operator-s own shape, verbatim: "TTS covers Text to Audio for speech, music, sfx, …" and "TTSD is fur multi-voice dialogue generation", with the rule behind both: "keep it simple, stupid" (the emoticon they typed is not carried here, per the no-emoji rule). No sentence about the guide itself, no second sentence, and no line that restates what the list below it already says.
+1. **One line that names what the section does, in plain functional words.** The operator's own shape, verbatim: "TTS covers Text to Audio for speech, music, sfx, …" and "TTSD is fur multi-voice dialogue generation", with the rule behind both: "keep it simple, stupid" (the emoticon they typed is not carried here, per the no-emoji rule). No sentence about the guide itself, no second sentence, and no line that restates what the list below it already says.
 2. **The full-resolution screenshot of the section**, and the frame of a window it opens when that window is what the section is for and the operator asked for it (§2 item 3).
 3. **What is on the screen, top to bottom.** One short clause per control.
 4. **How to use it.** One small example the reader can copy, in the words they would type.

@@ -61,7 +61,7 @@ read from the slot (§2 item 3, `AGENTS.md` 5.2):
 
 These are the verb names; an agent holding the four audio tools reaches the same answers through them — `voice_registry` is `audio_voices {what:"list"}`, `voice_modes` is `audio_voices {what:"modes", model}`, and the slot and store reads are `audio_status` (`slots`, `slot_health`, `slot_models`, `storage`).
 
-**And for anything about the ENGINE itself, the engine-s own repository is the better source — read it before
+**And for anything about the ENGINE itself, the engine's own repository is the better source — read it before
 re-deriving it.** `github.com/0xShug0/audio.cpp` carries no agent guide, and this package does not ship one either;
 what it does carry is a documentation tree an installing agent can use directly. The pages worth knowing, by the
 question they answer:
@@ -203,9 +203,9 @@ recorded in `CHANGELOG.md` T-840:
    host-visible path costs nothing here, and it is what avoids the compute-ring wedge that device-local
    placement causes under sustained generation load — measured on a weak iGPU node in 2026-12: a large q8
    generation hung the compute ring and lost the Vulkan context four times with device-local placement, and
-   rendered clean, transcribed to real speech, on the host-visible path. The engine-s env knob that does this,
-   the drop-in shape that applies it, and the fleet-s measurement are in `LOCALHOSTS.md` §12 on this machine;
-   this guide names no env key, because a knob-s name and value are fleet state, and the rule — prefer
+   rendered clean, transcribed to real speech, on the host-visible path. The engine's env knob that does this,
+   the drop-in shape that applies it, and the fleet's measurement are in `LOCALHOSTS.md` §12 on this machine;
+   this guide names no env key, because a knob's name and value are fleet state, and the rule — prefer
    host-visible memory for large compute models on a UMA Vulkan backend — is the part that travels.**
 3. **Model root.** With `ui_management` on, the model root defaults to **`<directory of the binary>/models`**,
    and the server **fails at boot if a file sits at that path** ("cannot create directories: Not a
@@ -239,39 +239,39 @@ recorded in `CHANGELOG.md` T-840:
    load is what registers it in that process, and `POST endpoint_models {fn,id}` is the read that shows it. A model
    the engine has never been told about is not a model this plugin can be given.
    **Which packages: the sets this package suggests, by role and by the size of the machine that has to
-carry them.** The node-s own spec directory is the authority for
+carry them.** The node's own spec directory is the authority for
    what exists — measured on 2026-11-24: 153 spec files on one node against 130 in a checkout on the DSH host, so
-   read the node and never a copy — and the slot-s catalog stays the gate (`AGENTS.md` 5.2). What this package
+   read the node and never a copy — and the slot's catalog stays the gate (`AGENTS.md` 5.2). What this package
    suggests for the three creations, with what each costs:
 
    | Step | Suggested package | Size | Status on this lane |
    |---|---|---|---|
    | the voice line | `kitten_tts_mini_0_8_orig` | 289 MB | **proven** — rendered through the starter line on 2026-11-24: load 2.9 s, generated 3.1 s, 4.07 s of audio |
-   | the voice line, if a smaller package is wanted | `pocket_tts_english_q8_0` | 134 MB | **proven 2026-12-04** — rendered twice on a CPU node on the 320-character known-good sample: 18.56 s of audio in 13.57 s on the engine-s built-in speaker, 16.80 s in 18.32 s on a registered clone voice, both re-read to **0.955** of the sample-s 55 words. Its prompt handling moved upstream in the week it was listed |
+   | the voice line, if a smaller package is wanted | `pocket_tts_english_q8_0` | 134 MB | **proven 2026-12-04** — rendered twice on a CPU node on the 320-character known-good sample: 18.56 s of audio in 13.57 s on the engine's built-in speaker, 16.80 s in 18.32 s on a registered clone voice, both re-read to **0.955** of the sample's 55 words. Its prompt handling moved upstream in the week it was listed |
    | the effect | `stable_audio_3_small_sfx_q8_0` | 1.68 GB | **proven** — the 5 s starter prompt answered 5 s: load 1.9 s, generated 22.0 s on a CPU node |
    | the music track | `stable_audio_3_medium_q8_0` | 3.58 GB | **proven** — a 300 s take answered in 1 532 s on a CPU node |
 
-   A package that node-s specs do not offer is skipped and said; nothing in this table overrides the node. **What the small set deliberately leaves out:** the large effect and music packages on the same nodes (12.6 GB,
+   A package that node's specs do not offer is skipped and said; nothing in this table overrides the node. **What the small set deliberately leaves out:** the large effect and music packages on the same nodes (12.6 GB,
    10 GB, 8.4 GB, 7.7 GB) and the 5.9 GB speech package. Those are work choices for a real job. A first setup that
    reaches for one of them has paid a download and a cold load to prove a wiring, which is exactly what this section
    is meant to avoid.
 
-   **A mid-size node — one that carries real work, not only a wiring proof.** Sizes below are the engine-s own
+   **A mid-size node — one that carries real work, not only a wiring proof.** Sizes below are the engine's own
    `size_bytes` read as **binary GiB**; the small set above prints that same field in decimal GB, so `1.68 GB` there
-   and `1.57 GiB` here are one package (`CHANGELOG.md` T-981). Every line is a suggestion; the node-s catalog outranks
+   and `1.57 GiB` here are one package (`CHANGELOG.md` T-981). Every line is a suggestion; the node's catalog outranks
    it, and a package it does not offer is skipped and said.
 
     | Role | Suggested package | Size | Status on this lane |
     |---|---|---|---|
-    | **the multi-voice dialogue default** | `moss_ttsd_q8_0_codec_f16` | 12.15 GiB | **proven, and the one to suggest** — the checked-in two-voice scene rendered whole: 94.48 s of audio, its transcript **300 words against the script-s 300**, ending on the script-s last word; 18.4 s of wall per second of audio on a CPU node (2026-12-01) |
+    | **the multi-voice dialogue default** | `moss_ttsd_q8_0_codec_f16` | 12.15 GiB | **proven, and the one to suggest** — the checked-in two-voice scene rendered whole: 94.48 s of audio, its transcript **300 words against the script's 300**, ending on the script's last word; 18.4 s of wall per second of audio on a CPU node (2026-12-01) |
     | the same family, one quant smaller | `moss_ttsd_q4_k_codec_f16` | 9.50 GiB | **proven, and refused as the default by what it did to the text** — same scene: 94.32 s of audio, but the take **stopped short of the script** (293 of 300 words, the last sentence broke mid-clause) and it sounded worse; 15.5 s/s, so it wins on wall only |
     | the same family, one quant larger | `moss_ttsd_bf16_codec_f16` | 18.88 GiB | **rendered 2026-12-04** — 19.76 s of audio in **412 s** of generation on a CPU node (20.9x realtime, load 0.3 s), re-read **0.927**, 0.010 *below* the q8 build on the same words: the build 6.7 GiB larger bought no measurable gain in what the transcription lane heard. The multi-voice half is still `TODOS.md` part one item 176 |
-    | a voice from a description rather than a sample | `qwen3_tts_1_7b_voicedesign_q8_0` | 2.62 GiB | **rendered 2026-12-04** — 22.96 s of audio in 103.1 s on a CPU node (4.5x realtime), re-read **0.936**. Beside it: the family-s `base` package cost **6.7x** on the same sample, and its `customvoice` package was refused **by the engine** for want of a speaker (`Qwen3 custom voice prefill requires speaker`) after this door accepted a registered voice |
-    | transcription | `qwen3_asr_1_7b_q8_0` | 2.30 GiB | **proven at 94 s** — 300 words out of a 300-word script, and it ended where the audio ended. Re-measured 2026-12-04 on a CPU node over a 21.20 s generated take: **45.2 s, 56 words, 0.937** — the same figure that node-s 21.74 GiB package answered for the same take |
+    | a voice from a description rather than a sample | `qwen3_tts_1_7b_voicedesign_q8_0` | 2.62 GiB | **rendered 2026-12-04** — 22.96 s of audio in 103.1 s on a CPU node (4.5x realtime), re-read **0.936**. Beside it: the family's `base` package cost **6.7x** on the same sample, and its `customvoice` package was refused **by the engine** for want of a speaker (`Qwen3 custom voice prefill requires speaker`) after this door accepted a registered voice |
+    | transcription | `qwen3_asr_1_7b_q8_0` | 2.30 GiB | **proven at 94 s** — 300 words out of a 300-word script, and it ended where the audio ended. Re-measured 2026-12-04 on a CPU node over a 21.20 s generated take: **45.2 s, 56 words, 0.937** — the same figure that node's 21.74 GiB package answered for the same take |
     | transcription, full precision | `qwen3_asr_1_7b_f16` | 3.81 GiB | installed 2026-12-01, **unproven here** — the quality step for difficult audio, not a fix for a long transcript |
     | isolating one voice out of a source | `voice_isolator_offline_f32` | 0.24 GiB | installed 2026-12-01, **unproven here** — the dedicated model for the pass `AGENTS.md` 5.14 keeps optional unless asked |
     | separating two speakers | `mossformer2_ss_16k_f16` | 0.10 GiB | **proven** — the separator the diarization chain runs with |
-    | pulling music or vocals out of a mix | `bs_roformer_q8_0`, `mel_band_roformer_f16`, `htdemucs_q8_0` | 0.16 / 0.43 / 0.06 GiB | **measured on a CPU node 2026-12-04**: the f16 roformer made 25.12 s of audio in **754 s** (30.0x realtime, two stems), `htdemucs_q8_0` made 21.20 s in 77.1 s (**3.6x**, four stems) — and both only after this side-s rate bridge made a 44 100 Hz copy, because the source arrived at 24 000 Hz. The `bs_roformer_q8_0` leg of the same pass had been running 35 minutes on a 21-second source when this was written. **All three are MUSIC separators**; none of them is voice cleanup — that row is the isolator above |
+    | pulling music or vocals out of a mix | `bs_roformer_q8_0`, `mel_band_roformer_f16`, `htdemucs_q8_0` | 0.16 / 0.43 / 0.06 GiB | **measured on a CPU node 2026-12-04**: the f16 roformer made 25.12 s of audio in **754 s** (30.0x realtime, two stems), `htdemucs_q8_0` made 21.20 s in 77.1 s (**3.6x**, four stems) — and both only after this side's rate bridge made a 44 100 Hz copy, because the source arrived at 24 000 Hz. The `bs_roformer_q8_0` leg of the same pass had been running 35 minutes on a 21-second source when this was written. **All three are MUSIC separators**; none of them is voice cleanup — that row is the isolator above |
     | the effect, the music track | as in the small set | 1.57 / 3.34 GiB | **proven** |
 
    **A full-size node — kept for work, and only for it.** `nemotron_transcribe_q4_k` 21.74 GiB (installed here,
@@ -286,18 +286,18 @@ carry them.** The node-s own spec directory is the authority for
    likely difference, and these are one reading each. What it supports is the old rule — a cold load is paid per model
    per endpoint, so reaching for a bigger quant is a setup decision, not a runtime one.
 
-5. **The wall on a long take is this plugin-s own.** An engine request from this plugin is a shell call, and since
+5. **The wall on a long take is this plugin's own.** An engine request from this plugin is a shell call, and since
    `CHANGELOG.md` T-912 it is run with **no deadline from the harness executor** (`onExpiry: 'none'`) and with this
-   plugin-s own wall instead — `job_timeout_sec`, default 3600 s, Config range 30 … 7200, read with
+   plugin's own wall instead — `job_timeout_sec`, default 3600 s, Config range 30 … 7200, read with
    `GET job_timeout`. Nothing in the profile has to be raised to make a long take payable. What this replaced is
    worth one line of history because an installing agent will otherwise be told the opposite by older notes: on a
    stock profile the executor ends a shell call at 600 000 ms, and a first **music** take on a CPU node — which
    runs past ten minutes before it answers — was cut at ten minutes with no answer from the engine at all. Short
-   calls (probes, model loads, the ffmpeg legs) keep the executor-s deadline, and that is safe because every one of them
+   calls (probes, model loads, the ffmpeg legs) keep the executor's deadline, and that is safe because every one of them
    asks for a number well under 600 000 ms — the largest is 300 000 ms, and `tests/host.test.cjs` refuses any call that
    asks for more without going through the own wall. The **capture download** is the exception and now follows the
    same rule as an engine request: it asks 900 000 ms, which is above the stock clamp, so it runs with no executor
-   deadline and this plugin-s own wall at that 900 s, and the row names the capture wall (`CHANGELOG.md` T-930). A row
+   deadline and this plugin's own wall at that 900 s, and the row names the capture wall (`CHANGELOG.md` T-930). A row
    that ends at the wall names the wall, and the number it named is read with `GET job_timeout`
    (`AGENTS.md` 6, `CHANGELOG.md` T-908 for the wording of that row).
 6. **Start and probe the engine directly.** `GET /health` answers the backend and how many models the config
@@ -336,12 +336,12 @@ carry them.** The node-s own spec directory is the authority for
    reaches it.** Several families phonemise through eSpeak-ng, which the engine loads at run time by soname —
    `libespeak-ng.so.1` from the distro library directories, then the bare name. A node without it refuses those
    families **at dispatch**, with `Could not load eSpeak-ng; install the shared library or provide its path`,
-   and that sentence is a node maintenance step, not a dispatch problem: **the engine-s install door installs model
+   and that sentence is a node maintenance step, not a dispatch problem: **the engine's install door installs model
    files, so no `model_install` can settle it.** The fix is a package from the distro — on Debian,
    `apt install libespeak-ng1 espeak-ng-data`, both in `main`. **The dependency is per-FAMILY, not per-node**, so a
    node that renders one family may still refuse another, and a node can be missing it while every model on it
    looks installed. **Upstream documents all of this, and its page is the better source — read
-   `docs/espeak_phonemizer.md` in the engine-s own repo** (`github.com/0xShug0/audio.cpp`): it names the families
+   `docs/espeak_phonemizer.md` in the engine's own repo** (`github.com/0xShug0/audio.cpp`): it names the families
    that use the adapter (Kokoro, SanoTTS through both its E2M and Piper front ends, and Inflect v2), gives the
    session options `espeak_library_path` / `espeak_data_path` for an install outside the standard paths, documents
    `AUDIOCPP_ESPEAK_LIBRARY` as the environment override of the soname search, and describes
@@ -351,7 +351,7 @@ carry them.** The node-s own spec directory is the authority for
    `ls` of the library directory, and the nodes of a fleet do not share a model root or a package set
    (`docs/FACTS.md`, "eSpeak-ng is a system shared library the engine loads at run time, not a model package").
    A refusal of that shape after a library was installed means the unit has not been restarted since — that is the
-   operator-s call, not something a session does unasked.
+   operator's call, not something a session does unasked.
 10. **Clean up after the test.** `endpoint_remove` (or `endpoint_pause`) the slot you added, re-read
    `endpoint_registry` and show the answer, and stop the server you started. A failed test row stays in the
    lane with its error, and that is fine — a slot left enabled is not.
@@ -366,7 +366,7 @@ carry them.** The node-s own spec directory is the authority for
    missing model.
 5. What you left changed: a slot added or removed, a preset read, the pairing a preset run wrote, nothing else.
 6. If a row was **cut** rather than answered, say which wall cut it, and say it from the row: an engine row is cut
-   at this plugin-s own `job_timeout_sec`, which the row names, and the number it names today is read with
+   at this plugin's own `job_timeout_sec`, which the row names, and the number it names today is read with
    `GET job_timeout` (`CHANGELOG.md` T-912; the wording that names the wall is T-908). Say
    with it that a cut call does not stop the engine generating: the slot reads free while the node is still
    working on the take (`AGENTS.md` 6).
@@ -378,8 +378,8 @@ carry them.** The node-s own spec directory is the authority for
 
 1. No model name, no address, no port, no count of slots, no statement about which machine is in play.
    Those are read (§2), and a document that carries them is wrong the next time the setup changes.
-   **The one exception is the suggested package sets in §5 item 4** — the small set added at the operator-s word of
-   2026-11-24, and the mid-size and full-size sets added at the operator-s word of 2026-12-01 ("revert the rule - that
+   **The one exception is the suggested package sets in §5 item 4** — the small set added at the operator's word of
+   2026-11-24, and the mid-size and full-size sets added at the operator's word of 2026-12-01 ("revert the rule - that
    makes no sense: we actually do suggest different sets of models for the setup in different sizes"). This file may
    name suggested packages **by role and by the size of the machine that has to carry them**, and it says what each
    costs and when it was measured. Nothing else in the package names a model, and even here the node is the gate — a
@@ -414,9 +414,9 @@ This section is the route, and the two walls on it, both measured that evening.
    its own server config.** That is how a package gets onto such a node today: the file placed on that node's
    model directory and named in that array, then the unit restarted. Where a node has no shared store mounted,
    the file has to travel to it — which is exactly the manual path this section exists to retire.
-3. **Do not turn the key on until the build supports it.** The flag **defaults OFF** in the engine-s CMakeLists,
+3. **Do not turn the key on until the build supports it.** The flag **defaults OFF** in the engine's CMakeLists,
    so a fresh build must pass `-DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON` explicitly or the install door is missing
-   and the plugin-s `model_install` has nothing to ask. On a server binary built without the native model
+   and the plugin's `model_install` has nothing to ask. On a server binary built without the native model
    manager, adding `"ui_management": true` to that node's config makes the unit **refuse to start** —
    `UI model management is not available in this build; reconfigure with -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON`
    — and the endpoint crash-loops until the config is restored. Measured 2026-11-29 on a CPU slot: the unit was

@@ -110,7 +110,7 @@ Please verify its source and assess any risks before using it.
    exactly where you would see it. Measured 2026-11-15 on the share this setup uses: a 1.6 GB package loaded in 0.9 s
    to 2.5 s. Your agent can help ;D
 
-6. **A page must be this page.** `/api/deepamp/*` answers the panel-s own same-origin calls and any caller that sends no
+6. **A page must be this page.** `/api/deepamp/*` answers the panel's own same-origin calls and any caller that sends no
    `Origin` (a script, `curl`, another process), and refuses a page from another address with 403. The serve route
    enforces the same door, and a `Host` that is neither loopback nor the address the lane was addressed as is refused
    too (`CHANGELOG.md` T-931, T-983, T-1018). Not authentication.
@@ -136,7 +136,7 @@ Please verify its source and assess any risks before using it.
    renders from an engine perfectly and still cannot register a voice, and the row says so
    (`ffmpeg is not installed on the host running this plugin (exit 127) …`) instead of reporting an exit number. Nothing in this
    list installs an engine, downloads a model, or starts a service.
-   And one thing to know before a long take: the wall on an engine request is this plugin-s own. `job_timeout_sec`
+   And one thing to know before a long take: the wall on an engine request is this plugin's own. `job_timeout_sec`
    (3600 s by default, read with `GET job_timeout`) is the number that times the call, because the call is run with
    no deadline from the harness shell executor and this plugin bounds it instead (`CHANGELOG.md` T-912). A music
    take on a CPU node runs past ten minutes and is payable without touching any profile setting; a row that ends at

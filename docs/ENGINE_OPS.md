@@ -21,16 +21,16 @@ And the model a load makes listable is the model the model-list bound dropped, b
 
 The mechanism is `docs/FACTS.md`, "How a node notices a model file changed, and what the engine's load and unload knobs do"; the engine's vanilla state and the measured load/unload round trip are `docs/FACTS.md`, "Are these engines vanilla audio.cpp?".
 
-## The preset-control rule-s named exception (`T-830`, `T-847`)
+## The preset-control rule's named exception (`T-830`, `T-847`)
 
 **One named exception, stated so this rule is not read as a claim about every preset list in the panel: the player
-   window-s quick music line offers the music side, and only the music side.** It is not a second copy of the preset
+   window's quick music line offers the music side, and only the music side.** It is not a second copy of the preset
    row — it drives the same picker function and the same dispatch the form uses — but its list is the music folder
-   only, and a preset under `presets/sfx/` or any other folder is not on that line and stays on the form-s own
+   only, and a preset under `presets/sfx/` or any other folder is not on that line and stays on the form's own
    picker. That is the approved shape, not an oversight: the finding was raised 2026-11-14 in the client review as a
-   conflict with the sentence above, and the operator-s word was "Your recommendations for 1,2,3,4 sound good,
+   conflict with the sentence above, and the operator's word was "Your recommendations for 1,2,3,4 sound good,
    implement accordingly" on the recommendation to **name the line as an exception rather than widen it**. A line of
-   one height in the player is not a form-s preset row, and this rule does not reach it; what the rule reaches is a
+   one height in the player is not a form's preset row, and this rule does not reach it; what the rule reaches is a
    second copy of the preset row itself. The card is `CHANGELOG.md` T-847.
 
 ## Detail moved out of the guide on 2026-12-05
