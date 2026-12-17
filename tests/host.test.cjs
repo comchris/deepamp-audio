@@ -15623,8 +15623,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248c (a): a model neither the catalog nor the record knows is answered ok with an EMPTY list and the vocabulary, never as an error — an unknown is not a refusal',
       m4.ok === true && m4.known === false && m4.voice_modes.length === 0 && (m4.vocabulary || []).length === 5,
       { ok: m4.ok, known: m4.known, vocabulary: m4.vocabulary, reason: m4.reason });
-    ok('T-248c (a): the whole read verb costs ONE engine page read for four different models on one endpoint (the reader cache, never a per-model fetch)',
-      P.bag.capabilityCalls.length === 1, P.bag.capabilityCalls.length);
+    // RE-CUT 2026-12-17 (T-1075 contract change): the read verb now pays a second page read — the family-spec
+    // fall-through — for a family the params table answers silently; both reads are per endpoint and cached,
+    // so four models still cost two reads and never a per-model fetch. The operator's word: "Also fix DSH
+    // functionality as suggested" — the suggestion was the fall-through to the spec harvest.
+    ok('T-248c (a) RE-CUT (T-1075 contract change): the whole read verb costs TWO engine page reads for four different models on one endpoint (the params table + the spec fall-through, both cached, never a per-model fetch)',
+      P.bag.capabilityCalls.length === 2, P.bag.capabilityCalls.length);
 
     // --- T-475 (2026-10-16, user ruling "we should fix it the right way so that it works as expected"): voice_modes
     // and dispatch_tts must not disagree about the same model. Measured live before the fix: model_catalog offered
@@ -15706,8 +15710,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       p4.ok === false && /not a mode this plugin knows/.test(String(p4.error))
       && /no_voice \| preset_speaker \| clone_sample \| voice_design \| dialogue_positional/.test(String(p4.error)),
       String(p4.error).slice(0, 140));
-    ok('T-248c (b): two mode refusals produced exactly two dispatch_refuse records and consumed no extra page read (the cache from the read verb is the same cache the bar uses)',
-      P.perf('dispatch_refuse').length === 2 && P.bag.capabilityCalls.length === 1,
+    // RE-CUT 2026-12-17 (T-1075 contract change): the total is two because the read verb above now pays the
+    // spec fall-through; the refusals themselves still consume no read — the bar reads the record it holds.
+    ok('T-248c (b) RE-CUT (T-1075 contract change): two mode refusals produced exactly two dispatch_refuse records and consumed no extra page read (the two reads are the read verb-s params table + spec fall-through; the bar reads the record it holds)',
+      P.perf('dispatch_refuse').length === 2 && P.bag.capabilityCalls.length === 2,
       { refusals: P.perf('dispatch_refuse').length, reads: P.bag.capabilityCalls.length });
 
     const D = mk248c();
@@ -18258,12 +18264,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       warm: hWarm.builtins, warm_src: hWarm.builtins_source, warm_default: hWarm.default_voice,
       mirror: hMirror.builtins, mirror_src: hMirror.builtins_source, reads: H258.bag.capabilityCalls.length,
       record_src: hCap.source }));
-    ok('T-295 (h): with no capability record held the panel says so out loud (builtins_source:"none", an empty list) instead of presenting a 2026-09-20 snapshot as the engine\'s answer — that gap is the measured mismatch this task fixes (five families declare 114 presets, the static table knew one):',
-      hCold.builtins.length === 0 && hCold.builtins_source === 'none',
-      { builtins: hCold.builtins, source: hCold.builtins_source });
-    ok('T-295 (h): once a capability record is held, the SAME route answers from the ENGINE\'S OWN builtin_voices (the names, and the default_voice it names) and reports builtins_source:"capability" — and it costs no extra page read, because the cache the capability bar already uses is the cache this reads:',
+    // RE-CUT 2026-12-17 (T-1075 contract change): the operator's word was "Also fix DSH functionality as
+    // suggested" — the suggested fix falls through to the family-spec harvest when the params-path record is
+    // silent. A cold cache no longer answers "none" on a discovery door: the door pays the engine's spec-page
+    // read and answers from the engine's OWN served page. The mirror T-1027 removed stays removed — the names
+    // are the engine's, never a package-kept table — and "none" now means the spec read named no speakers too.
+    ok('T-295 (h) RE-CUT (T-1075 contract change): a cold capability cache no longer answers "none" on the discovery door — the fall-through pays the engine-s spec-page read and answers the engine-s own built-in speakers (the names, and the default it names); the package-kept mirror T-1027 removed stays removed:',
+      hCold.builtins.join(',') === 'af_heart,bf_vista' && hCold.builtins_source === 'capability' && hCold.default_voice === 'af_heart',
+      { builtins: hCold.builtins, source: hCold.builtins_source, default: hCold.default_voice });
+    // RE-CUT 2026-12-17 (T-1075 contract change): the count rose by one because the COLD read above now pays
+    // the spec fall-through; the warm answer itself still costs no further read — the record it answers from
+    // is held and its built-in list is non-empty, so the fall-through does not fire.
+    ok('T-295 (h) RE-CUT (T-1075 contract change): once a capability record is held, the SAME route answers from the ENGINE-S OWN builtin_voices and reports builtins_source:"capability" — the read count is two (the cold fall-through above + the record read here), and the warm answer itself costs no further read:',
       hCap.ok === true && hWarm.builtins.join(',') === 'af_heart,bf_vista' && hWarm.builtins_source === 'capability'
-      && hWarm.default_voice === 'af_heart' && H258.bag.capabilityCalls.length === 1,
+      && hWarm.default_voice === 'af_heart' && H258.bag.capabilityCalls.length === 2,
       { builtins: hWarm.builtins, source: hWarm.builtins_source, default_voice: hWarm.default_voice, reads: H258.bag.capabilityCalls.length });
     // RE-CUT 2026-12-08 (T-1027 contract change): the mirror fallback this clause pinned is gone. A family
     // whose record answers with an EMPTY built-in list now gets the honest empty answer (source "none"),
@@ -20273,9 +20287,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // model at all — a contradiction that made a session refuse work it was asked for. These pins keep the two texts
     // from drifting apart again.
     const SETUP984 = require('fs').readFileSync(path.join(DIR4b, 'docs', 'PROMPT_FIRST_SETUP.md'), 'utf8');
+    // RE-CUT 2026-12-17 (T-1074 possessive restoration): the guide-s measured line reads "the script-s 300"
+    // restored to "the script's 300"; the pinned literal moves with it and the claim is unchanged.
     ok('T-984: the setup guide carries its suggested sets by machine size, and the multi-voice default is named with what it measured',
       /the sets this package suggests, by role and by the size of the machine/.test(SETUP984)
-      && /moss_ttsd_q8_0_codec_f16/.test(SETUP984) && /300 words against the script-s 300/.test(SETUP984),
+      && /moss_ttsd_q8_0_codec_f16/.test(SETUP984) && /300 words against the script's 300/.test(SETUP984),
       { has_default: /moss_ttsd_q8_0_codec_f16/.test(SETUP984) });
     ok('T-984: the absolute ban that contradicted the guide is gone — the file says what it names and what it never names',
       !/Nothing in this file names a model/.test(SETUP984)
@@ -21235,6 +21251,87 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('T-369: the clone flags cost no extra read — the model projection is derived from the catalog the host already had',
       C369.bag.capabilityCalls.length <= 1, C369.bag.capabilityCalls.slice(0, 2));
     C369.bag.release();
+  }
+
+  // --- T-1075 (operator 2026-12-17: "Also fix DSH functionality as suggested"): the family-spec fall-through
+  // on the discovery doors. The params read answers per-model rows; a family whose checkpoints carry no
+  // voice_id row answers no built-in names there, while the served page's family spec declares
+  // ui.builtin_voices. voice_modes and refresh_voices consult that spec record; the dispatch bar does not. ---
+  console.log('\n--- T-1075: the voice doors reach the family spec when the params table is silent ---');
+  {
+    // The live shape: the params table answers the family WITHOUT a voice_id row, the served page's spec
+    // carries ui.builtin_voices + ui.default_voice, and the two reads are of DIFFERENT urls.
+    // The page floor (CAP_MIN_PAGE_BYTES) rejects a body under it as "too small to be a real engine
+    // page" — a live params table is megabytes, so the fixture pays the floor with filler; a sub-floor
+    // page answers an unknown record and the declared-empty guard below never sees the model's row.
+    const params1075 = JSON.stringify({ data: [
+      { id: 'pocket_tts_en_q8', family: 'pocket_tts', task: 'tts', mode: 'offline',
+        params: [{ name: 'speed', type: 'number', required: false, default: 1 }] },
+      { id: 'jp_checkpoint', family: 'lfm2_audio', task: 'tts', mode: 'offline',
+        params: [{ name: 'voice_id', type: 'string', required: false, values: [] }] },
+    ], filler: 'x'.repeat(2200) });
+    // The map must name at least CAP_MIN_FAMILIES (5) families to be read as a family-params map at all —
+    // a two-family map is rejected and the page then fails closed, which is the fixture fault this notes.
+    const spec1075 = 'var kx={pocket_tts:[{name:"voice",type:"string",default:"alba"}],'
+      + 'lfm2_audio:[{name:"voice",type:"string",default:"us_male"}],'
+      + 'kokoro_tts:[{name:"temperature",type:"number",default:1}],'
+      + 'qwen3_tts:[{name:"temperature",type:"number",default:1}],'
+      + 'moss_ttsd:[{name:"temperature",type:"number",default:1.5}]};'
+      + 'var s1={schema_version:1,family:"pocket_tts",tasks:["tts"],'
+      + 'ui:{builtin_voices:["alba","nikos"],default_voice:"alba"},'
+      + 'packages:[{id:"pocket_tts_en_q8",precision:"q8_0",format:"gguf",default:true,'
+      + 'target_directory:"PocketTTS-GGUF",files:["PocketTTS-GGUF/pocket-tts-en-q8.gguf"]}]};'
+      + 'var s2={schema_version:1,family:"lfm2_audio",tasks:["tts"],ui:{builtin_voices:["us_male"],default_voice:"us_male"},'
+      + 'packages:[{id:"lfm2_audio_1_5b_q8_0",precision:"q8_0",format:"gguf",default:true,'
+      + 'target_directory:"lfm2-audio",files:["lfm2-audio/lfm2.gguf"]}]};'
+      + 'var waveA1075Filler="' + 'x'.repeat(3000) + '";';
+    const capSplit1075 = function (cmd) { return /include_params/.test(String(cmd)) ? params1075 : spec1075; };
+    const C1075 = makeCtx({ capabilityPage: capSplit1075,
+      modelsPayload: { data: [
+        { id: 'pocket_tts_en_q8', loaded: false, family: 'pocket_tts', task: 'tts' },
+        { id: 'jp_checkpoint', loaded: false, family: 'lfm2_audio', task: 'tts' },
+      ] } });
+    mod.apply(C1075.ctx);
+    await tick(40);
+    const api1075 = C1075.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    // A URL no other block uses: the spec and capability caches are keyed by url, and a collision with an
+    // earlier block's endpoint would answer this block from that block-s record.
+    await call(api1075, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.99:8963', route: 'speech' });
+    await call(api1075, '/api/deepamp/get_models?fn=tts', 'GET');
+    // voice_modes: the family form, params table silent, spec page carries the names.
+    const vm1075 = JSON.parse((await call(api1075, '/api/deepamp/voice_modes?fn=tts&family=pocket_tts', 'GET')).body);
+    ok('T-1075: voice_modes reaches the family spec when the params table is silent — preset_speaker offered from the spec-s ui.builtin_voices, and the scope says family:',
+      vm1075.ok === true && vm1075.known === true
+      && (vm1075.voice_modes || []).some(function (m) { return m.mode === 'preset_speaker'; })
+      && vm1075.builtins_scope === 'family'
+      && /built_in_voices/.test(String(((vm1075.voice_modes || []).filter(function (m) { return m.mode === 'preset_speaker'; })[0] || {}).because || '')),
+      { modes: vm1075.voice_modes, scope: vm1075.builtins_scope, reason: vm1075.reason });
+    // refresh_voices: the model form, catalog-seeded — the same fall-through, named source, family scope.
+    const rv1075 = JSON.parse((await call(api1075, '/api/deepamp/refresh_voices?fn=tts&model=pocket_tts_en_q8', 'GET')).body);
+    ok('T-1075: refresh_voices answers the spec-s built-in names when the params table is silent, names the source, and keeps the family scope:',
+      rv1075.builtins.join(',') === 'alba,nikos' && rv1075.builtins_source === 'capability'
+      && rv1075.default_voice === 'alba' && rv1075.builtins_scope === 'family' && rv1075.builtins_declared_empty === false,
+      { builtins: rv1075.builtins, src: rv1075.builtins_source, default: rv1075.default_voice });
+    // The guard: a checkpoint whose OWN record declares no built-in speaker keeps that answer — the family
+    // list is not papered over it.
+    const rv1075c = JSON.parse((await call(api1075, '/api/deepamp/refresh_voices?fn=tts&model=jp_checkpoint&caps=1', 'GET')).body);
+    ok('T-1075: a model whose own record declares no built-in speaker keeps that answer — the family-s names are not papered over it (the T-369/T-1050 rule, unchanged):',
+      rv1075c.builtins.length === 0 && rv1075c.builtins_source === 'model' && rv1075c.builtins_declared_empty === true,
+      { builtins: rv1075c.builtins, src: rv1075c.builtins_source, declared: rv1075c.builtins_declared_empty });
+    C1075.bag.release();
+    // The empty-catalog cascade: a catalog that is itself silent still resolves through the spec's package
+    // list — the post-restart shape, where the engine lists no session-told models at all.
+    const C1075b = makeCtx({ capabilityPage: function (cmd) {
+      return /include_params/.test(String(cmd)) ? '{"object":"list","data":[]}' : spec1075; } });
+    mod.apply(C1075b.ctx);
+    await tick(40);
+    const api1075b = C1075b.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await call(api1075b, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.98:8963', route: 'speech' });
+    const rv1075b = JSON.parse((await call(api1075b, '/api/deepamp/refresh_voices?fn=tts&model=pocket_tts_en_q8', 'GET')).body);
+    ok('T-1075: an empty catalog no longer strands the voice door — the family resolves through the spec-s own package list and the built-in names answer:',
+      rv1075b.builtins.join(',') === 'alba,nikos' && rv1075b.builtins_source === 'capability',
+      { builtins: rv1075b.builtins, src: rv1075b.builtins_source });
+    C1075b.bag.release();
   }
 
   // --- T-385 (user 2026-10-14): an uploaded file becomes a row; a stream never does --------------------------
@@ -25071,9 +25168,12 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && !/that list is the family-s/.test(String(((a614.voice_modes || []).filter(function (m) { return m.mode === 'preset_speaker'; })[0] || {}).because || '')),
       { scope: a614.builtins_scope, note: a614.builtins_scope_note, modes: modesOf614(a614) });
 
-    ok('T-614 host half: the read is ON DEMAND ONLY and cached - four models on one endpoint cost ONE engine parameter read, and no timer is involved',
+    // RE-CUT 2026-12-17 (T-1075 contract change): capability_reads rose to two — the second is the family-spec
+    // fall-through (the endpoint root), paid on demand for a family the params table answers silently, and
+    // cached. The claim this pins — ONE parameter read, on demand, no timer — is unchanged.
+    ok('T-614 host half RE-CUT (T-1075 contract change): the read is ON DEMAND ONLY and cached - four models on one endpoint cost ONE engine parameter read plus the spec fall-through, and no timer is involved',
       N614.paramCalls().length === 1 && N614.paramCalls().every(function (c) { return /GET|curl/.test(String(c)); })
-        && N614.bag.capabilityCalls.length === 1,
+        && N614.bag.capabilityCalls.length === 2,
       { param_reads: N614.paramCalls().length, capability_reads: N614.bag.capabilityCalls.length });
     const F614 = mk614({ modelsPayload: MODELS614, modelsFail: true });
     await tick(30);
