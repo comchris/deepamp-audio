@@ -4140,6 +4140,42 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       qvw2.queues.tts.paused === false && !qvw2.queues.tts.auto_paused, qvw2.queues.tts);
   }
 
+  // --- T-1087 (2026-12-18): per-lane auto-pause switches, default ON ---------------------------
+  {
+    const S = makeCtx({ failSpeech: true, fastTimers: true });
+    mod.apply(S.ctx);
+    const apiS = S.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    const g1 = JSON.parse((await call(apiS, '/api/deepamp/lane_auto_pause', 'GET')).body);
+    ok('T-1087 (a): both lanes default to auto-pause ON and report is_default',
+      g1.tts === true && g1.stt === true && g1.is_default === true, g1);
+    const p1 = JSON.parse((await call(apiS, '/api/deepamp/lane_auto_pause', 'POST', { fn: 'tts', enabled: false })).body);
+    ok('T-1087 (b): POST sets one lane and answers the fresh pair',
+      p1.ok === true && p1.tts === false && p1.stt === true, p1);
+    const g2 = JSON.parse((await call(apiS, '/api/deepamp/lane_auto_pause', 'GET')).body);
+    ok('T-1087 (c): the saved lane reads back off and is_default goes false',
+      g2.tts === false && g2.is_default === false, g2);
+    const bad = await call(apiS, '/api/deepamp/lane_auto_pause', 'POST', { fn: 'midi', enabled: true });
+    ok('T-1087 (d): a lane that is not a lane is refused in words',
+      bad.code === 400 && /fn must be/.test(String((JSON.parse(bad.body || '{}') || {}).error || '')), bad.code);
+    const bad2 = await call(apiS, '/api/deepamp/lane_auto_pause', 'POST', { fn: 'tts', enabled: 'yes' });
+    ok('T-1087 (e): a stringified switch is refused at the host door, not coerced', bad2.code === 400, bad2.code);
+    await call(apiS, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.11:8963', route: 'speech' });
+    const s1 = JSON.parse((await call(apiS, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1', text: 's1' })).body);
+    await tick(60);
+    const s2 = JSON.parse((await call(apiS, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1', text: 's2' })).body);
+    await tick(120);
+    const sq = JSON.parse((await call(apiS, '/api/deepamp/queue_status', 'GET')).body);
+    ok('T-1087 (f): with the switch off, two fast failures do NOT pause the lane',
+      sq.queues.tts.paused === false && !sq.queues.tts.auto_paused, sq.queues.tts);
+    const s2r = JSON.parse((await call(apiS, '/api/deepamp/job_status/' + s2.job_id, 'GET')).body);
+    ok('T-1087 (g): the failing rows still carry their errors — the switch changes pausing only',
+      s2r.status === 'error', s2r.status);
+    const p2 = JSON.parse((await call(apiS, '/api/deepamp/lane_auto_pause', 'POST', { fn: 'tts', enabled: true })).body);
+    ok('T-1087 (h): restoring the switch returns both lanes to the default pair',
+      p2.tts === true && p2.stt === true, p2);
+  }
+
   // ---- T-206: an instant capability rejection must not park the lane -----------------
   {
     // Live 2026-10-05 (harness restarted 16:30:54, T-203 live): three dispatches the
@@ -16720,7 +16756,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // pattern follows the sentence it is counting.
     const newGate = (SRC246.match(/if \(\(slowPair \|\| connPair \|\| hard\) && !bootErr && !refuseErr\) \{/g) || []).length;
     const brakeCall = (SRC246.match(/var braked246 = autoPauseEndpoint\(fn, endpointForJob\(job\), wedgeText\);/g) || []).length;
-    const busyPause = (SRC246.match(/if \(bn >= BUSY_MAX_STREAK && !queues\[fn\]\.paused\) \{/g) || []).length;
+    // T-1087 contract change (2026-12-18): the busy gate also consults the persisted per-lane
+    // auto-pause switch; with the switch at its default ON the T-134 behaviour is unchanged, and the
+    // pattern follows the sentence it counts.
+    const busyPause = (SRC246.match(/if \(bn >= BUSY_MAX_STREAK && !queues\[fn\]\.paused && autoPauseOn\(fn\)\) \{/g) || []).length;
     const helperBody = (SRC246.match(/\n  function autoPauseEndpoint\(fn, endpoint, why\) \{[\s\S]*?\n  \}\n/) || [''])[0];
     const resumeBody246 = (SRC246.match(/\n  function resumeFn\(fn\) \{[\s\S]*?\n  \}\n/) || [''])[0];
     console.log('METRICS 246 static ' + JSON.stringify({ old_gate: oldGate, new_gate: newGate, brake_call: brakeCall,

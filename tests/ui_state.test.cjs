@@ -2932,7 +2932,10 @@ let shim_rt = null;
   // UNKNOWN case is pinned in render.test.cjs, whose stub reports no primary for either lane - which is
   // the right home for it: a lamp's colour is a fact about the lane state the panel was handed, so each
   // suite pins the state its own fixture actually produces.
-  check('T-300 U-14: the two lane lamps render in lane order - TTS green READY with the primary host named, STT amber BUSY and blinking because this suite has a dispatch_stt in flight',
+  // T-1087 contract change (2026-12-18): lane pause joined the lamp vocabulary, and this fixture's tts
+  // poll carries paused from the earlier brake test, so the TTS lamp here is the paused red. The
+  // ready-green claim now lives in the T-1087 controlled render below; the state word and the order do not move.
+  check('T-300 U-14, re-cut by T-1087: the two lane lamps render in lane order - TTS PAUSED red (this fixture\'s tts poll carries paused from the earlier brake test), STT amber BUSY and blinking because this suite has a dispatch_stt in flight',
     t99_lamps.length === 2
       // T-386 (user 2026-10-14): the dot inside the chip is gone by request. T-460 (user 2026-10-15): "remove/hide
       // the squares around our SST and TTS 'LEDs' ... keep the 'button function with the current working
@@ -2941,8 +2944,8 @@ let shim_rt = null;
       // the label colour and in the state class on the element. The colours are the ones T-307 pinned.
       && ownText(t99_lamps[0]) === 'TTS' && ownText(t99_lamps[1]) === 'STT'
       && (t99_rh || []).filter(function (e) { return e.props && e.props.className === 'audio-play-lane-dot'; }).length === 0
-      && /audio-play-lane-ready/.test(String(t99_lamps[0].props.className || ''))
-      && t99_lamps[0].props.style.color === '#3fb950' && t99_lamps[0].props.style.opacity === 1
+      && /audio-play-lane-paused/.test(String(t99_lamps[0].props.className || ''))
+      && t99_lamps[0].props.style.color === '#f85149' && t99_lamps[0].props.style.opacity === 1
       && String(t99_lamps[0].props.style.border) === 'none' && String(t99_lamps[0].props.style.background) === 'transparent'
       && /audio-play-lane-busy/.test(String(t99_lamps[1].props.className || ''))
       && t99_lamps[1].props.style.color === '#d29922'
@@ -2950,9 +2953,38 @@ let shim_rt = null;
       && /audio-play-lane-busy/.test(String(t99_lamps[1].props.className || ''))
       && (t99_lamps[1].props.style.opacity === 1 || t99_lamps[1].props.style.opacity === 0.35),
     t99_lamps.map(function (e) { return [ownText(e), e.props.className, e.props.style.color, e.props.style.opacity]; }));
-  check('T-300 U-14: each lamp hover says what its state means - the ready one names the endpoint and says idle, the busy one says a job is working and that the lamp blinks while it does',
-    /TTS LANE: endpoint set/.test(String(t99_lamps[0].props.title || ''))
-      && /and idle\./.test(String(t99_lamps[0].props.title || ''))
+  // T-1087 (2026-12-18): a PAUSED lane paints its lamp in the mic red, steady — the error state is a
+  // fact and red is reserved for facts; the blink stays with off/busy motion. Flip the stub's queue
+  // view, render a second pass, restore it so later pins keep the fixture they expect.
+  {
+    const savedQ1087 = qView;
+    qView = { tts: { paused: true, auto_paused: 'auto-paused after 3 connection failures', running: null, queued: 1 }, stt: { paused: false, running: null, queued: 0 } };
+    await tickStatus();   // the poll is interval-driven (5 s default): fire one on demand instead of waiting it out
+    const rp1087 = render195();
+    const lp1087 = (rp1087 || []).filter(function (e) { return e.props && /audio-play-lane-led/.test(String(e.props.className || '')); });
+    check('T-1087: a paused lane lamp carries the mic red #f85149 and its own state class, steady',
+      lp1087.length === 2
+        && /audio-play-lane-paused/.test(String(lp1087[0].props.className || ''))
+        && lp1087[0].props.style.color === '#f85149'
+        && (lp1087[0].props.style.opacity === 1 || lp1087[0].props.style.opacity === undefined),
+      lp1087.map(function (e) { return [ownText(e), e.props.className, e.props.style.color]; }));
+    // The vocabulary U-14 used to pin on this fixture: with the lane unpaused the lamp is ready green
+    // and its hover names the endpoint as idle. Controlled render, then the fixture's view is restored.
+    qView = { tts: { paused: false, running: null, queued: 0 }, stt: { paused: false, running: null, queued: 0 } };
+    await tickStatus();
+    const rq1087 = render195();
+    const lq1087 = (rq1087 || []).filter(function (e) { return e.props && /audio-play-lane-led/.test(String(e.props.className || '')); });
+    check('T-1087: with the lane unpaused the lamp returns to the ready green and its hover names the endpoint as idle',
+      lq1087.length === 2
+        && /audio-play-lane-ready/.test(String(lq1087[0].props.className || ''))
+        && lq1087[0].props.style.color === '#3fb950'
+        && /and idle\./.test(String(lq1087[0].props.title || '')),
+      lq1087.map(function (e) { return [ownText(e), e.props.className, e.props.style.color]; }));
+    qView = savedQ1087;
+  }
+  check('T-300 U-14, re-cut by T-1087: each lamp hover says what its state means - the paused one says a resume clears it, the busy one says a job is working and that the lamp blinks while it does',
+    /TTS LANE: paused after failures/.test(String(t99_lamps[0].props.title || ''))
+      && /until a resume clears it/.test(String(t99_lamps[0].props.title || ''))
       && /STT LANE: a job is working on it right now/.test(String(t99_lamps[1].props.title || ''))
       && !/UNKNOWN/.test(String(t99_lamps[0].props.title || '')),
     [t99_lamps[0].props.title, t99_lamps[1].props.title]);
@@ -15289,9 +15321,11 @@ check('T-388 source: the navigation controls open the window with the same calls
   check('T-798: the arming state is not duplicated - the form is handed the state its component owns, and no second state is created for the second row',
     count798(/autoGenArmed798: autoGenArmed794/g) === 1 && count798(/var autoGenArmed798/g) === 0 && count798(/autoGenAsk798: autoGenToggle794/g) === 1,
     JSON.stringify({ hand_offs: count798(/autoGenArmed798: autoGenArmed794/g), ask_hand_offs: count798(/autoGenAsk798: autoGenToggle794/g), second_state_declared: count798(/var autoGenArmed798/g) }));
-  const pairRow798 = at798('flex: "1 1 210px", minWidth: "0"');
-  const pairRow2_798 = String(src798).indexOf('flex: "1 1 210px", minWidth: "0"', pairRow798 + 1);
+  // T-1087 contract change (2026-12-18): a third bordered settings row now precedes the merged pair, so
+  // the column-style marker is anchored to the limit-host control instead of taken at first sight.
   const limitAt798 = at798('className: "audio-play-limit-host",');
+  const pairRow798 = String(src798).lastIndexOf('flex: "1 1 210px", minWidth: "0"', limitAt798);
+  const pairRow2_798 = String(src798).indexOf('flex: "1 1 210px", minWidth: "0"', pairRow798 + 1);
   const preferAt798 = at798('className: "audio-play-prefer-primary",');
   check('T-798: "limit to one generation per host" and "prefer the primary endpoint" now sit in ONE row - both controls fall inside the same two-column row, in that order, and neither keeps its own bordered block',
     pairRow798 >= 0 && pairRow2_798 > pairRow798 && limitAt798 > pairRow798 && limitAt798 < pairRow2_798 && preferAt798 > pairRow2_798,

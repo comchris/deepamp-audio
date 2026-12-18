@@ -200,6 +200,18 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## Per-lane auto-pause switches, and a paused lamp state on the player (T-1087) (2026-12-18 — operator instruction round)
+
+**The ask, verbatim.** "add 2 settings checkboxes: auto-pause lanes on errors: box TTS  box SST  -> should allow to disable pausing, default=on for both", and on the player's lamps: "make the font red (same red as mic button) if the lane is paused (errorstate)".
+
+**Host.** A per-lane persisted switch, both ON by default, same shape as `limit_one_per_host` / `prefer_primary`: the gate sits at both pause decisions (busy streak and wedge), the verb `lane_auto_pause` reports both lanes on GET and sets one on POST with refusals in words, the saved flag is written only when it differs from the code default, it is restored before lane work, and the pair rides `queue_status`. Flipping a switch off does not resume a lane already paused — a resume stays a person's press.
+
+**Client.** The TTS/STT lamps gained a `paused` state that outranks busy: mic red `#f85149`, steady (the blink stays reserved for off/busy motion), with its own three-clause hover. Settings gained two checkboxes, each with an on / off / not-read-yet line; an unread or refused answer never claims off. The paused hover was reworded once after the U-18 policy pin named a route verb inside it.
+
+**Measured.** host 3026 pass 0 fail (new pins T-1087 a-h: defaults, round-trip, both refusals, the gate leaving two fast failures unpaused while the rows keep their errors, restore); ui_state 1206/0 (paused lamp red and steady; a controlled unpaused render keeps the ready-green claim under explicit state; U-14's two checks re-cut with a dated note because paused joined the lamp vocabulary and this fixture's tts poll carries it; T-798's column marker re-scoped to the limit-host control so the new bordered row cannot hijack it); tooltips 13/0; verb_contract 27/0 with a `lane_auto_pause` row in `docs/VERBS.md`.
+
+**State: BUILT, suite-green 2026-12-18; host half pending the operator's restart press; face-confirm owed before commit (§8.14).**
+
 ## The setup guide recommends the GTT host-memory drop-in as default on every Vulkan unit, and both units of the GPU node carry it (T-1086) (2026-12-18 — node + doc round)
 
 **The ask, verbatim.** "update setup guide so that we recommend setting the host memory setting for Vulkan+GTT usage for the audio.cpp units as default ..." and "also, do it for the second unit on the node, too if not done so already".
