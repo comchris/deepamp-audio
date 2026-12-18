@@ -212,6 +212,18 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## Two scripts deprecated, and the phase-1 credential hunt answered: no shell path exists (T-1091) (2026-12-18 — scripts round)
+
+**The rulings.** "1 ok" confirmed `T-1090`'s drop list for its first two; "4 yes" ordered the phase-1 hunt; "2 ok" approved the `batch_audit_attach` inline shape as the first item-253 expansion (its build is a separate chunk, not this card). The matrices question was put back to the operator with the hunt's answer attached — see below.
+
+**Executed.** `agent_control.sh` and `cluster_check.py` moved to the `OLD_ignore/` trash under dated names (§1's workspace discipline: a trash instead of deletes); `AGENTS.md` §2 item 9's script list cut to what ships — a guide that names a file not there sends an installing session to a dead end. Verified safe before the move: no suite reads `scripts/` (the four suites that mention `AGENTS.md` cite its rules in comments; none reads it from disk), and the one `docs/FACTS.md` reference is the dated item-111-era record, left as history.
+
+**The hunt, measured (read-only).** rc.4's carrier admits per route: `dsh-host-webserver/lib/index.js` calls `authorize(request, responder.auth)` and a deny answers 401 "unauthorized" or 503 when no listener is registered. The listener in this profile is `dsh-authorization` (flow registration) with `dsh-api-remote-access` deciding peers; the GUI satisfies it through its session flow. What was looked for and NOT found: a token file in the home dirs, an environment credential, or a CLI command that issues one — `dsh --help` carries no auth/token/credential surface. **So there is no documented credential path for a shell caller, and the nine HTTP-riding scripts cannot be revived from a shell without reverse-engineering the session flow, which is not recommended.** The plugin's own origin fence was built on the older README's premise that route owners enforce their own request policy; rc.4's carrier now admits in front of them — filed as an observation for item 146's outdated-investigation hunt, not acted on.
+
+**The matrices, put back with the answer.** `model_matrix.py` + `stt_matrix.py` (and the duplicate `tools/model_matrix.cjs`) are broken exactly like the rest, and the hunt found no way to give them a credential — so "hold pending the hunt" is answered: the hold has nothing to wait for. The choice left to the operator is deprecate-them-now versus keep-tracked-as-husks-until-DSH-documents-a-path; the recommendation is deprecate, with one caveat named: part two item 161's post-freeze matrix refresh would then run in-session through the tools (token-heavy until item 65 lands) rather than by script.
+
+**State: DONE — two scripts deprecated, guide cut, hunt recorded; matrices pending the operator's word; the inline-shape build is next.**
+
 ## The scripts surface discussed, and a migration recommendation proposed (T-1090) (2026-12-18 — record round, nothing built)
 
 **The direction, verbatim.** "we want to deprecate non-needed scripts, expand the functions with the handlers we already planned - and discuss the resulting surface to migrate and how", after "come up with a recommendation and discuss with cards accordingly". This card is that discussion, recorded; every per-script call below is PROPOSED and awaits the operator's confirmation. Implementation lives in `TODOS.md` item 303.

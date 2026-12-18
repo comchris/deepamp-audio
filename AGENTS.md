@@ -78,8 +78,7 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    (`batch_export.py`, `batch_part_extract.py`, `batch_verify.py`), the voice tools (`voice_replace.sh`,
    `voice_solo_probe.py`), the model runners (`model_matrix.py` for the TTS lane, added 2026-11-08, and
    `stt_matrix.py` for the STT lane), the analysis tools (`script_budget.py` predicts whether a line fits
-   before the lane is asked; `transcript_to_script.py` turns a multi-speaker transcription into a script;
-   `cluster_check.py` is the read-only model-availability check, safe to run at any time), `agent_control.sh`,
+   before the lane is asked; `transcript_to_script.py` turns a multi-speaker transcription into a script),
    and `canvas_log_preview.py`, which renders the canvas log a client suite records back into a picture — the
    way a drawn face is reviewed when no browser is in the loop, and never a screenshot of the panel). They are
    **not part of the plugin's runtime and no suite reads them**; the runners take their origin from the
