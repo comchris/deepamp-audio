@@ -113,7 +113,7 @@ answers — is read in the session that needs it, never copied here.
 | `batch_file_save` | POST only | Save a batch document. |
 | `batch_file_update` | POST only | Replace one. |
 | `batch_file_delete` | POST only | Remove one. |
-| `batch_audit_attach` | POST only | Ingest a verification report into the rows of a batch, so the audit sits with the render it audited. |
+| `batch_audit_attach` | POST only | Ingest a verification verdict — a report file, or parts carried inline — into the rows of a batch, so the audit sits with the render it audited. |
 | `batch_split` | GET or POST | Whether a scene the agent imports is split automatically. GET reports `enabled`, `part_seconds`, `max_parts`, `chars_per_second` and the seconds a part gets; POST `{"enabled":…}` sets it. |
 
 ## 6. Work on a row after it exists

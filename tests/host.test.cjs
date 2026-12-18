@@ -19073,6 +19073,70 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && /audit_summary: \(function/.test(SRC262)
       && /if \(j\.audit && typeof j\.audit === 'object' && !Array\.isArray\(j\.audit\)\) out\.audit = j\.audit;/.test(SRC262),
       null);
+    // ---- T-1093: the verdict carried inline — same ingest, one source per call ----
+    const F1093 = mk262({ probeDur: '12.0' });
+    await call(F1093.api, '/api/deepamp/get_models?fn=tts', 'GET');
+    await tick(40);
+    const f1 = await F1093.batch({ model: 'moss_ttsd', title: 'inline verdict scene', dialogue: scene262, part_seconds: 20 });
+    await tick(500);
+    const fRows = (await F1093.view(f1.batch_id)).rows || [];
+    const iPart = function (row, ratio) {
+      return { part: row.part, job_id: row.job_id, speech_ratio: ratio, speech_seconds: 8.5, audio_seconds: 12.0, turns: 3, speech_flag: 'OK' };
+    };
+    const iBody = function (ratios) {
+      return {
+        batch_id: f1.batch_id, title: 'inline verdict', min_speech_ratio: 0.7, chars_per_sec: 14,
+        matching_rule: 'job_id-then-part', totals: { audio_seconds: 24, speech_seconds: 17, speech_ratio: 0.708, suspect_parts: [] },
+        parts: fRows.slice(0, ratios.length).map(function (r, i) { return iPart(r, ratios[i]); }),
+      };
+    };
+    const iDryBody = iBody([0.855, 0.75]);
+    iDryBody.dry_run = true;
+    const iDry = await F1093.attach(iDryBody);
+    const iDryView = await F1093.view(f1.batch_id);
+    ok('T-1093 (a): a dry-run inline verdict stamps nothing and says what it WOULD do',
+      iDry.ok === true && iDry.dry_run === true && iDry.parts_updated === 0 && (iDry.parts || []).length >= 2
+      && !(iDryView.rows || []).some(function (r) { return !!r.audit; }),
+      { updated: iDry.parts_updated, audited: (iDryView.rows || []).filter(function (r) { return !!r.audit; }).length });
+    const iRealBody = iBody([0.855, 0.75]);
+    iRealBody.parts.push({ part: 99, job_id: 'ap-9999', speech_ratio: 0.5 });
+    const iReal = await F1093.attach(iRealBody);
+    const iRows = (await F1093.view(f1.batch_id)).rows || [];
+    const a0 = iRows[0].audit || {}, a1 = iRows[1].audit || {};
+    ok('T-1093 (b): the inline verdict lands on the rows it names — matched parts updated, the entry no row carries reported and never guessed',
+      iReal.ok === true && iReal.parts_updated === 2 && iReal.unmatched.length === 1
+      && /no row in this batch/.test(String((iReal.unmatched[0] || {}).why || ''))
+      && iRows.filter(function (r) { return !!r.audit; }).length === 2,
+      { updated: iReal.parts_updated, unmatched: iReal.unmatched });
+    ok('T-1093 (c): the bands are the plugin judgement on inline numbers exactly as on file numbers — 0.855 ok, 0.75 watch, the tool word rides beside them untouched',
+      a0.speech_ratio === 0.855 && a0.ratio_band === 'ok' && a0.report_flag === 'OK'
+      && a1.speech_ratio === 0.75 && a1.ratio_band === 'watch',
+      { a0: { r: a0.speech_ratio, b: a0.ratio_band, f: a0.report_flag }, a1: { r: a1.speech_ratio, b: a1.ratio_band } });
+    ok('T-1093 (d): the report-level fields ride the inline verdict — echoed on every part and in the answer',
+      !!(iReal.report) && iReal.report.min_speech_ratio === 0.7 && iReal.report.chars_per_sec === 14
+      && iReal.report.title === 'inline verdict' && !!(iReal.report.totals) && iReal.report.totals.speech_ratio === 0.708
+      && a0.report_min_speech_ratio === 0.7 && a0.report_chars_per_sec === 14,
+      { m: iReal.report && iReal.report.min_speech_ratio, t: iReal.report && iReal.report.totals });
+    ok('T-1093 (e): one perf line for the inline pass, as for a file pass',
+      F1093.perf('audit_attach').length === 1, { perf: F1093.perf('audit_attach').length });
+    const iRound = await F1093.attach({ batch_id: f1.batch_id, parts: [iPart(iRows[0], 0.7995)] });
+    const r0 = (((await F1093.view(f1.batch_id)).rows || [])[0] || {}).audit || {};
+    ok('T-1093 (f): rounding parity with the file ingest — 0.7995 stamps 0.8 and the band it lands on, re-attaching REPLACES',
+      iRound.ok === true && r0.speech_ratio === 0.8 && r0.ratio_band === 'ok',
+      { ratio: r0.speech_ratio, band: r0.ratio_band });
+    const iWarn = await F1093.attach({ batch_id: f1.batch_id, parts: [iPart(iRows[0], 0.65)] });
+    const w0 = (((await F1093.view(f1.batch_id)).rows || [])[0] || {}).audit || {};
+    ok('T-1093 (g): a re-attached lower ratio moves the band and offers the re-render, as the file shape does',
+      w0.speech_ratio === 0.65 && w0.ratio_band === 'warning' && (iWarn.rerender_offer || []).length >= 1,
+      { band: w0.ratio_band, offer: (iWarn.rerender_offer || []).length });
+    const iBoth = await F1093.attach({ batch_id: f1.batch_id, report_path: reportPath262, parts: [iPart(fRows[0], 0.9)] });
+    const iNone = await F1093.attach({ batch_id: f1.batch_id });
+    ok('T-1093 (h): one source per call — naming both is refused in words, naming neither names the inline shape',
+      /one verdict source/.test(String(iBoth.error || '')) && /report_path is required/.test(String(iNone.error || ''))
+      && /parts/.test(String(iNone.error || '')),
+      { both: iBoth.error, none: iNone.error });
+    F1093.bag.release();
+    
     D262.bag.release(); E262.bag.release(); P262.bag.release();
   }
 

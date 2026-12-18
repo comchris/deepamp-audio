@@ -212,6 +212,20 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## `batch_audit_attach` takes the verdict inline — item 253's first approved expansion (T-1093) (2026-12-18 — scripts round, handler chunk)
+
+**The ruling.** "2 ok" approved the inline shape as the first expansion of item 253, from T-1090's discussion. The context that makes it worth a parameter: `batch_verify.py` is half of the recorded ingest-not-verify split, its report-file path is unusable from a shell under rc.4 admission (T-1091), and an agent that ran the diar/analysis chain in-session had no way to attach what it measured without a file on disk.
+
+**The change.** One verb, two sources: `report_path` (the file, unchanged) or `parts` (inline), **one source per call** — naming both is refused in words, naming neither names both shapes. The inline body IS the report document: same part fields (`part`, `job_id`, `speech_ratio`, `speech_seconds`, `audio_seconds`, `turns`, `speakers_heard`, `cast_expected`, `speech_flag`, `speaker_verdict`, `diar_speakers_found`, `script_coverage`, `voice_verdicts`, `diar_error`, `skipped`) and same document fields (`title`, `min_speech_ratio`, `chars_per_sec`, `matching_rule`, `totals`), running through the SAME ingest — same rounding (ratios 3 decimals, seconds 2), same calibrated bands, same job_id-then-part matcher, same unmatched-reported-never-guessed rule, same replace semantics, same single perf line. The door still never re-scores: the recorded ruling survives — the plugin owns the row, never the judgement.
+
+**What did not change.** The file path's guards and their order (isSafePath → `.json` → fsx → rows), its size cap, the refusal sentences existing pins match (the missing-source message keeps its `report_path is required` prefix and now names the inline shape), the POST-only route shape, and every row/view key. `docs/VERBS.md`'s line description updated — it is a test input, and `verb_contract` reads it.
+
+**Measured.** Eight new pins in `tests/host.test.cjs` (T-1093 a–h): a dry-run inline verdict stamps nothing; matched parts update and the entry no row carries is reported, never guessed; bands on inline numbers are the plugin judgement exactly as on file numbers (0.855 ok, 0.75 watch, the tool word verbatim beside them); report-level fields ride every part and echo in the answer; one perf line for the inline pass; rounding parity with the file ingest (0.7995 stamps 0.8/ok) with replace semantics; a re-attached lower ratio moves the band and offers the re-render; both-sources and neither-sources refusals in words. Full suite **RC=0, 6 679 pass / 0 fail** (read at collection, §9 item 6) — 6 671 plus the eight, every other suite unchanged; `verb_contract` green against the updated VERBS row.
+
+**Not built, said plainly.** No tool door reaches this verb today — it is verbs-only (`tools/index.js` carries no audit reach); exposing it through a tool is item 253's cost question, not done here. `batch_verify.py` itself stays until its parity naming (item 303 phase 3).
+
+**State: BUILT and committed, suite-green 2026-12-18 (6 679/0); host-side — goes live at the next harness restart, RESTART HARNESS NOW asked in session with this card.**
+
 ## The matrix runners deprecated with their duplicate and their suite (T-1092) (2026-12-18 — scripts round, second batch)
 
 **The rulings.** "go ahead as suggested" taking T-1091's recommendation, then the operator's word on the shape: **"we may move deprecated scripts to OLD_ignore so they will vanish from github later - and present no risk for agents to use"** — which is what `OLD_ignore/` already is: gitignored (`.gitignore` line 7), so a moved file leaves the tracked tree, vanishes from GitHub on the operator's push, and sits outside every agent's reach in it.
