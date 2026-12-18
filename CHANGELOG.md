@@ -212,6 +212,18 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## The version declarations widened to the running install, and the freeze citation corrected (T-1089) (2026-12-18 — v0.1.1 prep round)
+
+**The rulings.** The operator answered four held decisions of 2026-12-18 in one word each: widen the three stale version declarations ("do 2"), and execute the drop half of item 301 ("4 ok"). Item 1 (a unit restart) was lane operation and item 3 an analysis; neither is a change to this package.
+
+**The manifest.** DSH runs at 0.3.0-rc.4 — read from the host itself (`Runtime.getVersion`), the version installation and activation check against — and all three declarations excluded it under npm semantics: `engines.dsh ">=0.2.2-rc.1"` refuses a 0.3.0 prerelease (a prerelease version satisfies a range only when some comparator carries a prerelease on the same major.minor.patch), peer `cordis ~4.1.0` stops below the shipped 4.2.1, dep `schemastery ~3.19.0` stops below the shipped 3.20.1. Nothing broke at runtime: the link tree resolves its own copies (cordis 4.1.0, schemastery 3.19.0), and with `engines.dsh` present it alone decides gating. Widened per the DSH version reference — the running version as the exact lower bound with its prerelease suffix: `engines.dsh "^0.3.0-rc.4"`, peer `"^4.1.0"`, dep `"^3.19.0"`. Measured against node-semver: 0.3.0-rc.4 / 0.3.0 / 0.3.5 accepted, 0.4.0 refused, and **0.2.x is no longer declared** — the prescribed lower-bound rule narrows it, stated rather than hidden. No suite pins these ranges (grep over `tests/`); the peer widening is publish hygiene for v0.1.2 item 18, not a gate. The ranges are read by the installer and activator, not by the running process: nothing to restart, and it matters at the next mount or publish.
+
+**The citation pass.** `TODOS.md` part two item 16 named freeze commit `a4f5cd5`, which does not exist in this repository; corrected IN PLACE with a dated note — the record stands, the citation is fixed: the tag `v0.1.0` resolves to `6a4c0ef` (2026-11-26), lightweight rather than annotated, and the repository's history starts at `d0938bd` (2026-11-07) with the codebase arriving at `fd685c8` (2026-11-25). A hash sweep over every tracked document found 45 hash-like tokens, all unresolvable in this repository; context sampling shows they are upstream audio.cpp citations (engine builds read from a slot's own `/health`, an upstream file's commit history) — legitimate, and a different repository. `a4f5cd5` was the only one presented as this package's own commit. Two claims from the earlier inventory were RETRACTED on reading: `docs/DOCUMENT_MAP.md` covers all eleven section guides through its `docs/DETAILS_*.md` wildcard row (the first check matched literal filenames), and `docs/PROMPT_CODING.md`'s `specs_dir` mention is a dated direction record ("direction set 2026-12-14"), kept as history. The guide-content half of item 301 stays OPEN.
+
+**Measured.** Full suite RC=0, 6 687 pass / 0 fail (2026-12-18): the change is manifest ranges and a local tracker line, and nothing in the suites reads either.
+
+**State: BUILT and committed; no restart owed — the running process already loads the tree.**
+
 ## Per-lane auto-pause switches, and a paused lamp state on the player (T-1087) (2026-12-18 — operator instruction round)
 
 **The ask, verbatim.** "add 2 settings checkboxes: auto-pause lanes on errors: box TTS  box SST  -> should allow to disable pausing, default=on for both", and on the player's lamps: "make the font red (same red as mic button) if the lane is paused (errorstate)".
