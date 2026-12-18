@@ -63,7 +63,7 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    Optional: the panel and every verb work without it.
 4. `tools/locale/en.json` — the title and description the Bundle page shows for that component row.
 5. `cordis.patch.yml` — two composition rows: `deepamp-host` and `tool-deepamp-audio`.
-6. `tests/` — 26 suites. `npm test` runs them all.
+6. `tests/` — 25 suites (26 until the matrix suite left with its subject, `CHANGELOG.md` T-1092). `npm test` runs them all.
 7. `tests/fixture/<card>/fixture/` — the two captured engine index pages the host suite reads as fixtures. They are
    test inputs and they sit with the tests that read them. `artifacts/` is dated run output and is excluded by this
    package's `.gitignore`; these two were moved out of it on 2026-11-12 (T-816) because a clone of the package could
@@ -76,13 +76,14 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    actually ships: a pointer to a file that is not there sends an installing session to a dead end.
 9. `scripts/` — the helper scripts that drive this package's real-lane work: the batch tools
    (`batch_export.py`, `batch_part_extract.py`, `batch_verify.py`), the voice tools (`voice_replace.sh`,
-   `voice_solo_probe.py`), the model runners (`model_matrix.py` for the TTS lane, added 2026-11-08, and
-   `stt_matrix.py` for the STT lane), the analysis tools (`script_budget.py` predicts whether a line fits
+   `voice_solo_probe.py`), the analysis tools (`script_budget.py` predicts whether a line fits
    before the lane is asked; `transcript_to_script.py` turns a multi-speaker transcription into a script),
    and `canvas_log_preview.py`, which renders the canvas log a client suite records back into a picture — the
    way a drawn face is reviewed when no browser is in the loop, and never a screenshot of the panel). They are
-   **not part of the plugin's runtime and no suite reads them**; the runners take their origin from the
-   session's environment rather than from a constant in the file.
+   **not part of the plugin's runtime and no suite reads them**. The model runners this list used to carry are
+   deprecated (`CHANGELOG.md` T-1092): a sweep runs in-session through the tools now. The five HTTP-riding
+   tools still listed here are inert under the harness's current admission until their migration pass
+   (`CHANGELOG.md` T-1091) — they ship, and they do not run.
 10. `scratch/` — this package's own working files: full-run logs, pre-change copies, measured dumps.
    Temp state, not a deliverable, and the first thing a `.gitignore` should keep out.
 11. `LOCALHOSTS.md` — **this machine's names and paths**, and it is in `.gitignore` on purpose: git never tracks
@@ -516,7 +517,7 @@ new one, for a dated transition, and the boot audit names which key actually ans
 **A coding pass starts at `docs/PROMPT_CODING.md`** — the commands, what a green run does and does not say, and the
 read order. The rules below are the authority; that file is the doorway, and it points here rather than copying this.
 
-`npm test` runs 26 suites. They are static-and-mock: no engine is called, no audio is rendered, no server
+`npm test` runs 25 suites (26 until `CHANGELOG.md` T-1092). They are static-and-mock: no engine is called, no audio is rendered, no server
 is started, and no test writes into a real store. Every suite resolves the file it tests as
 `path.join(__dirname, '..', 'lib', …)`, so the suites test the tree they are in.
 

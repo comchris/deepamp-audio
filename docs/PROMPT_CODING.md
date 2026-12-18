@@ -108,11 +108,12 @@ docs as PROMPT_... and point at it from AGENTS.md").
 2. A real-lane run writes its artifacts to `artifacts/` under a dated directory, and its log to `scratch/`. It
    names the endpoint and the model it actually asked for, read from that endpoint's own catalog at the time of the
    run - never from a name carried in a document.
-3. The runner for a model sweep across slots is `scripts/model_matrix.py`. It is dry-run unless `--go` is given, it
-   takes its origin from the session's environment, it reads each slot's own catalog before it plans a row, and it
-   pins every dispatch and keeps the run serialised, because an engine holds one model at a time. The older
-   the old source tree’s `scripts/model_sweep.py` (not carried here) is the source-tree form of the same idea and it only ever reaches the
-   primary slot. Both live in `scripts/`, which no suite reads.
+3. A model sweep across slots runs in-session through the lane's tools: dispatch one row per model, pin every
+   dispatch and keep the run serialised (an engine holds one model at a time), read each slot's own catalog
+   before planning rows, and poll `job_status` for what each row answered — the lane is a queue (§5 item 1 of
+   `AGENTS.md`), never a call that returns audio. The script form this instruction used to name
+   (`scripts/model_matrix.py`) is deprecated and inert under the harness's current admission
+   (`CHANGELOG.md` T-1091/T-1092); the sweep's artifacts still follow item 2 above.
 4. A run against a model an endpoint does not list is refused before anything is queued. That refusal is the
    capability bar doing its job, and it is a result to record, not a defect to fix.
 
