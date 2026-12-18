@@ -10,8 +10,9 @@
 //      contract from T-219) and the pane row wraps instead of forcing a width.
 //   3. The counts next to the groups are the lane and view as a whole: typing a search filters the item
 //      list and must not move the numbers a person is reading.
-//   4. The task lane is a readout. Its models are chosen by the job kind in the text section, so its rows
-//      say that instead of pretending a click selects something.
+//   4. Task-route rows are a readout wherever the library files them (T-1084 moved the TASK lane's rows
+//      into the sections their tokens name): their models are chosen by the job kind in the text section,
+//      so the rows say that instead of pretending a click selects something.
 // Usage: node tests/model_library.test.cjs [path/to/client.js]
 const path = require('path');
 const { createRuntime, loadClient, openAllSections } = require('./react_shim.cjs');
@@ -52,6 +53,10 @@ const MODELS = {
   task: [
     { id: 'm-sep', family: 'htdemucs', quant: 'q8', loaded: false, task: 'sep' },
     { id: 'm-gen', family: 'stable-audio', loaded: false, task: 'gen' },
+    // T-1084 rule-shape pin, NOT a live catalog shape: the host's task list carries voice-endpoint
+    // tokens, but the filing rule is "the section whose vocabulary the row's tokens name" — this row
+    // pins the STT branch of that rule.
+    { id: 'm-diar-t', family: 'sortformer_x', loaded: false, task: 'diar' },
   ],
 };
 
@@ -125,12 +130,17 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
   // its only child is the label string.
   function leafNodes(re) { return created().filter(function (e) { return e.type === 'div' && re.test(ownText(e)); }); }
   const treeTxt = leafNodes(/^(TTS|STT|TASK) \(\d+\)$/).map(ownText).join(' | ');
-  check('U-4: the lane tree names TTS (7), STT (2) and TASK (2), the three lists the plugin already reads',
-    /TTS \(7\)/.test(treeTxt) && /STT \(2\)/.test(treeTxt) && /TASK \(2\)/.test(treeTxt), treeTxt);
+  // Re-cut 2026-12-17 (T-1084 contract change, the operator's word: "move the 'TASK' items in model lib
+  // into either SST or TTS sections, depending on which lanes we would us for the model if actually used").
+  // The TASK node is gone; its voice-endpoint rows file under TTS (9 = the 7 speech rows + m-sep + m-gen)
+  // and the STT-token row under STT (3).
+  check('U-4, re-cut by T-1084: the lane tree names TTS (9) and STT (3), and no TASK node remains',
+    /TTS \(9\)/.test(treeTxt) && /STT \(3\)/.test(treeTxt) && !/TASK \(/.test(treeTxt), treeTxt);
 
   // 3. ONE tag per row, never two side by side
-  check('U-4: every row carries exactly one tag span (a row that showed two labels would show up here as a count mismatch)',
-    rows().length === 7 && cls('audio-play-lib-tag').length === rows().length,
+  // Re-cut 2026-12-17 (T-1084 contract change): the two task rows moved INTO this view — 9 rows now.
+  check('U-4, re-cut by T-1084: every row carries exactly one tag span (a row that showed two labels would show up here as a count mismatch)',
+    rows().length === 9 && cls('audio-play-lib-tag').length === rows().length,
     [rows().length, cls('audio-play-lib-tag').length]);
   const rOv = rowFor('m-override');
   const rBare = rowFor('m-bare');
@@ -167,9 +177,16 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
   // endpoint gives the family, in every lane. What T-378 ruled and this keeps: the role facts are on the row, in
   // the host's own words (pinned two checks below), and one entry is in exactly one group.
   const ROLES962 = /clone only|voice \+ clone|built-in voice|voice samples|voice design|no voice role/;
-  check('T-378, re-cut by TODOS 229: the TTS lane groups by the usage word the endpoint gives the family, and the voice-role words are not group chips',
-    /all \(7\)/.test(groupsBefore) && /speech synthesis \(\d\)/.test(groupsBefore) && !ROLES962.test(groupsBefore),
-    groupsBefore);
+  // Re-cut 2026-12-17 (T-1084 contract change, same ruling as the lane tree above): the task rows now
+  // group in THIS view under their own kind words — "separate" and "generate (sfx / music)" — and the
+  // all-count carries them (9). The usage-word axis and the no-roles rule are untouched. Measured through
+  // every count-shaped node: GROUP_RE is anchored to the older vocabulary and cannot see a kind-word group.
+  const groupsAll962 = leafNodes(/ \(\d+\)$/).map(ownText);
+  check('T-378, re-cut by TODOS 229 and T-1084: the TTS lane groups by the usage word the endpoint gives the family, the task rows group under their own kind words, and the voice-role words are not group chips',
+    groupsAll962.indexOf('all (9)') >= 0 && groupsAll962.indexOf('speech synthesis (1)') >= 0
+      && groupsAll962.indexOf('separate (1)') >= 0 && groupsAll962.indexOf('generate (sfx / music) (1)') >= 0
+      && !ROLES962.test(groupsAll962.join(' | ')),
+    groupsAll962.join(' | '));
   // Re-cut again the same day (T-1002 contract change, second pass, the operator's word: "those sections all need
   // adjusted for the new task-"family"-naming"). The bucket is the task word the endpoint answers; an entry whose
   // task word this panel has no label for is filed under that word verbatim — which is the same honesty, named by
@@ -231,7 +248,7 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
     grpCount962 > 0 && grpCount962 < 7 && rows().length === grpCount962
       && JSON.stringify(rows().map(function (r) { return r.props.children; })).indexOf('m-samples') >= 0,
     [ownText(grp), rows().map(function (r) { return JSON.stringify(r.props.children).slice(0, 60); })]);
-  nodeByText(/^all \(7\)$/)[0].props.onClick(); await flush(); commit(); await flush();
+  nodeByText(/^all \(9\)$/)[0].props.onClick(); await flush(); commit(); await flush();
 
   // 6. T-300 CONTRACT CHANGE (user feedback 2026-10-12, 18:47): "The 'view' selector can be removed ->
   // not helpful, confusing, replace with Group selector". The all / loaded here / not loaded nodes are
@@ -250,8 +267,8 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
   // filled dot means the lane has that build in memory right now, a hollow one means it does not, and the hover
   // says plainly that this is not what the panel will send next. Green is retired here because green elsewhere
   // in this panel (T-371) means "press this and work starts", and a row the person never picked was wearing it.
-  check('U-4 / T-373: residency is on every row as a shape and a hover, not as a colour - no green dot and no green row on a model nobody selected',
-    rows().length === 7
+  check('U-4 / T-373, re-cut by T-1084 (9 rows: the task rows moved into this view): residency is on every row as a shape and a hover, not as a colour - no green dot and no green row on a model nobody selected',
+    rows().length === 9
       && JSON.stringify(rowFor('m-voice').props.children).indexOf('\u25CF') >= 0
       && JSON.stringify(rowFor('m-clone').props.children).indexOf('\u25CB') >= 0
       && JSON.stringify(rowFor('m-voice').props.children).indexOf('#3fb950') < 0
@@ -270,42 +287,60 @@ const doc = { addEventListener: function () {}, removeEventListener: function ()
     bag.ModelLibraryPane && bag.ModelLibraryPane.selModel && bag.ModelLibraryPane.selModel.tts === 'm-clone',
     bag.ModelLibraryPane && bag.ModelLibraryPane.selModel);
 
-  // 8. the TASK lane is a readout, not a picker
-  nodeByText(/^TASK \(2\)$/)[0].props.onClick(); await flush(); commit(); await flush();
-  const taskRows = rows();
-  check('U-4: TASK rows say why a click does nothing instead of pretending to select',
-    taskRows.length === 2 && taskRows.every(function (r) { return /CHOSEN BY THE JOB KIND/.test(String(r.props.title)); }),
-    taskRows.map(function (r) { return String(r.props.title).slice(0, 80); }));
+  // 8. T-1084 CONTRACT CHANGE (operator 2026-12-17, verbatim: "move the 'TASK' items in model lib into
+  // either SST or TTS sections, depending on which lanes we would us for the model if actually used"):
+  // the TASK lane is gone; its rows file under the section their tokens name. The readout contract moved
+  // with them — a task-route row says what chooses it and selects nothing, exactly where the TASK lane said it.
+  check('U-4, re-cut by T-1084: no TASK lane node renders anywhere in the tree',
+    leafNodes(/^TASK \(\d+\)$/).length === 0 && !created().some(function (e) { return ownText(e) === 'TASK'; }), '');
+  const rSep = rowFor('m-sep');
+  const rGenT = rowFor('m-gen');
+  check('U-4, re-cut by T-1084: the task rows are in the TTS section and say why a click does nothing instead of pretending to select',
+    !!rSep && !!rGenT
+      && /chosen by the job kind in the text section, not by a click here/i.test(String(rSep.props.title))
+      && /chosen by the job kind/i.test(String(rGenT.props.title)),
+    [rSep && String(rSep.props.title).slice(-90), rGenT && String(rGenT.props.title).slice(-90)]);
   // The panel keeps its OWN default for the task selection (the job-kind select has a picked model
   // whether the library was touched or not), so the honest assertion is that the click changed nothing:
-  // the selection map is compared to itself, before and after.
-  const selBefore = JSON.stringify(bag.ModelLibraryPane.selModel);
-  taskRows[0].props.onClick(); await flush(); bag = commit(); await flush();
-  check('U-4: clicking a TASK row changes no selection anywhere (no fake verb, no fake pick)',
-    JSON.stringify(bag.ModelLibraryPane.selModel) === selBefore, [selBefore, bag.ModelLibraryPane.selModel]);
+  // the selection map is compared to itself, before and after. (Kept from the TASK-lane pin.)
+  const selBefore8 = JSON.stringify(bag.ModelLibraryPane.selModel);
+  if (rSep) rSep.props.onClick(); await flush(); bag = commit(); await flush();
+  check('U-4, re-cut by T-1084: clicking a task-route row changes no selection anywhere (no fake verb, no fake pick)',
+    JSON.stringify(bag.ModelLibraryPane.selModel) === selBefore8, [selBefore8, bag.ModelLibraryPane.selModel]);
   // The tag must be the panel's OWN kind vocabulary — the same words the job-kind select uses — not a
-  // third vocabulary invented for the library. These two strings are what the dispatch form says.
-  check('U-4: the TASK lane tags its models with the dispatch form\'s own words, not a library-only vocabulary',
-    cls('audio-play-lib-tag').map(function (t) { return t.props.children; }).join(',') === 'generate (sfx / music),separate',
-    cls('audio-play-lib-tag').map(function (t) { return t.props.children; }));
+  // third vocabulary invented for the library. (Kept from the TASK-lane pin; now read per row.)
+  check('U-4, re-cut by T-1084: the task rows keep the dispatch form\'s own words as tags, not a library-only vocabulary',
+    !!rSep && !!rGenT && tagOf(rSep).text === 'separate' && tagOf(rGenT).text === 'generate (sfx / music)',
+    [rSep && tagOf(rSep), rGenT && tagOf(rGenT)]);
+  // The filing rule's STT branch: a task-listed row whose token names an STT job files under STT.
+  nodeByText(/^STT \(3\)$/)[0].props.onClick(); await flush(); commit(); await flush();
+  check('T-1084: a task-listed row whose token names an STT job lands in the STT section — the rule is which lane the model would be used for, pinned on its branch',
+    rows().length === 3 && !!rowFor('m-diar-t') && !!rowFor('m-asr'),
+    rows().map(function (r) { return JSON.stringify(r.props.children).slice(0, 40); }));
 
   // 9. the refresh belongs to the lane being looked at
+  // Re-cut 2026-12-17 (T-1084 contract change): section 8 ends on the STT lane, so the button and the
+  // read that follow it are the STT lane's — the same contract, proved on the other lane.
   const before = calls.length;
   const rb = cls('audio-play-lib-refresh')[0];
-  check('U-4: the refresh button is labelled for the lane on screen', !!rb && rb.props.children === 'refresh task', rb && rb.props.children);
+  check('U-4, re-cut by T-1084: the refresh button is labelled for the lane on screen', !!rb && rb.props.children === 'refresh stt', rb && rb.props.children);
   rb.props.onClick(); await flush(); commit(); await flush();
-  check('U-4: it re-reads THAT lane (get_models?fn=task), not always tts',
-    calls.slice(before).some(function (u) { return /get_models\?fn=task/.test(u); }), calls.slice(before));
+  check('U-4, re-cut by T-1084: it re-reads THAT lane (get_models?fn=stt), not always tts',
+    calls.slice(before).some(function (u) { return /get_models\?fn=stt/.test(u); }), calls.slice(before));
 
   // 10. a remembered list is labelled as remembered, and no Load/Unload button came back.
-  // The label belongs to the lane on screen, so the test goes back to TTS first — a stale tts answer
-  // while the TASK lane is showing must NOT paint a stale label, and that is worth knowing too.
-  check('U-4: a stale answer for a lane that is NOT on screen paints no stale label on the lane you are looking at',
+  // Re-cut 2026-12-17 (T-1084 contract change): the label belongs to the lane on screen — the STT lane
+  // now stands where the TASK lane stood: a stale TTS read must NOT paint a stale label here, and the
+  // label appears once the TTS lane is the one being looked at.
+  check('U-4, re-cut by T-1084: a stale answer for a lane that is NOT on screen paints no stale label on the lane you are looking at',
     cls('audio-play-lib-panes').length === 1 && !created().some(function (e) { return JSON.stringify(e.props.children || '').indexOf('cached list') >= 0; }),
     'a stale label was painted for the wrong lane');
-  nodeByText(/^TTS \(7\)$/)[0].props.onClick(); await flush(); commit(); await flush();
   staleFlag = true;
   bag.ModelLibraryPane.refreshModels('tts'); await flush(); commit(); await flush();
+  check('U-4, re-cut by T-1084: refreshing the off-screen lane stays off this screen — no cached-list label while the STT lane is showing',
+    !created().some(function (e) { return JSON.stringify(e.props.children || '').indexOf('cached list') >= 0; }),
+    'the stale tts read painted a label on the stt screen');
+  nodeByText(/^TTS \(9\)$/)[0].props.onClick(); await flush(); commit(); await flush();
   check('U-4: a cached list is labelled, not shown as live (the sentence the panel has always used)',
     created().some(function (e) { return JSON.stringify(e.props.children || '').indexOf('cached list') >= 0; }), 'no cached-list label');
   staleFlag = false;

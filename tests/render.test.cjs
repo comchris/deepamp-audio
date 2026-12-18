@@ -633,6 +633,26 @@ function voidViolations(runtime) {
     if (!/Two endpoints of one lane on one machine are named with their port too/.test(a597.tip))
       throw new Error('the lane hover does not explain the machine name: ' + a597.tip.slice(0, 200));
   });
+  await attempt('T-1083 (operator 2026-12-17 bug round, verbatim: "\'lane\' drop down shows disabled nodes as selectable ... it should grey those out - or at least show \'disabled\'"): a slot out of placement is printed as what it is and not offered as a pick', function () {
+    const epT = function (id, extra) {
+      return Object.assign({ id: id, fn: 'tts', url: 'http://cpu2.test:8963', route: 'speech', host: 'cpu2.test', enabled: true, batch_allowed: true, paused: false, models: [] }, extra || {});
+    };
+    const markT1083 = shim.rt.created.length;
+    shim.renderComponent(fnByName.LaneSelect, { fn: 'tts', lane: 'auto', endpoints: [epT('e-1', { enabled: false }), epT('e-2', { held_by: 'operator' }), epT('e-3')], primary: { id: 'primary', url: 'http://cpu1.test:8963', route: 'speech', host: 'cpu1.test', enabled: true }, onLane: null, onRefresh: null }, { fresh: true, effects: false });
+    const selT = shim.rt.created.slice(markT1083).filter(function (e) { return e.type === 'select' && String((e.props || {}).className || '') === 'audio-play-lane'; })[0];
+    if (!selT) throw new Error('no lane select was rendered');
+    const kidsT = (selT.props.children || []).filter(Boolean);
+    const byVT = {};
+    kidsT.forEach(function (o) { byVT[String((o.props || {}).value)] = o; });
+    if (!byVT['e-1'] || byVT['e-1'].props.disabled !== true || !/\(disabled\)$/.test(String(byVT['e-1'].props.children)))
+      throw new Error('a disabled slot is still offered as a pick: ' + JSON.stringify(byVT['e-1'] && byVT['e-1'].props));
+    if (!byVT['e-2'] || byVT['e-2'].props.disabled !== true || !/\(disabled\)$/.test(String(byVT['e-2'].props.children)))
+      throw new Error('a held slot is still offered as a pick: ' + JSON.stringify(byVT['e-2'] && byVT['e-2'].props));
+    if (!byVT['e-3'] || byVT['e-3'].props.disabled || /\(disabled\)/.test(String(byVT['e-3'].props.children)))
+      throw new Error('an enabled slot picked up the disabled face: ' + JSON.stringify(byVT['e-3'] && byVT['e-3'].props));
+    if (kidsT.map(function (o) { return String((o.props || {}).value); }).join('|') !== 'auto|primary|e-1|e-2|e-3')
+      throw new Error('the values moved with the grey (T-195 / T-204 contract): ' + kidsT.map(function (o) { return String((o.props || {}).value); }).join('|'));
+  });
   await attempt('T-195: a POPULATED registry renders one row per endpoint, with controls, and no void tag carries children (T-223: machines block removed from Endpoints)', async function () {
     const seen3 = new Map();
     const loose3 = createRuntime({
@@ -3022,13 +3042,19 @@ function voidViolations(runtime) {
       // What the section must STILL have, unchanged by the removal.
       const prim = withCls(t.tree, 'audio-play-endpoint').length;
       const reg = withCls(t.tree, 'audio-play-ep-row').length;
-      const slots = withCls(t.tree, 'audio-play-ep-queue').map(ownTxt);
+      const hdrs = withCls(t.tree, 'audio-play-ep-lanehdr').map(ownTxt);
       const addBtn = t.tree.filter(function (e) { return e.type === 'button' && ownTxt(e) === 'add endpoint'; }).length;
       if (prim !== 2 || reg !== 2) throw new Error('endpoint rows after the removal: primary ' + prim + ' registry ' + reg);
-      // The q:null shape is a host that answers queue_status with nothing usable, so the lane
-      // chips are legitimately absent there; every other shape answers slots for both fns.
-      const wantSlots = (s.q && s.q.tts && s.q.tts.slots) ? 2 : 0;
-      if (slots.length !== wantSlots) throw new Error('lane capacity chips after the removal: ' + slots.join(' | '));
+      // T-1079 contract change (operator 2026-12-17, verbatim: "move the two endpoint section
+      // headers ... in the center of the window and improve to 'TTS Lanes: in use: 0 avail: 1
+      // reg: 6' for registered same for STT"): the capacity chip is ONE centered lane header.
+      // It renders for EVERY shape — a host without slots prints only its reg count, so the
+      // q:null shape no longer drops the line (the old wantSlots 0-for-q:null is re-cut here).
+      if (hdrs.length !== 2) throw new Error('lane headers after the removal: ' + hdrs.join(' | '));
+      const wantHdr = s.q ? ['TTS Lanes: in use: 1 avail: 1 reg: 1', 'STT Lanes: in use: 0 avail: 2 reg: 1']
+                          : ['TTS Lanes: reg: 1', 'STT Lanes: reg: 1'];
+      const gotHdr = hdrs.slice().sort().join('|');
+      if (gotHdr !== wantHdr.slice().sort().join('|')) throw new Error('lane header text: ' + gotHdr);
       if (addBtn !== 1) throw new Error('the add-endpoint form is gone: ' + addBtn);
       const bad = voidViolations(t.run);
       if (bad.length) throw new Error(bad.length + ' void element(s) carry children');
@@ -3045,8 +3071,9 @@ function voidViolations(runtime) {
     if (caps.length !== 0) throw new Error('cap chips still rendered: ' + caps.join(' | '));
     const share = withCls(t.tree, 'audio-play-machine-share').map(ownTxt);
     if (share.length !== 0) throw new Error('shared-cap chips still rendered: ' + share.join(' | '));
-    const slots = withCls(t.tree, 'audio-play-ep-queue').map(ownTxt).sort().join(',');
-    if (slots !== 'slots 1/2,slots 1/2') throw new Error('lane capacity chips: ' + slots);
+    // T-1079 contract change (operator 2026-12-17): the chip is ONE centered lane header.
+    const hdrs = withCls(t.tree, 'audio-play-ep-lanehdr').map(ownTxt).sort().join(',');
+    if (hdrs !== 'STT Lanes: in use: 1 avail: 1 reg: 1,TTS Lanes: in use: 1 avail: 1 reg: 1') throw new Error('lane headers: ' + hdrs);
     const txt = t223EpText(t.tree);
     if (txt.indexOf('shared cap') >= 0) throw new Error('a shared-cap line is still in the Endpoints section');
     if (txt.indexOf('ap-0701') >= 0 || txt.indexOf('ap-0702') >= 0) throw new Error('the per-machine job chips are still rendered');
@@ -3448,14 +3475,13 @@ function voidViolations(runtime) {
       const s = styleOf(e);
       return s.flexWrap !== 'nowrap' || s.minWidth !== '0' || s.overflow !== 'hidden' || s.flex !== '0 1 auto';
     })) throw new Error('a queue chip is not one shrinkable line: ' + JSON.stringify(styleOf(chips[0])));
-    // T-626 RE-POINT (2026-10-21): the endpoint row now carries a SECOND monospace 9px ellipsis span — the
-    // recorded engine build (BuildTag626). The style fingerprint matched it and this pin reported the wrong
-    // span as "not the aggressive shrinker". The shrinker is now named by exclusion, and the build tag's own
-    // anti-overflow guarantee is checked in its own block below, so the T-219 guarantee is not relaxed.
+    // T-1078 RE-POINT (2026-12-17): the row's build tag (BuildTag626) folded into the one status line
+    // (EndpointStatusLine), which is itself a monospace 9px ellipsis span. The exclusion names the status
+    // line now, so this pin still finds the model@quant shrinker and the T-219 guarantee is not relaxed.
     const buildSpans = tree.filter(function (e) {
       const s = styleOf(e);
       return e.type === 'span' && s && s.fontFamily === 'monospace' && s.fontSize === '9px' && s.textOverflow === 'ellipsis'
-        && !((e.props || {}).className === 'audio-play-ep-build626');
+        && !((e.props || {}).className === 'audio-play-ep-status');
     });
     if (buildSpans.length === 0) throw new Error('no model@quant span to shrink - the chip would have to clip its own button');
     if (buildSpans.some(function (e) { const s = styleOf(e); return !(s.flexShrink >= 2) || s.minWidth !== 0 || s.whiteSpace !== 'nowrap' || s.overflow !== 'hidden'; }))
@@ -3682,8 +3708,8 @@ function voidViolations(runtime) {
     return { run: m.run, tree: m.run.rt.created.slice(mark) };
   };
 
-  await attempt('T-240: a session that has probed nothing renders four amber UNKNOWN lights, a "not probed" age on every row, and ONE plain honesty line (UNKNOWN is not "down") (T-243 contract change: a row now prints a health age AND a model age)', async function () {
-    const t = await t240OpenEp(function () { return { primary: {}, entry: {} }; });
+  await attempt('T-240: a session that has probed nothing renders four amber UNKNOWN lights, ONE "last read: not read · build: not read" status line on every row, and ONE plain honesty line (UNKNOWN is not "down") (T-1078 contract change: status collapsed into one line — operator 2026-12-17: "convert into single easy line like: last read: 1m ago: build: d6b1e19f")', async function () {
+    const t = await t240OpenEp(function () { return { primary: {}, entry: { models_at: 0 } }; });
     const lights = withCls(t.tree, 'audio-play-ep-online');
     if (lights.length !== 4) throw new Error('lights: ' + lights.length);
     if (lights.map(ownTxt).join('|') !== 'unknown|unknown|unknown|unknown') throw new Error('lights: ' + lights.map(ownTxt).join('|'));
@@ -3691,15 +3717,12 @@ function voidViolations(runtime) {
     if (!lights.every(function (e) { const tip = String(e.props.title || ''); return /never probed this session/.test(tip) && /UNKNOWN, not down/.test(tip); })) {
       throw new Error('unknown tooltips: ' + lights.map(function (e) { return e.props.title; }).join(' || '));
     }
-    const ages = withCls(t.tree, 'audio-play-ep-age').map(ownTxt);
-    // T-243 CONTRACT, RE-EXPRESSED (the T-240 check is kept whole): a row now prints TWO
-    // ages — the health age and the model age — so the tag count per row is two. The four
-    // "not probed" health ages are still exactly four, one per row; what is new is that a
-    // model answer nobody has ever read says "not read" instead of showing a count.
-    if (ages.length !== 8) throw new Error('age tags: ' + ages.join(' | '));
-    if (ages.filter(function (x) { return x === 'not probed'; }).length !== 4) throw new Error('health ages: ' + ages.join(' | '));
-    if (ages.filter(function (x) { return x === 'not probed'; }).length !== 4) throw new Error('health ages: ' + ages.join(' | '));
-    if (ages.filter(function (x) { return x === 'not read' || /^read \d+(s|m|h|d) ago$/.test(x); }).length !== 4) throw new Error('model ages: ' + ages.join(' | '));
+    const status = withCls(t.tree, 'audio-play-ep-status').map(ownTxt);
+    // T-1078 CONTRACT, RE-EXPRESSED (the T-240 check is kept whole): the row's status collapsed from four
+    // fragments to ONE line. Nothing probed and nothing read in this fixture, so all four rows read
+    // "last read: not read · build: not read" — the honest "we have no answer" in one line, not a count.
+    if (status.length !== 4) throw new Error('status lines: ' + status.length);
+    if (status.filter(function (x) { return x === 'last read: not read · build: not read'; }).length !== 4) throw new Error('status lines: ' + status.join(' | '));
     const notes = withCls(t.tree, 'audio-play-ep-healthnote').map(ownTxt);
     if (notes.length !== 1) throw new Error('honesty lines: ' + notes.length);
     if (!/no endpoint has been probed this session/.test(notes[0]) || !/UNKNOWN, not down/.test(notes[0])) throw new Error('honesty line: ' + notes[0]);
@@ -3708,7 +3731,7 @@ function voidViolations(runtime) {
     if (bad.length) throw new Error(bad.length + ' void element(s) carry children');
   });
 
-  await attempt('T-240: a cached health answer the registry carries is printed WITH ITS AGE (minutes old, amber) and the "we do not know" line is gone (T-243 contract change: eight age tags now, the four health ages unchanged)', async function () {
+  await attempt('T-240: a cached health answer the registry carries is printed WITH ITS AGE on the one status line (minutes old, amber) and the "we do not know" line is gone (T-1078 contract change: the age rides the single status line — operator 2026-12-17: "convert into single easy line")', async function () {
     const old = Date.now() - 200000;   // 3 min 20 s: past the host's own 120 s staleness window
     const t = await t240OpenEp(function () {
       return {
@@ -3716,15 +3739,14 @@ function voidViolations(runtime) {
         entry: { online: true, http: 200, checked_at: old, health_error: '' },
       };
     });
-    const ages = withCls(t.tree, 'audio-play-ep-age');
-    const ageTxt = ages.map(ownTxt);
-    // T-243 CONTRACT, RE-EXPRESSED: eight age tags now (four health, four model). The four
-    // "probed …" ages and their amber staleness marking are unchanged; the four model ages
-    // in this fixture are "not read" — nothing in it has ever read a /v1/models.
-    if (ageTxt.length !== 8) throw new Error('age tags: ' + ageTxt.length);
-    if (ageTxt.filter(function (x) { return /^probed \d+(m|h|d) ago$/.test(x); }).length !== 4) throw new Error('health ages: ' + ageTxt.join(' | '));
-    if (ageTxt.filter(function (x) { return x === 'not read' || /^read \d+(m|h|d) ago$/.test(x); }).length !== 4) throw new Error('model ages: ' + ageTxt.join(' | '));
-    if (ages.some(function (e) { return e.props.style.color !== '#d29922'; })) throw new Error('an answer older than the staleness window was not marked: ' + ages.map(function (e) { return e.props.style.color; }).join(','));
+    const status = withCls(t.tree, 'audio-play-ep-status');
+    const statusTxt = status.map(ownTxt);
+    // T-1078 CONTRACT, RE-EXPRESSED: one status line per row. The health answer in this fixture is 3m
+    // old (past the 120 s window) and nothing has read a model catalog, so every row reads
+    // "last read: 3m ago · build: not read", marked amber for the stale answer.
+    if (statusTxt.length !== 4) throw new Error('status lines: ' + statusTxt.length);
+    if (statusTxt.filter(function (x) { return /^last read: 3m ago · build: not read$/.test(x); }).length !== 4) throw new Error('status lines: ' + statusTxt.join(' | '));
+    if (status.some(function (e) { return e.props.style.color !== '#d29922'; })) throw new Error('a stale answer was not marked amber: ' + status.map(function (e) { return e.props.style.color; }).join(','));
     const lights = withCls(t.tree, 'audio-play-ep-online');
     if (lights.map(ownTxt).join('|') !== 'online|online|online|online') throw new Error('lights: ' + lights.map(ownTxt).join('|'));
     if (!lights.every(function (e) { const tip = String(e.props.title || ''); return /the answer is \d+(m|h|d) old/.test(tip) && /no health poller/.test(tip) && !/auto-refresh tick/.test(tip); })) {
@@ -5074,50 +5096,39 @@ function voidViolations(runtime) {
       if (c == null) return '';
       return Array.isArray(c) ? c.map(own626).join('') : String(c);
     };
-    const tags = tree626.filter(function (e) { return e.type === 'span' && (e.props || {}).className === 'audio-play-ep-build626'; });
-    // 2 tts rows (Primary + e-1 + e-2 = 3) plus 1 stt Primary row = 4 rows, one tag each.
-    if (tags.length !== 4) throw new Error('build tags: ' + tags.length + ' (expected one per endpoint row: 3 tts + 1 stt primary)');
+    const tags = tree626.filter(function (e) { return e.type === 'span' && (e.props || {}).className === 'audio-play-ep-status'; });
+    // T-1078 RE-EXPRESSED (the T-626/T-928 build honesty is kept whole): the build rode its own tag; it now
+    // rides the one status line ("last read: … · build: …"). 4 rows, one line each. The build half: two rows
+    // answer with the engine-s own build, two say they have not read one. The hand-written value the fixture
+    // still carries (a state file written before T-928) is ignored, as it always has been.
+    if (tags.length !== 4) throw new Error('status lines: ' + tags.length + ' (expected one per endpoint row: 3 tts + 1 stt primary)');
     const texts = tags.map(own626);
-    const rec = texts.filter(function (x) { return x === BUILD626R; });
-    const gap = texts.filter(function (x) { return x === 'build not read'; });
-    const live = texts.filter(function (x) { return x === BUILD626LIVE; });
-    // (T-928 contract change, 2026-11-26.) This triple read `rec 1 / gap 1 / live 2`: a row with no engine answer
-    // showed the value a person had written down. That second claim on a row is what was retired, so the honest
-    // counts are: no row shows a hand-written string, two rows say nothing has been read, two rows answer.
+    const buildOf = function (x) { const m = /· build: (.*)$/.exec(String(x || '')); return m ? m[1] : ''; };
+    const builds = texts.map(buildOf);
+    const rec = texts.filter(function (x) { return x.indexOf(BUILD626R) !== -1; });
+    const gap = builds.filter(function (b) { return b === 'not read'; });
+    const live = builds.filter(function (b) { return b === BUILD626LIVE; });
     if (rec.length !== 0) throw new Error('a row still shows a hand-recorded build: ' + texts.join(' | '));
     if (gap.length !== 2) throw new Error('rows that have not asked this engine: ' + gap.length + ' (expected the tts Primary and the stt Primary): ' + texts.join(' | '));
     if (live.length !== 2) throw new Error('rows showing the engine-s own answer: ' + live.length + ' (expected e-1 and e-2): ' + texts.join(' | '));
-    if (/v0\.9\.2-drama3/.test(texts.join(' | '))) throw new Error('a hand-recorded build reached the row at all: ' + texts.join(' | '));
     // The hover is where the honesty lives, and it is the same honesty T-626 was built for: a row says what it
     // knows, and says plainly when it has not asked. U-18 (2026-10-22) still holds, a hover names
     // no route verb and no request field, and AGENTS 5.19 still caps it at three short clauses.
-    const liveTags626 = tags.filter(function (e) { return own626(e) === BUILD626LIVE; });
-    const gapTag = tags.filter(function (e) { return own626(e) === 'build not read'; })[0];
+    const gapTag = tags.filter(function (e) { return buildOf(own626(e)) === 'not read'; })[0];
     if (!gapTag) throw new Error('no row says it has not read a build from this engine');
     const tipGap = String((gapTag.props || {}).title || '');
-    if (!/no build read from this engine yet/.test(tipGap) || !/written down by hand/.test(tipGap) || /endpoint_update|endpoint_models|endpoint_registry/.test(tipGap))
-      throw new Error('the no-answer hover lost the honesty or named a route verb: ' + tipGap.slice(0, 160));
-    if ((tipGap.match(/\n/g) || []).length > 2) throw new Error('the no-answer hover is over three lines: ' + tipGap.length + ' chars');
-    if (liveTags626.length !== 2) throw new Error('rows showing the engine answer: ' + liveTags626.length);
-    const tipLive = liveTags626.map(function (e) { return String((e.props || {}).title || ''); });
-    tipLive.forEach(function (t) {
-      if (!/the build this engine answered about itself/.test(t))
-        throw new Error('the engine-answer hover does not say whose answer it shows: ' + t.slice(0, 200));
-      // (T-928) The T-915 half that named a disagreeing hand-written value beside the live one is gone with the
-      // field: a row no longer has a second build to name, and an answer must not invent one.
-      if (/earlier says|written down by hand/.test(t))
-        throw new Error('the engine-answer hover still carries a retired second value: ' + t.slice(0, 200));
-      if ((t.match(/\n/g) || []).length > 2) throw new Error('the engine-answer hover is over three lines: ' + t.length + ' chars');
-    });
-    // T-219 guarantee, applied to the new span: it may shrink and clip, it may not force a horizontal bar.
+    if (/endpoint_update|endpoint_models|endpoint_registry|get_models\?/.test(tipGap))
+      throw new Error('the status hover named a route verb: ' + tipGap.slice(0, 160));
+    if ((tipGap.match(/\n/g) || []).length > 2) throw new Error('the status hover is over three lines: ' + tipGap.length + ' chars');
+    // T-219 guarantee, applied to the status span: it may shrink and clip, it may not force a horizontal bar.
     tags.forEach(function (e) {
       const s = styleOf(e) || {};
       if (!(s.flexShrink >= 1) || s.minWidth !== 0 || s.overflow !== 'hidden' || s.textOverflow !== 'ellipsis')
-        throw new Error('a build tag cannot shrink: ' + JSON.stringify(s));
+        throw new Error('a status line cannot shrink: ' + JSON.stringify(s));
     });
     const src626 = require('fs').readFileSync(TARGET, 'utf8');
-    if ((src626.match(/BuildTag626\(/g) || []).length !== 2)
-      throw new Error('BuildTag626 is not defined once and rendered once: ' + (src626.match(/BuildTag626\(/g) || []).length);
+    if ((src626.match(/EndpointStatusLine\(/g) || []).length !== 2)
+      throw new Error('EndpointStatusLine is not defined once and rendered once: ' + (src626.match(/EndpointStatusLine\(/g) || []).length);
     // (T-928 contract change.) This pin required the Primary row model to carry the two recorded-build keys under a
     // null guard. Those keys leave the answer, so the row model carries the engine keys and no retired key beside
     // them - the guard is what the check is still about.

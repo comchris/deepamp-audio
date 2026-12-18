@@ -2317,8 +2317,8 @@ let shim_rt = null;
   // U-18 (user 2026-10-13, 01:39): the source label the host reports (engine / operator / get_models) is no
   // longer printed on the row. The count is the fact a person reads; where the answer came from is a build
   // fact and it stays in the data the panel got.
-  check('T-195: the TTS2 row shows host:port, route and the model count, and no internal source label',
-    /cpu2\.test:8963/.test(ttsRowTxt) && /speech/.test(ttsRowTxt) && /45 models/.test(ttsRowTxt)
+  check('T-195: the TTS2 row shows host:port and route, and no internal source label (T-1078 contract change: the model count moved to the package button — operator 2026-12-17: "model / package count already exists in button, drop")',
+    /cpu2\.test:8963/.test(ttsRowTxt) && /speech/.test(ttsRowTxt)
     && !/engine|operator|get_models/.test(ttsRowTxt), ttsRowTxt);
   const flagsOf = function (rowList) {
     return rowList.filter(function (e) { return e.props && e.props.className === 'audio-play-ep-flag'; }).map(ownText);
@@ -3346,8 +3346,12 @@ let shim_rt = null;
     // host answer) - it is just no longer printed in the row.
     // The fourth tag moved 44 -> 45: this fixture\u2019s host answers 45 models for any registry entry it is asked
     // about, and the one section read now asks about all of them.
-    t99_byClass(t99_re4, 'audio-play-ep-models').map(ownText).join('|') === '2 models|45 models|2 models|45 models',
-    t99_byClass(t99_re4, 'audio-play-ep-models').map(ownText));
+    // T-1078 contract change (operator 2026-12-17: "model / package count already exists in button, drop"): the
+    // model-count chip left the row — the count rides the package button. This pin now guards the row carries its
+    // one status line and that no count chip came back.
+    t99_byClass(t99_re4, 'audio-play-ep-status').length === 4
+    && t99_byClass(t99_re4, 'audio-play-ep-models').length === 0,
+    [t99_byClass(t99_re4, 'audio-play-ep-status').map(ownText), t99_byClass(t99_re4, 'audio-play-ep-models').length]);
 
   // (vi) remove the Primary endpoint: a click cannot silently drop it. T-505 renamed this control - the
   // Primary row's destructive control is `remove`, the same word a registered row uses, and the same two
@@ -4024,9 +4028,12 @@ let shim_rt = null;
     && !/auto-refresh tick/.test(t204_titles(t204_lights)[0] || ''),
     t204_titles(t204_lights)[0]);
 
-  const t204_slots = t204_byClass(t204_r, 'audio-play-ep-queue').map(ownText);
-  check('T-204: the lane capacity prints from queue_status.queues[fn].slots (used/max), one chip per fn',
-    t204_slots.length === 2 && t204_slots.indexOf('slots 2/2') >= 0 && t204_slots.indexOf('slots 0/2') >= 0, t204_slots);
+  // T-1079 contract change (operator 2026-12-17, verbatim: "improve to 'TTS Lanes: in use: 0
+  // avail: 1 reg: 6' for registered same for STT"): the capacity chip is ONE centered lane
+  // header; the numbers are the same queue_status slots answer, plus the registered count.
+  const t204_slots = t204_byClass(t204_r, 'audio-play-ep-lanehdr').map(ownText);
+  check('T-204: the lane header prints from queue_status.queues[fn].slots (in use / avail) plus the registered count, one per fn',
+    t204_slots.length === 2 && t204_slots.indexOf('TTS Lanes: in use: 2 avail: 0 reg: 1') >= 0 && t204_slots.indexOf('STT Lanes: in use: 0 avail: 2 reg: 1') >= 0, t204_slots);
   // T-223 (user request 1): the whole Machines block — the "Machines · cap 2 job(s) per
   // machine…" line, the per-machine job chips and the "at cap" chip — is GONE from the
   // Endpoints section. The host answer is unchanged (machinesView is still on queue_status),
@@ -4041,9 +4048,9 @@ let shim_rt = null;
   const t204_jobChips = t204_byClass(t204_r, 'audio-play-machine-jobs').map(ownText);
   check('T-204: the per-machine job chips are gone with the block (T-223: machines block removed from Endpoints)',
     t204_jobChips.length === 0, t204_jobChips);
-  check('T-204: the cap chip is gone; the lane capacity chips still print the ENDPOINT ceiling from queues[fn].slots (T-223: machines block removed from Endpoints)',
+  check('T-204: the cap chip is gone; the lane headers still print the ENDPOINT ceiling from queues[fn].slots (T-223: machines block removed from Endpoints)',
     t204_byClass(t204_r, 'audio-play-machine-cap').map(ownText).length === 0 &&
-    t204_slots.length === 2 && t204_slots.indexOf('slots 2/2') >= 0 && t204_slots.indexOf('slots 0/2') >= 0,
+    t204_slots.length === 2 && t204_slots.indexOf('TTS Lanes: in use: 2 avail: 0 reg: 1') >= 0 && t204_slots.indexOf('STT Lanes: in use: 0 avail: 2 reg: 1') >= 0,
     [t204_byClass(t204_r, 'audio-play-machine-cap').map(ownText), t204_slots]);
 
   // T-240 contract change: this is the assertion that pinned the panel's health POLLER.
@@ -4197,8 +4204,12 @@ let shim_rt = null;
   machinesView = null;
   await t204_clickHdr();                          // close
   const t204_rDeg = await t204_clickHdr();        // open against the degraded host
-  check('T-204: a host without slots prints NO capacity chip (the panel invents no number)',
-    t204_byClass(t204_rDeg, 'audio-play-ep-queue').length === 0, t204_byClass(t204_rDeg, 'audio-play-ep-queue').map(ownText));
+  // T-1079 contract change (operator 2026-12-17): the lane header renders for every host now;
+  // without slots it prints ONLY its reg count — no in use / avail number is invented.
+  check('T-204: a host without slots prints NO capacity numbers in the lane headers (the panel invents no number)',
+    t204_byClass(t204_rDeg, 'audio-play-ep-lanehdr').length === 2 &&
+    t204_byClass(t204_rDeg, 'audio-play-ep-lanehdr').every(function (e) { return !/in use|avail/.test(ownText(e)) && /reg: 1$/.test(ownText(e)); }),
+    t204_byClass(t204_rDeg, 'audio-play-ep-lanehdr').map(ownText));
   check('T-204: an unprobed endpoint reads UNKNOWN and raises no alarm',
     t204_byClass(t204_rDeg, 'audio-play-ep-online').filter(function (e) { return ownText(e).indexOf('unknown') === 0; }).length === 4
     && t204_rows(t204_rDeg).length === 4,
@@ -4498,10 +4509,11 @@ let shim_rt = null;
   qHostCap = true;                       // this host reports host_cap / host_cap_source on every fn
   await tickStatus();                    // the ONE queue_status read the section already makes
   const t208_r0 = render195();
-  check('T-208: the machine ceiling is printed nowhere in the Endpoints section; the lane chips print the endpoint slots instead (T-223: machines block removed from Endpoints)',
+  // T-1079 contract change (operator 2026-12-17): the lane chips are ONE centered header each.
+  check('T-208: the machine ceiling is printed nowhere in the Endpoints section; the lane headers print the endpoint slots instead (T-223: machines block removed from Endpoints)',
     t208_ceiling(t208_r0).length === 0 && t208_machCls(t208_r0).length === 0 &&
-    t204_byClass(t208_r0, 'audio-play-ep-queue').map(ownText).sort().join(',') === 'slots 0/2,slots 1/2',
-    [t208_ceiling(t208_r0), t208_machCls(t208_r0), t204_byClass(t208_r0, 'audio-play-ep-queue').map(ownText)]);
+    t204_byClass(t208_r0, 'audio-play-ep-lanehdr').map(ownText).sort().join(',') === 'STT Lanes: in use: 0 avail: 2 reg: 1,TTS Lanes: in use: 1 avail: 1 reg: 1',
+    [t208_ceiling(t208_r0), t208_machCls(t208_r0), t204_byClass(t208_r0, 'audio-play-ep-lanehdr').map(ownText)]);
   const t208_loBefore = callsOf(/limit_one_per_host/).length;
   let t208_h = t208_hdr(); if (t208_h) t208_h.props.onClick();
   await flush();
@@ -6438,11 +6450,12 @@ let shim_rt = null;
   };
   const t231_rNoOcc = (await t231_openEp()).tree;
   const t231_rowTxtNoOcc = (t231_rNoOcc || []).filter(t231_isRow).map(ownText).join('\n');
+  // T-1079 contract change (operator 2026-12-17): the lane chips are ONE centered header each.
   check('T-231: with queues[fn].endpoints ABSENT no endpoint row carries an occupancy chip or names a job id (the pre-T-231 host is unchanged)',
     t231_byClass(t231_rNoOcc, 'audio-play-ep-occup').length === 0
     && t231_rowTxtNoOcc.indexOf('ap-') < 0
-    && t231_byClass(t231_rNoOcc, 'audio-play-ep-queue').map(ownText).sort().join(',') === 'slots 1/2,slots 1/3',
-    [t231_byClass(t231_rNoOcc, 'audio-play-ep-occup').map(ownText), t231_rowTxtNoOcc.slice(0, 120), t231_byClass(t231_rNoOcc, 'audio-play-ep-queue').map(ownText)]);
+    && t231_byClass(t231_rNoOcc, 'audio-play-ep-lanehdr').map(ownText).sort().join(',') === 'STT Lanes: in use: 1 avail: 1 reg: 1,TTS Lanes: in use: 1 avail: 2 reg: 2',
+    [t231_byClass(t231_rNoOcc, 'audio-play-ep-occup').map(ownText), t231_rowTxtNoOcc.slice(0, 120), t231_byClass(t231_rNoOcc, 'audio-play-ep-lanehdr').map(ownText)]);
   // Garbage in the new key must not paint anything and must not throw.
   const t231_garbage = [null, 'x', [], [null], [{}], [{ id: 'primary', running_job_id: '', queued_rows: 0 }], [{ id: 'e-9', running_job_id: 'ap-9999', queued_rows: 4 }]];
   const t231_garbageBad = [];
@@ -6497,9 +6510,10 @@ let shim_rt = null;
   qView = { tts: { paused: false, running: null, queued: 0, slots: { max: 2, used: 0 } },
             stt: { paused: false, running: null, queued: 0, slots: { max: 2, used: 0 } } };
   machinesView = null;
-  const t240_ages = function (list) { return t204_byClass(list, 'audio-play-ep-age').map(ownText); };
+  // T-1078 RE-POINT: the row's age tags collapsed into the one status line; read that line's "last read" age.
+  const t240_ages = function (list) { return t204_byClass(list, 'audio-play-ep-status').map(ownText); };
   const t240_ageSecs = function (txt) {
-    const m = /probed (\d+)(s|m|h|d) ago/.exec(String(txt || ''));
+    const m = /last read: (\d+)(s|m|h|d) ago/.exec(String(txt || ''));
     if (!m) return null;
     return Number(m[1]) * ({ s: 1, m: 60, h: 3600, d: 86400 }[m[2]]);
   };
@@ -6532,11 +6546,10 @@ let shim_rt = null;
     t240_note0.length === 1 && /no endpoint has been probed this session/.test(ownText(t240_note0[0]))
     && /UNKNOWN, not down/.test(ownText(t240_note0[0])) && /refresh endpoints/.test(ownText(t240_note0[0])),
     t240_note0.map(ownText));
-  check('T-240: an unprobed row prints that it was NOT probed, instead of a badge that implies freshness (T-243 contract change: a row now prints two ages — health and model — so eight tags, the four health ages unchanged)',
-    t240_ages(t240_rOpen).length === 8
-    && t240_ages(t240_rOpen).filter(function (t) { return /not probed/.test(t); }).length === 4
-    && t240_ages(t240_rOpen).filter(function (t) { return t === 'not read'; }).length === 3
-    && t240_ages(t240_rOpen).filter(function (t) { return /^read \d+(s|m|h|d) ago$/.test(t); }).length === 1,
+  check('T-240: an unprobed row prints its one status line instead of a badge that implies freshness (T-1078 contract change, operator 2026-12-17: "convert into single easy line like: last read: 1m ago: build: d6b1e19f" — the two ages and the count collapse into four status lines, not eight tags)',
+    t240_ages(t240_rOpen).length === 4
+    && t240_ages(t240_rOpen).filter(function (t) { return t === 'last read: not read · build: not read'; }).length === 3
+    && t240_ages(t240_rOpen).filter(function (t) { return /^last read: \d+(s|m|h|d) ago · build: not read$/.test(t); }).length === 1,
     t240_ages(t240_rOpen));
 
   // THE FAULT: a status tick used to issue one silent endpoint_health per 5000 ms.
@@ -6689,9 +6702,9 @@ let shim_rt = null;
     (t345Src.match(/chanLit347\(\)/g) || []).length);
 
   const t240_rTicked = render195();
-  check('T-240: after three ticks the lights still read UNKNOWN and still say "not probed" (no answer arrived, nothing was invented)',
+  check('T-240: after three ticks the lights still read UNKNOWN and the status lines still say the rows were not read (T-1078: the health "not probed" age rides the light now; the status line carries the read age) (no answer arrived, nothing was invented)',
     t204_byClass(t240_rTicked, 'audio-play-ep-online').map(ownText).join('|') === 'unknown|unknown|unknown|unknown'
-    && t240_ages(t240_rTicked).filter(function (t) { return /not probed/.test(t); }).length === 4,
+    && t240_ages(t240_rTicked).filter(function (t) { return t === 'last read: not read · build: not read'; }).length === 3,
     [t204_byClass(t240_rTicked, 'audio-play-ep-online').map(ownText), t240_ages(t240_rTicked)]);
 
   // The deliberate verb stays: "check all" probes, and its answer is what the lights move on.
@@ -6717,12 +6730,11 @@ let shim_rt = null;
     t204_byClass(t240_rChecked, 'audio-play-ep-online').map(ownText).sort().join('|') === 'offline|online|unknown|unknown',
     t204_byClass(t240_rChecked, 'audio-play-ep-online').map(ownText));
   const t240_agesChecked = t240_ages(t240_rChecked);
-  check('T-240: a probed row prints the AGE of its answer instead of pretending it is current (T-243 contract change: eight tags now — the two probed ages and their 25..120 s window are unchanged, the four model ages ride alongside)',
-    t240_agesChecked.length === 8
-    && t240_agesChecked.filter(function (t) { return /probed \d+(s|m|h|d) ago/.test(t); }).length === 2
-    && t240_agesChecked.filter(function (t) { return /not probed/.test(t); }).length === 2
-    && t240_agesChecked.filter(function (t) { return /probed \d+(s|m|h|d) ago/.test(t); }).every(function (t) { const s = t240_ageSecs(t); return s >= 25 && s <= 120; })
-    && t240_agesChecked.filter(function (t) { return /read \d+(s|m|h|d) ago|not read/.test(t); }).length === 4,
+  check('T-240: a probed row prints the AGE of its answer on its one status line instead of pretending it is current (T-1078: the health and model ages collapse into the single "last read" — four lines, two probed within the 25..120 s window; the "check all" press also reads each slot\'s models, so the two stt rows carry that model read, one of them the still-unread primary)',
+    t240_agesChecked.length === 4
+    && t240_agesChecked.filter(function (t) { return /^last read: \d+(s|m|h|d) ago/.test(t); }).length === 3
+    && t240_agesChecked.filter(function (t) { return /^last read: \d+(s|m|h|d) ago/.test(t); }).filter(function (t) { const s = t240_ageSecs(t); return s >= 25 && s <= 120; }).length === 2
+    && t240_agesChecked.filter(function (t) { return t === 'last read: not read · build: not read'; }).length === 1,
     t240_agesChecked);
   const t240_tipOn = String((t204_byClass(t240_rChecked, 'audio-play-ep-online').filter(function (e) { return ownText(e) === 'online'; })[0] || {}).props ? (t204_byClass(t240_rChecked, 'audio-play-ep-online').filter(function (e) { return ownText(e) === 'online'; })[0].props.title) : '');
   check('T-240: the online tooltip names the age of the answer and says plainly that nothing refreshes it (no auto-refresh tick claim)',
@@ -6738,10 +6750,10 @@ let shim_rt = null;
   await tickStatus();                       // the tick re-reads the registry (cached answer) and probes NOTHING
   const t240_rStale = render195();
   const t240_agesStale = t240_ages(t240_rStale);
-  check('T-240: a cached answer older than the host\'s 120 s staleness window arrives with its AGE and is not painted as current',
+  check('T-240: a cached answer older than the host\'s 120 s staleness window arrives with its AGE on the status line and is not painted as current (T-1078: the "check all" press also read each slot\'s models, so the stt registry row carries that model age beside the two cached health answers)',
     callsOf(/endpoint_health/).length === t240_hBeforeStale
-    && t240_agesStale.filter(function (t) { return /probed \d+(m|h|d) ago/.test(t); }).length === 2
-    && t240_agesStale.filter(function (t) { const s = t240_ageSecs(t); return s !== null && s >= 120; }).length === 2,
+    && t240_agesStale.filter(function (t) { return /^last read: \d+(m|h|d) ago/.test(t); }).length === 3
+    && t240_agesStale.filter(function (t) { const s = t240_ageSecs(t); return s !== null && s >= 120; }).length === 3,
     [t240_agesStale, callsOf(/endpoint_health/).length - t240_hBeforeStale]);
   check('T-240: the honesty line is gone once an answer exists — it is a "we do not know" line, not decoration',
     t204_byClass(t240_rStale, 'audio-play-ep-healthnote').length === 0,
@@ -7093,9 +7105,10 @@ let shim_rt = null;
     qView = { tts: { paused: false, running: null, queued: 0, slots: { max: 2, used: 0 } },
               stt: { paused: false, running: null, queued: 0, slots: { max: 2, used: 0 } } };
     machinesView = null;
-    const t243_chips = function (list) { return t204_byClass(list, 'audio-play-ep-models').map(ownText); };
-    const t243_ages = function (list) { return t204_byClass(list, 'audio-play-ep-age').map(ownText); };
-    const t243_ageEls = function (list) { return t204_byClass(list, 'audio-play-ep-age'); };
+    // T-1078 RE-POINT: the count chip and the two age tags collapsed into the one status line; the age helper
+    // reads that line. The count chip is gone — the count rides the package button (operator 2026-12-17).
+    const t243_ages = function (list) { return t204_byClass(list, 'audio-play-ep-status').map(ownText); };
+    const t243_ageEls = function (list) { return t204_byClass(list, 'audio-play-ep-status'); };
     // (T-1061 2026-12-14: the row's unused `models:`-filter helper left with the word — the read label is `packages:` now.)
     const t243_refresh963 = function (list) { return (list || []).filter(function (e) { return e.type === 'button' && ownText(e) === 'refresh endpoints'; }); };
 
@@ -7107,30 +7120,25 @@ let shim_rt = null;
     render195();
     if (t204_isOpen()) await t204_clickHdr();
     const t243_rA = await t204_clickHdr();
-    const t243_chipsA = t243_chips(t243_rA), t243_agesA = t243_ages(t243_rA);
-    // U-18: the source suffix (· engine) is off the chip. The distinction this check guards - the host's own
-    // cached answer rather than the panel's dropdown count - is still guarded, by the number and by the age.
-    check('T-243: the tts primary row shows the HOST\'S cached answer (45 models, read 30s ago), not a count borrowed from the panel dropdown',
-      t243_chipsA[0] === '45 models', t243_chipsA);
-    check('T-243: and it prints the AGE of that answer in the row\'s own text, in the T-240 age family (read 30s ago)',
-      t243_agesA[1] === 'read 30s ago', t243_agesA);
-    check('T-243: a primary whose /v1/models has NEVER been read says "models unknown" + "not read" — never a bare 0, never a borrowed count',
-      t243_chipsA[2] === 'models unknown' && t243_agesA[5] === 'not read', [t243_chipsA, t243_agesA]);
-    check('T-243: every row now carries a health age AND a model age (8 tags over 4 rows); the registry rows are untouched',
-      t243_agesA.length === 8 && t243_chipsA[1] === '45 models' && t243_chipsA[3] === '44 models',
-      [t243_chipsA, t243_agesA]);
-    // T-963 CONTRACT CHANGE: the row no longer has a read control, so the fact this check carried on that hover
-    // - the model count is a CACHED read, not a live one - rides on the chip that prints the count. Same three
-    // requirements: what it is, that the read is cached, and no verb named.
-    const t243_chipTipA = String(((t204_byClass(t243_rA, 'audio-play-ep-models')[0] || {}).props || {}).title || '');
-    check('T-243 + T-655 (T-963 contract change: the read left the row, so the fact rides on the chip that prints the count): the chip hover says the count is a cached answer and that a press writes a new one - and names no call',
-      /this endpoint answered with these models at/.test(t243_chipTipA)
-      && /cached answer this plugin holds/.test(t243_chipTipA) && /refresh endpoints writes a new one/.test(t243_chipTipA)
-      && !/refuses id|endpoint_models|get_models\?/.test(t243_chipTipA), t243_chipTipA);
-    const t243_chipTip = String(((t204_byClass(t243_rA, 'audio-play-ep-models')[2] || {}).props || {}).title || '');
-    check('T-243: the never-read primary chip says what is missing and how to get it, instead of a mystery',
-      /never been read/.test(t243_chipTip) && /[Pp]ress refresh endpoints/.test(t243_chipTip)
-      && !/get_models\?/.test(t243_chipTip), t243_chipTip);
+    const t243_agesA = t243_ages(t243_rA);
+    // T-1078 contract change (operator 2026-12-17: "model / package count already exists in button, drop"): the
+    // count chip and the two age tags collapsed into the one status line, so what the row prints is the read age.
+    check('T-243: the tts primary row shows the HOST\'S cached answer on its status line (read 30s ago), not a count borrowed from the panel dropdown',
+      /^last read: 3[0-5]s ago · build: /.test(t243_agesA[0] || ''), t243_agesA);
+    check('T-243: a primary whose /v1/models has NEVER been read says "not read" on its status line — never a borrowed age',
+      t243_agesA[2] === 'last read: not read · build: not read', t243_agesA);
+    check('T-243: every row carries its one status line (4 lines over 4 rows); the registry rows show their stale read age',
+      t243_agesA.length === 4 && /^last read: \d+(s|m|h|d) ago · build: /.test(t243_agesA[1] || '') && /^last read: \d+(s|m|h|d) ago · build: /.test(t243_agesA[3] || ''),
+      t243_agesA);
+    // T-1078 contract change: the count chip and the hover that rode it left the row; the read honesty now rides
+    // the status line's own hover — it names when the endpoint was last read, and for a row never read, how to read it.
+    const t243_statusTipA = String(((t243_ageEls(t243_rA)[0] || {}).props || {}).title || '');
+    check('T-243: the tts primary status hover names when the endpoint was last read - and names no call',
+      /last read \d{2}:\d{2}:\d{2}/.test(t243_statusTipA) && !/refuses id|endpoint_models|get_models\?/.test(t243_statusTipA), t243_statusTipA);
+    const t243_neverTip = String(((t243_ageEls(t243_rA)[2] || {}).props || {}).title || '');
+    check('T-243: the never-read primary status hover says what is missing and how to get it, instead of a mystery',
+      /nothing read from this endpoint yet/.test(t243_neverTip) && /[Pp]ress refresh endpoints/.test(t243_neverTip)
+      && !/get_models\?/.test(t243_neverTip), t243_neverTip);
 
     // (b) T-963 CONTRACT CHANGE: the read path moved from the row to the section. One press now asks the host
     // for every endpoint of both lanes, so the model half reaches the host as POST endpoint_models {fn,id} for
@@ -7152,17 +7160,12 @@ let shim_rt = null;
     primaryModelsAnswer = null;
     render195(); if (t204_isOpen()) await t204_clickHdr();
     const t243_rB = await t204_clickHdr();
-    const t243_chipsB = t243_chips(t243_rB), t243_agesB = t243_ages(t243_rB);
-    // U-18: the label no longer names the read. The count the panel shows is still the dropdown catalog, and
-    // the age line still says "not read" - that is what keeps the borrowing honest.
-    // T-963 contract change: this block no longer presses a row read (there is none), so the borrowed catalog
-    // is no longer the fixed 2-model list one row read produced. The contract is unchanged and is now measured
-    // directly: both primaries print the SAME borrowed count - the panel's own list - never an invented answer.
-    check('T-243 (T-963 contract change: no row read to fix the catalog size): on a host that reports NO answer for the primary the row keeps the dropdown catalog and says it was not read - the panel never invents an answer the host did not give',
-      /^\d+ models$/.test(t243_chipsB[0]) && /^\d+ models$/.test(t243_chipsB[2])
-      && t243_chipsB[0] !== 'models unknown' && t243_chipsB[2] !== 'models unknown', t243_chipsB);
-    check('T-243: and that borrowed catalog prints "not read", because it has no endpoint timestamp behind it',
-      t243_agesB[1] === 'not read' && t243_agesB[5] === 'not read', t243_agesB);
+    const t243_agesB = t243_ages(t243_rB);
+    // T-1078 contract change: the count chip left the row (the count rides the package button), so what stays
+    // guarded here is the honesty of the age - a host that reports NO answer for the primary prints "not read",
+    // never an invented timestamp.
+    check('T-243: on a host that reports NO answer for the primary the status line says it was not read - the panel never invents an answer the host did not give',
+      t243_agesB[0] === 'last read: not read · build: not read' && t243_agesB[2] === 'last read: not read · build: not read', t243_agesB);
 
     // (d) staleness is painted the same way the health age is
     primaryModelsAnswer = {
@@ -7171,9 +7174,9 @@ let shim_rt = null;
     };
     render195(); if (t204_isOpen()) await t204_clickHdr();
     const t243_rC = await t204_clickHdr();
-    const t243_stale = t243_ageEls(t243_rC).filter(function (e) { return /^read \d+(m|h|d) ago$/.test(ownText(e)); });
-    check('T-243: a model answer older than the panel\'s 120 s window is amber and says it is a PAST answer, not the present catalog',
-      t243_stale.length === 4 && t243_stale.every(function (e) { return e.props.style.color === '#d29922' && /older than the panel's 120 s window/.test(String(e.props.title || '')); }),
+    const t243_stale = t243_ageEls(t243_rC).filter(function (e) { return /^last read: \d+(m|h|d) ago/.test(ownText(e)); });
+    check('T-243: a model answer older than the panel\'s 120 s window is amber on the status line and its hover says it is a PAST answer',
+      t243_stale.length === 4 && t243_stale.every(function (e) { return e.props.style.color === '#d29922' && /past the 120 s window/.test(String(e.props.title || '')); }),
       t243_ageEls(t243_rC).map(function (e) { return ownText(e) + ':' + e.props.style.color; }));
     primaryModelsAnswer = {
       tts: { models: regModels(45), models_source: 'engine', models_at: Date.now() - 30000 },
@@ -7185,10 +7188,10 @@ let shim_rt = null;
     // render time, so a seeded 30 s age drifted to 31 s under matrix load (standalone re-run green). The
     // window, the calm-blue colour and the 745d-amber clause are untouched; only the seconds text tolerates
     // paint latency.
-    const t243_fresh = t243_ageEls(t243_rD).filter(function (e) { return /^read 3[0-5]s ago$/.test(ownText(e)); });
-    check('T-243: a fresh model answer carries the same calm blue a fresh health answer carries (no alarm where there is nothing wrong) — the two primaries here, while the 745 d-old registry answers stay flagged',
+    const t243_fresh = t243_ageEls(t243_rD).filter(function (e) { return /^last read: 3[0-5]s ago/.test(ownText(e)); });
+    check('T-243: a fresh model answer carries the same calm blue a fresh health answer carries (no alarm where there is nothing wrong) — the two primaries here, while the stale registry answers stay flagged',
       t243_fresh.length === 2 && t243_fresh.every(function (e) { return e.props.style.color === '#8ab4f8'; })
-      && t243_ageEls(t243_rD).filter(function (e) { return /^read 745d ago$/.test(ownText(e)); }).every(function (e) { return e.props.style.color === '#d29922'; }),
+      && t243_ageEls(t243_rD).filter(function (e) { return /^last read: \d+d ago/.test(ownText(e)); }).every(function (e) { return e.props.style.color === '#d29922'; }),
       t243_ageEls(t243_rD).map(function (e) { return ownText(e) + ':' + e.props.style.color; }));
     check('T-243: the model age added NO timer and NO new call on the status tick — the intervals are still exactly the status poll, the voice loop and the idle clock tick (T-677)',
       intervals.length === 3 && intervals.map(function (t) { return t.ms; }).sort(function (a, b) { return a - b; }).join(',') === '1000,5000,15000',

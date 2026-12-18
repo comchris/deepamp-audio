@@ -336,6 +336,29 @@ function makeToolCtx(lane, agents) {
   ok('T-1041 g: the description carries the fleet rule — a write is for machines the operator admitted, never a way around a hold',
     /machines the operator has admitted/.test(regDesc715) && /work around a hold/.test(regDesc715), regDesc715);
 
+  // ---- 5c. T-1085: both discriminator names reach the door, and stringified booleans are coerced at the boundary ----
+  console.log('--- T-1085: both discriminator names, coerced booleans ---');
+  await runR({ action: 'update', fn: 'tts', id: 'e-4', enabled: true });
+  const upd716 = laneR.calls.filter(function (c) { return c.verb === 'endpoint_update'; }).pop();
+  ok('T-1085 a: the presented discriminator name reaches the verb, and a JSON boolean stays a boolean',
+    !!upd716 && upd716.opts.body.id === 'e-4' && upd716.opts.body.enabled === true, upd716 && upd716.opts.body);
+  await runR({ what: 'update', fn: 'tts', id: 'e-4', enabled: 'true' });
+  const upd2716 = laneR.calls.filter(function (c) { return c.verb === 'endpoint_update'; }).pop();
+  ok('T-1085 b: a stringified true on the transport is coerced at the tool boundary, not passed through',
+    !!upd2716 && upd2716.opts.body.enabled === true && typeof upd2716.opts.body.enabled === 'boolean', upd2716 && upd2716.opts.body);
+  await runR({ what: 'update', fn: 'tts', id: 'e-4', enabled: 'yes' });
+  const upd3716 = laneR.calls.filter(function (c) { return c.verb === 'endpoint_update'; }).pop();
+  ok('T-1085 c: a word that is not true/false passes through untouched — the host gate refuses it, the tool does not invent',
+    !!upd3716 && upd3716.opts.body.enabled === 'yes', upd3716 && upd3716.opts.body);
+  await runR({ action: 'remove', id: 'primary', clear: 'true' });
+  const rem2716 = laneR.calls.filter(function (c) { return c.verb === 'endpoint_remove'; }).pop();
+  ok('T-1085 d: the remove door coerces its clear flag the same way',
+    !!rem2716 && rem2716.opts.body.clear === true, rem2716 && rem2716.opts.body);
+  await R.bag.byName('audio_voices').execute({ what: 'register', name: 'v1', file_path: '/tmp/x.wav', asr_model: 'm', overwrite: 'true' }, {});
+  const sv716 = laneR.calls.filter(function (c) { return c.verb === 'save_voice'; }).pop();
+  ok('T-1085 e: the voices door coerces its overwrite flag the same way',
+    !!sv716 && sv716.opts.body.overwrite === true, sv716 && sv716.opts.body);
+
   // T-826 (2026-11-13): the operator asked what happens when a row still waiting in the queue is cleared without
   // being cancelled first, and their expectation — "that should result in a cancel prior to clear, right ?" — is what
   // the panel actually does (lib/client.js clearAllRows367 cancels every queued row before it calls playlist_clear).

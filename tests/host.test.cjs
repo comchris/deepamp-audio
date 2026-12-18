@@ -1437,7 +1437,9 @@ function makeCtx(opts) {
           // T-967: a census wider than the array cap, so the totals and the preview can be told apart in a test.
           // The fixture widened with the cap (24 -> 40, TODOS 227, 2026-12-03), so it is wider than the cap again.
           if (opts.wideCensus967) {
-            for (var w967 = 0; w967 < 50; w967++) rows967.push({ id: 'wide_pkg_' + w967, installed: true, size_bytes: 128,
+            // T-1080 contract change (operator 2026-12-17): the availability bound moved 40 -> 120; the
+            // fixture widened 50 -> 130 so the cut stays exercised ABOVE the bound, same contract.
+            for (var w967 = 0; w967 < 130; w967++) rows967.push({ id: 'wide_pkg_' + w967, installed: true, size_bytes: 128,
               version_state: 'up_to_date', state: 'ok', package: { family: 'installme_asr', root: '/suite/models/Wide' + w967 + '-GGUF', files: [] },
               load_target: { model_path: '' } });
           }
@@ -2028,16 +2030,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length === avSizesBefore993,
     { availability: avSkip993.availability });
   // The state list is bounded (AGENTS.md section 5 item 4), so a slot with more registered models than the bound
-  // must say it was cut while keeping the counts complete. 45 registered models against the bound of 40.
-  CAV993.bag.opts.modelsPayload = { object: 'list', data: Array.from({ length: 45 }, function (_x993, i993) {
+  // must say it was cut while keeping the counts complete. T-1080 contract change (operator 2026-12-17: "why
+  // can't i see our default music models ... in the TTS/Music section model list"): the bound moved 40 -> 120,
+  // so the cut is exercised above it — 125 registered models against the bound of 120. The contract is the
+  // same one this pin has always carried: a cut list says it was cut, the counts stay complete.
+  CAV993.bag.opts.modelsPayload = { object: 'list', data: Array.from({ length: 125 }, function (_x993, i993) {
     return { id: 'bounded_model_' + i993 + '_q8_0', loaded: i993 === 0, task: 'tts', mode: 'offline' };
   }) };
   const avCut993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' })).body);
-  ok('T-993: a state list cut by its bound says it was cut and keeps the counts complete — 45 registered, 40 listed, the note names both',
-    avCut993.availability.model_states_total === 45 && avCut993.availability.resident === 1
-    && avCut993.availability.model_states.length === 40
-    && avCut993.availability.model_states_total === 45
-    && /the engine lists 45 row\(s\) on this slot and 40 are listed here/.test(String(avCut993.availability.model_states_note))
+  ok('T-993: a state list cut by its bound says it was cut and keeps the counts complete — 125 registered, 120 listed, the note names both (T-1080 contract change)',
+    avCut993.availability.model_states_total === 125 && avCut993.availability.resident === 1
+    && avCut993.availability.model_states.length === 120
+    && avCut993.availability.model_states_total === 125
+    && /the engine lists 125 row\(s\) on this slot and 120 are listed here/.test(String(avCut993.availability.model_states_note))
     && avCut993.availability.not_loaded_total === 4,
     { total: avCut993.availability.model_states_total, listed: avCut993.availability.model_states.length,
       note: avCut993.availability.model_states_note });
@@ -3082,9 +3087,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const api967 = apiOf953(C967);
   const states967 = JSON.parse((await call(api967, '/api/deepamp/model_states?fn=tts')).body);
-  ok('T-967, re-cut by TODOS 227 and T-1061 (design §3): the census totals are counted over every installed package while the array stays bounded, at 40 now — one count `packages`, the resident fact beside it',
-    states967.ok === true && states967.totals && states967.totals.packages === 52 && states967.totals.resident === 1
-    && states967.packages.length === 40 && states967.bounded && states967.bounded.dropped === 12
+  // T-1080 contract change (operator 2026-12-17: "why can't i see our default music models ..."): the bound
+  // moved 40 -> 120; the fixture widened to 132 installed so the cut is exercised above it — the contract
+  // this pin has always carried (totals count every package, the array stays bounded, the cut says itself).
+  ok('T-967, re-cut by TODOS 227, T-1061 and T-1080 contract changes: the census totals are counted over every installed package while the array stays bounded, at 120 now — one count `packages`, the resident fact beside it',
+    states967.ok === true && states967.totals && states967.totals.packages === 132 && states967.totals.resident === 1
+    && states967.packages.length === 120 && states967.bounded && states967.bounded.dropped === 12
     && states967.totals.packages !== states967.packages.length,
     { totals: states967.totals, array: states967.packages.length, bounded: states967.bounded });
   ok('T-967, re-cut by T-1061 (design §3): the resident count is a TOTAL too, counted over the whole census, not over the rows on screen — the configured total left with the layer it counted',
@@ -14422,6 +14430,33 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-986, re-cut by T-1061 contract change: a page carrying neither a family-params map nor specs still fails closed — the guard did not loosen',
       nbCap986.capability_page && nbCap986.capability_page.specs === 0 && nbCap986.capability_page.families === 0,
       { page: nbCap986.capability_page });
+
+    // T-1080 (operator 2026-12-17: "why is there an entry 'usage not read' of qwen in the 'generate' list"):
+    // the live page carries ONE family whose options the bundle emits as JSON.parse(`...`); the pre-T-1080
+    // reader refused the identifier and skipped that spec whole, so its packages carried no usage words.
+    // The shape is read now; an interpolated template still fails the entry, exactly as before. The blob is
+    // padded past 8 KB — the live one measured ~10 KB, and the first fix pass inherited the short string
+    // guard, which bailed on it (re-cut same day, before any commit).
+    const TLPAD986 = 'x'.repeat(9000);
+    const TLBLOB986 = '{"request":[{"name":"stream_chunk_policy","type":"string","description":"' + TLPAD986 + '"}]}';
+    let pageT1080 = '<html><body>' + 'engine page filler, the kind a served page carries '.repeat(300) + '<script>';
+    pageT1080 += '{family:"tpl_tts",category:"tts",tasks:["tts","clone"],display_name:"Template TTS",modes:["offline"],options:JSON.parse(`' + TLBLOB986 + '`)};';
+    pageT1080 += '{family:"interp_tts",category:"tts",tasks:["tts"],display_name:"Interp TTS",modes:["offline"],options:JSON.parse(`' + '${nope}' + '`)};';
+    for (var pt1080 = 0; pt1080 < 45; pt1080++) {
+      pageT1080 += '{family:"padfamt1080_' + pt1080 + '_tts",category:"tts",tasks:["tts"],modes:["offline"]};';
+    }
+    pageT1080 += '</script></body></html>';
+    const TP1080 = mkCap248({ capabilityPage: pageT1080 });
+    const tpCap986 = JSON.parse((await call(TP1080.api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
+    const F1080 = tpCap986.families || {};
+    ok('T-1080: a spec whose options the bundle emits as JSON.parse(`...`) is read — its tasks and the blob\'s own request option land in the record',
+      !!F1080.tpl_tts && JSON.stringify(F1080.tpl_tts.tasks || []) === '["tts","clone"]'
+      && (names248(F1080.tpl_tts, 'request_options') || []).indexOf('stream_chunk_policy') >= 0,
+      { family: F1080.tpl_tts && { tasks: F1080.tpl_tts.tasks, request_options: names248(F1080.tpl_tts, 'request_options') } });
+    ok('T-1080: an interpolated template in the argument still refuses the entry — the reader reads what is there and invents nothing',
+      F1080.interp_tts === undefined && tpCap986.ok === true,
+      { families: Object.keys(F1080).filter(function (k) { return k.indexOf('interp') >= 0; }) });
+    TP1080.bag.release();
 
     const R248 = mkCap248({ capabilityPage: fixPage248 });
     const bad248 = [
@@ -29132,8 +29167,12 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   // TODOS 227 (2026-12-03): the bound moved 24 -> 40, the bound this package states for an answer. T-1061
   // (2026-12-14): the loadable list that bound left with the configured layer; the stated bound stands on the
   // census half, and the honesty of a cut answer rides the model_states pins above.
-  ok('TODOS 227, re-cut by T-1061 contract change (design §3): the bound this package states for an answer is still 40 — the loadable list left with the layer it bounded, and the cut now says itself on the census half',
-    /var AVAILABILITY_ROWS_MAX993 = 40;/.test(require('fs').readFileSync(LIB, 'utf8'))
+  // T-1080 contract change (operator 2026-12-17: "why can't i see our default music models we used for our
+  // default presets in the TTS/Music section model list"): the bound moved 40 -> 120, the library door's own
+  // bound — the panel builds its installed-package pool from this list, and a node whose packages sit past
+  // row 40 in census order never reached any dropdown. The cut still says itself (the pin above).
+  ok('TODOS 227, re-cut by T-1061 and T-1080 contract changes: the availability bound is 120 — the library door\'s own bound — and the loadable list stays out of it',
+    /var AVAILABILITY_ROWS_MAX993 = 120;/.test(require('fs').readFileSync(LIB, 'utf8'))
     && !/LIBRARY_LOADABLE_MAX870/.test(require('fs').readFileSync(LIB, 'utf8')),
     { found: /var AVAILABILITY_ROWS_MAX993 = \d+;/.exec(require('fs').readFileSync(LIB, 'utf8')) });
 

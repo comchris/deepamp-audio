@@ -112,6 +112,13 @@ function bounded715(value) {
 // which differ per verb, so the schema declares the shape an answer holds — an `ok` — without
 // requiring it: a bounded answer comes back wrapped. A caller of the tool is given the render, not
 // the value, so the render says the answer — and the bound above is what keeps that text a size.
+// T-1085: booleans can arrive stringified on the tool transport; coerce the schema-declared
+// booleans at this boundary so the host gate stays strict and still receives a boolean.
+function boolArg716(v) {
+  if (typeof v === 'string') { var s = v.trim().toLowerCase(); if (s === 'true') return true; if (s === 'false') return false; }
+  return v;
+}
+
 function jsonOut715() {
   return {
     schema: {
@@ -359,12 +366,12 @@ function voicesTool715(audioPlay) {
         }
         var body949 = { name: args.name, file_path: args.file_path, asr_model: args.asr_model };
         // T-949: the host door names its replacement flag; without the flag an existing name is refused.
-        if (args.overwrite === true) body949.overwrite = true;
+        if (boolArg716(args.overwrite) === true) body949.overwrite = true;
         return lane(audioPlay, 'save_voice', { method: 'POST', body: body949 }).then(laneAnswer715);
       }
       if (what === 'remove') return lane(audioPlay, 'delete_voice', { method: 'POST', body: { name: args.name } }).then(laneAnswer715);
       if (what === 'modes') return lane(audioPlay, 'voice_modes', { query: { fn: args.fn || 'tts', model: args.model, endpoint_id: args.endpoint_id } }).then(laneAnswer715);
-      if (what === 'measure') return lane(audioPlay, 'voice_speech_probe', { method: 'POST', body: { name: args.name, all: args.all } }).then(laneAnswer715);
+      if (what === 'measure') return lane(audioPlay, 'voice_speech_probe', { method: 'POST', body: { name: args.name, all: boolArg716(args.all) } }).then(laneAnswer715);
       return Promise.resolve({ ok: false, error: 'unknown what' });
     },
   };
@@ -434,14 +441,15 @@ function registryTool715(audioPlay) {
     },
     output: jsonOut715(),
     execute: function (args) {
-      var what = args.what;
+      // T-1085: the presented schema and this implementation disagreed on the discriminator name; accept both.
+      var what = args.what || args.action;
       if (what === 'add') {
         if (typeof args.url !== 'string' || !args.url.trim()) {
           return Promise.resolve({ ok: false, error: 'add needs a url — the engine-s own address, http://host[:port]. A url that IS the primary, or that another entry already holds, is refused; one url is one endpoint. The registry as it stands is audio_status {what:"slots"}.' });
         }
         return lane(audioPlay, 'endpoint_add', {
           method: 'POST',
-          body: { fn: args.fn, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key, alias: args.alias },
+          body: { fn: args.fn, url: args.url, route: args.route, enabled: boolArg716(args.enabled), batch_allowed: boolArg716(args.batch_allowed), models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key, alias: args.alias },
         }).then(laneAnswer715);
       }
       if (what === 'update' || what === 'remove') {
@@ -450,8 +458,8 @@ function registryTool715(audioPlay) {
         }
         var verb715 = what === 'update' ? 'endpoint_update' : 'endpoint_remove';
         var body715 = what === 'update'
-          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: args.enabled, batch_allowed: args.batch_allowed, models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key, alias: args.alias }
-          : { fn: args.fn, id: args.id, clear: args.clear };
+          ? { fn: args.fn, id: args.id, url: args.url, route: args.route, enabled: boolArg716(args.enabled), batch_allowed: boolArg716(args.batch_allowed), models: args.models, backend: args.backend, lanes: args.lanes, models_root: args.models_root, max_loaded_models: args.max_loaded_models, api_key: args.api_key, alias: args.alias }
+          : { fn: args.fn, id: args.id, clear: boolArg716(args.clear) };
         return lane(audioPlay, verb715, { method: 'POST', body: body715 }).then(laneAnswer715);
       }
       return Promise.resolve({ ok: false, error: 'what is one of add, update, remove — this tool changes the registry and nothing else.' });

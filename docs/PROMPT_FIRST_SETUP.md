@@ -203,10 +203,15 @@ recorded in `CHANGELOG.md` T-840:
    host-visible path costs nothing here, and it is what avoids the compute-ring wedge that device-local
    placement causes under sustained generation load — measured on a weak iGPU node in 2026-12: a large q8
    generation hung the compute ring and lost the Vulkan context four times with device-local placement, and
-   rendered clean, transcribed to real speech, on the host-visible path. The engine's env knob that does this,
-   the drop-in shape that applies it, and the fleet's measurement are in `LOCALHOSTS.md` §12 on this machine;
-   this guide names no env key, because a knob's name and value are fleet state, and the rule — prefer
-   host-visible memory for large compute models on a UMA Vulkan backend — is the part that travels.**
+   rendered clean, transcribed to real speech, on the host-visible path. **Recommended as the default on every
+   unit of a Vulkan node (operator instruction 2026-12-18): set `GGML_VK_PREFER_HOST_MEMORY=1` as an
+   `Environment=` line in a systemd drop-in for each unit — e.g. a `gtt.conf` beside the unit holding
+   `[Service]` plus that line — then `daemon-reload` and restart the unit; a running process keeps its old
+   environment until it restarts, so a unit that was already up needs the restart to carry the key. The knob is
+   the engine's own (upstream ggml Vulkan), not a fleet invention; the drop-in shape and the fleet's measurement
+   of it are in `LOCALHOSTS.md` §12 on this machine. The remedy is scoped to the wedge class it was measured
+   on: an oversized model can still lose context with the key on (measured 2026-12-18, a 6.3 GiB music package
+   on an 8 GiB card), so size the model to the machine as well.**
 3. **Model root.** With `ui_management` on, the model root defaults to **`<directory of the binary>/models`**,
    and the server **fails at boot if a file sits at that path** ("cannot create directories: Not a
    directory"). Measured on a checkout where `build/bin/models` was a 0-byte file.

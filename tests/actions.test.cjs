@@ -50,7 +50,10 @@ function host(url, opts) {
   // rather than mirroring the TTS half, because the tool kinds are selectable inside the TTS
   // section and their models must come from the view the host answers for them.
   else if (/get_models/.test(u)) body = { models: /[?&]fn=task/.test(u)
-    ? [{ id: 'bs_roformer', loaded: false, task: 'sep', family: 'bs_roformer', quant: 'f16' }, { id: 'controlfoley', loaded: false, task: 'gen', family: 'controlfoley' }, { id: 'vevo2', loaded: false, task: 'vc', family: 'vevo2' }]
+    ? [{ id: 'bs_roformer', loaded: false, task: 'sep', family: 'bs_roformer', quant: 'f16' }, { id: 'controlfoley', loaded: false, task: 'gen', family: 'controlfoley' }, { id: 'vevo2', loaded: false, task: 'vc', family: 'vevo2' },
+       // T-1082: the live shape that broke the kind selector — an installed package whose record names
+       // several tasks and no single task token (measured on the primary node: stable_audio, music/sfx/edit).
+       { id: 'stable_audio_pkg', loaded: false, family: 'stable_audio', package_only: true, tasks: ['music', 'sfx', 'edit'] }]
     : [{ id: 'm1', loaded: false }, { id: 'm2', loaded: true }, { id: 'vdes1', loaded: false, design: true }, { id: 'clon1', loaded: false, task: 'clon', family: 'glm_tts', clone_required: true, default_voice: false }] };
   // T-352: the capability reader, in the host's own answer shape (families[family].params + request_options
   // with the engine's own types and defaults). `clon1` is the only model in this fixture that carries a
@@ -428,6 +431,25 @@ const timer = {
   check('T-459: the panel says out loud which field the words went into',
     shim.rt.created.slice(t459Before).some(function (e) { return /as the next sfx \/ music prompt/.test(JSON.stringify((e.props || {}).children)); }),
     shim.rt.created.slice(t459Before).map(function (e) { return String(JSON.stringify((e.props || {}).children || '')).slice(0, 60); }).filter(function (x) { return x.length > 14; }).slice(0, 4));
+
+  // T-1082 (operator 2026-12-17, verbatim: "use playwright-cli to test: TTS->select 'generate (sfx/music)',
+  // then select model 'stable audio...' -> it jumps back to 'voice' and pocket tts?"). The kind override in
+  // onModelChange read kindOfModel's empty-task default for a multi-task package row and snapped the form
+  // back to voice; the pick rides the tool slot, so the voice list's own model stayed on screen. A row that
+  // names several tasks keeps the kind context the pick came from when that kind is among them.
+  bag.TtsBox.onKindChange('gen'); await flush(); bag = commit(); await flush();
+  bag.TtsBox.onModelChange('task', 'stable_audio_pkg'); await flush(); bag = commit(); await flush();
+  const t1082KindSel = shim.rt.created.filter(function (e) { return e.type === 'select' && e.props && e.props.className === 'audio-play-kind'; }).pop();
+  const t1082ModelSel = shim.rt.created.filter(function (e) { return e.type === 'select' && e.props && e.props.className === 'audio-play-model'; }).pop();
+  check('T-1082: picking a multi-task package row under a kind it serves keeps that kind on screen',
+    String((t1082KindSel || {}).props.value) === 'gen', t1082KindSel && t1082KindSel.props.value);
+  check('T-1082: and the pick itself stays selected — the model select shows the package, not the voice list\'s own model',
+    String((t1082ModelSel || {}).props.value) === 'stable_audio_pkg', t1082ModelSel && t1082ModelSel.props.value);
+  // The old contract still holds for a row that serves ANOTHER kind: the kind follows it.
+  bag.TtsBox.onModelChange('task', 'bs_roformer'); await flush(); bag = commit(); await flush();
+  const t1082KindSel2 = shim.rt.created.filter(function (e) { return e.type === 'select' && e.props && e.props.className === 'audio-play-kind'; }).pop();
+  check('T-1082: a row serving another kind still moves the selector to its kind, as the override always did',
+    String((t1082KindSel2 || {}).props.value) === 'sep', t1082KindSel2 && t1082KindSel2.props.value);
   // T-455 (user 2026-10-15, verbatim): "currently generated sfx items and music items do not seem to show
   // extended info like wall time like other tts generations do" and "and also show the options that have been
   // used 'like turns, etc'". Read off the ROW of the fixture's gen take (ap-0015: elapsed_load 2100 +
@@ -1336,6 +1358,26 @@ const timer = {
     b = JSON.parse(lastBody(/dispatch_task/) || '{}');
     check('T-229: voice convert keeps target_voice when a registry voice is picked',
       b.task_kind === 'vc' && b.target_voice === 'voy_doctor' && !('target_wav_path' in b) && !('target_job_id' in b), lastBody(/dispatch_task/));
+
+    // T-1083 (operator 2026-12-17 bug round, verbatim: "all manual tries result in no generate (sfx / music)
+    // model on the slot this panel read ... the prompt was not sent to a model of another kind"): the gen kind
+    // dispatches the MULTI-TASK PACKAGE row the picker offered — the shape whose record declares tasks, not one
+    // task. The raw single-task read named no wire token for it and the T-924 door refused the package itself;
+    // the derivation now keeps the on-screen kind when the row serves it.
+    t229Call('tts', 'onKindChange', 'gen');
+    bag = commit(); await flush();
+    bag.TtsBox.onModelChange('task', 'stable_audio_pkg'); await flush(); bag = commit(); await flush();
+    const t1083ModelSel = shim.rt.created.filter(function (e) { return e.type === 'select' && e.props && e.props.className === 'audio-play-model'; }).pop();
+    check('T-1083: setup — the multi-task package row is picked under the gen kind and stays picked',
+      String((t1083ModelSel || {}).props.value) === 'stable_audio_pkg', t1083ModelSel && t1083ModelSel.props.value);
+    const beforeT1083 = calls.filter(function (c) { return /dispatch_task/.test(c); }).length;
+    t229Call('tools', 'dispatchTask');
+    await flush();
+    check('T-1083: dispatching it reaches the wire — a new dispatch_task call, not the T-924 refusal door',
+      calls.filter(function (c) { return /dispatch_task/.test(c); }).length === beforeT1083 + 1, calls.slice(-2).join(' | '));
+    b = JSON.parse(lastBody(/dispatch_task/) || '{}');
+    check('T-1083: the payload carries the gen wire token and the package as its model',
+      b.task_kind === 'gen' && b.model === 'stable_audio_pkg' && b.text === 'rain on a tin roof', lastBody(/dispatch_task/));
 
     // A render kind still dispatches with dispatch_tts, and a tool-kind round trip must
     // not resurrect a voice the user removed (the T-227 invariant, re-pinned here).

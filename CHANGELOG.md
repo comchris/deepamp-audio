@@ -200,6 +200,117 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## The setup guide recommends the GTT host-memory drop-in as default on every Vulkan unit, and both units of the GPU node carry it (T-1086) (2026-12-18 — node + doc round)
+
+**The ask, verbatim.** "update setup guide so that we recommend setting the host memory setting for Vulkan+GTT usage for the audio.cpp units as default ..." and "also, do it for the second unit on the node, too if not done so already".
+
+**Guide.** `docs/PROMPT_FIRST_SETUP.md` §5's placement-rule paragraph now names `GGML_VK_PREFER_HOST_MEMORY=1` as the per-unit drop-in default on every Vulkan unit, with the daemon-reload + restart step and the running-process-keeps-old-env caveat; the old "this guide names no env key" sentence is gone. The four literals `tests/host.test.cjs` pins in that file were verified present individually after the edit — no re-cut. A qualification clause went in the same day, after ap-1335 measured the limit: the remedy is scoped to the wedge class it was measured on, and an oversized model can still lose context with the key on.
+
+**Nodes.** A `gtt.conf` drop-in was created on both units of the Vulkan GPU node and both restarted while idle: the speech unit verified live-carried before its retest; the second unit had been active since 2026-12-17 23:29 (its "stopped" record is corrected in the doc pass), was idle with no loaded models, and its live process environment now carries the key. Its slot stays operator-held and disabled — a restart releases no hold.
+
+**Measured, honestly.** The bounded trance retest after GTT on (`ap-1335`) still ended `ErrorDeviceLost` — load 4.1 s, generation 4.4 min, context lost at the end — the second consecutive loss for this package on this card, one of them with the remedy on. Recorded for the FACTS/LOCALHOSTS doc pass; dropping the GPU music leg for this package is proposed to the operator.
+
+**State: BUILT; guide prose needs no restart.**
+
+## The agent tool doors accept both discriminator names and coerce stringified booleans at the boundary (T-1085) (2026-12-18 — tool-layer fix round)
+
+**The ask, verbatim.** "yes, please do the fixes as recommended" — after two defects were found live while enabling a node the operator named: the registry tool's presented schema names its operation field `action` while `tools/index.js` reads `args.what`, so a call shaped per what a caller is shown always fails with the tool's own refusal; and booleans arrive on the agent-tool transport stringified ("True"), refused by the host's strict gate, which left no boolean flag movable through the agent tools.
+
+**What changed.** Registry execute accepts both names (`what || action`); a `boolArg716` coercion at the tool boundary turns `'true'`/`'false'` strings into booleans for every schema-declared boolean — registry add/update/remove (`enabled`, `batch_allowed`, `clear`) and the voices door (`overwrite`, measure's `all`). Anything else passes through untouched; the host gate stays strict and still refuses junk.
+
+**Measured.** Before: three refused calls in one session, registry writes only reachable through the verb door. After: five new pins (both key shapes, stringified-true coercion, junk passthrough, remove and voices doors) in `tests/audio_tools.test.cjs`; suites green 2026-12-18: audio_tools 102/0, host 3018/0.
+
+**State: BUILT, host-side — goes live at the next harness restart (the ask is made in session 2026-12-18).**
+
+## The library's TASK lane is gone, task rows file under the section they serve, and the lane-sentence bucket becomes "other" (T-1084) (2026-12-17 — panel change round)
+
+**The ask, verbatim.** "please explain why we have a \"model group\" \" not for this lane\" with 60 models - please drop it , makes no sense / also, move the \"TASK\" items in model lib into either SST or TTS sections, depending on which lanes we would us for the model if actually used / keep group, but rename to \"other\" and only show the models not valid for TTS or SST lanes" ("SST" read as STT throughout).
+
+**The answer to the "why".** The bucket was a parking lot: every row in a lane's pool whose record named no task that lane runs was filed there rather than vanishing, and the TTS section's runnable set was speech-only — so on the node measured, every non-speech installed package landed in it: separation ×8, asr ×7, s2s ×5, vad ×4, wake-word ×3, music/sfx ×3, diar ×1, turn ×1 (catalog read 2026-12-17). The label named lanes; the contents were whatever the section could not name.
+
+**What changed (`lib/client.js`).**
+- The TASK lane node is gone from the library tree. A task-list row files under the section its own tokens name: the STT vocabulary (asr/diar/align/vad) to STT, everything else to TTS — every task-route job rides the voice endpoint's task door.
+- The TTS runnable set carries the task vocabulary: music/sfx/sep/vc packages are offered under their own kind-word groups instead of being parked.
+- Task-route rows stay a readout in their new section — the hover says the text section's job kind chooses them and a click selects nothing. The TASK lane's contract moved with the rows.
+- "not for this lane" is renamed "other" and narrowed to the operator's rule: only models valid for NEITHER lane. Measured on the node: wake-word ×3 + speaker-turn ×1 = 4. A row one section runs but not the other belongs to that section, not to a bucket.
+- The primary node's two units share one models root (read 2026-12-17), so an asr/vad package files under STT and is visible there; nothing vanishes between the sections.
+
+**Verified live.** Browser run 2026-12-17 (`scratch/pw_t1084_library.js`, picture `scratch/t1084_library.png`): the tree names TTS and STT only; groups include separate, generate (sfx / music) and voice convert; the toolbar reads "· 4 other"; the other group lists exactly the wake-word and turn packages; a stable_audio row carries the readout hover. Counts grew during the visit as slot reads completed (TTS 48 → 94); the face did not change.
+
+**Pinned / re-cut.** `tests/model_library.test.cjs` with dated T-1084 notes: lane tree TTS (9)/STT (3) and no TASK node; 9 rows, one tag each; the kind-word groups measured through every count-shaped node (the anchored GROUP_RE cannot see them); the readout hover and the no-selection click kept from the TASK pin; the STT filing branch pinned on a fixture row named as a rule-shape pin; refresh and stale-label contracts re-pointed to the STT lane. Suites green 2026-12-17: model_library 52/0, ui_state 1204/0, render 241/0, actions 278/0.
+
+State: BUILT — client-only, live on a browser refresh. Awaiting the operator's look before the commit (§8.14).
+
+## A multi-task package row names its own wire task at dispatch; the Generate button drops its parenthetical; out-of-placement slots grey out in the lane dropdown (T-1083) (2026-12-17 — panel bug round)
+
+**The report.** The operator's manual generate tries: "all manual tries result in no generate (sfx / music) model on the slot this panel read ... the prompt was not sent to a model of another kind" — the T-924 door, reached by a row that DOES serve the kind. Two more faces of the same round, verbatim: "Generate button shows '(sfx)' -> while music model is selected, is confusing, drop the ()-content"; "'lane' drop down shows disabled nodes as selectable ... it should grey those out - or at least show 'disabled'".
+
+**Cause 1 (`lib/client.js`, `dispatchTask` + `quickMusicModel602`).** The wire token was read raw off the selected row's single `task` field. A multi-task package row (the stable-audio shape: music / sfx / edit) declares a `tasks` array and no single token, so the read came back empty and the gen kind refused the very packages its picker offers. Fix: ONE lookup (`toolWire1083`) over the pool the kind's select offers derives the engine's wire tokens (sep / gen / vc / s2s) from the row's task set against the on-screen kind — the kind is kept wherever the row serves it, else its first declared kind; a recordless package keeps the kind on screen. The quick-music line shares the lookup, so it no longer refuses installed music / sfx packages.
+
+**Cause 2 — the label.** `TASK_LABEL`'s gen entry read "Generate (sfx)" from one selector that serves both sides of the kind; the parenthetical is dropped, the button reads "Generate".
+
+**Cause 3 — the lane dropdown.** Registry entries that are disabled or held now carry an off flag: the option is greyed, reads "(disabled)", and is not pickable. The values did not move — a saved lane still restores byte-identical (the T-195 / T-204 contract).
+
+**Verified (§9.5, at the operator's Playwright request).** Real jobs through the panel on the primary slot: voice leg ap-1329 (pocket_tts_english_q8_0, built-in alba) ok; clone leg ap-1330 (pocket_tts_small_english_18m_refl_f32, registered voice ren) ok; generate leg ap-1331 (stable_audio_3_small_sfx_q8_0) dispatched with the corrected token — engine load ok, `task_sent: gen`, 139 s of generation before a deliberate cancel at the record's own 120 s default length (CPU-unbounded); the bounded 5 s re-dispatch ap-1332 was cancelled and retired by panel-side verbs before it ran — the re-run was asked of the operator. The faces verified in the browser: grey "(disabled)" lane options on held / disabled slots, the "Generate" button label, kind staying generate on a multi-task pick (T-1082).
+
+**Pinned.** Three new assertions in `tests/actions.test.cjs` — the multi-task package row dispatched under gen reaches the wire with `task_kind: gen` and itself as the model — and one block in `tests/render.test.cjs` — disabled and held lane options greyed and worded, enabled ones clean, values unmoved.
+
+State: BUILT — client-only: live on a browser refresh. Awaiting the operator's look before the commit (§8.14).
+
+## Picking a multi-task package model no longer snaps the form back to voice (T-1082) (2026-12-17 — panel bug fix)
+
+**The report, verbatim.** "big bug: use playwright-cli to test: TTS->select 'generate (sfx/music)', then select model 'stable audio...' -> it jumps back to 'voice' and pocket tts? analyse, verify issue in playwright, fix, confirm fix". Reproduced in the browser exactly as reported.
+
+**Cause (`lib/client.js`, `onModelChange`).** "Picking a model also picks its kind" read `kindOfModel(entry)` — for a package row whose record names several tasks and no single task token (the stable-audio shape: music / sfx / edit) that falls to the empty-token default "tts", so the kind selector snapped to voice while the pick itself rides the tool slot and the voice list's own model stayed on screen.
+
+**Fix.** Only that row shape changed: a package row with a tasks array and no single task token keeps the on-screen kind when the row serves it, else its first declared kind. Every other row shape keeps the old derivation byte-for-byte — verified by the suite's own design / clone / plain-model pins still passing unchanged.
+
+**Verified.** Playwright: kind stays generate, the pick stays selected (12 gen options); switching back to voice resolves a voice model as before. Three new pins in `tests/actions.test.cjs` on the fixture's multi-task package row carry the report; actions suite 275 pass, 0 fail.
+
+State: BUILT — client-only: live on a browser refresh. Awaiting the operator's look before the commit (§8.14).
+
+## The model library's group list carries the dispatch dropdowns' kind vocabulary — and only the groups that hold models (T-1081) (2026-12-17 — model lists diagnostic)
+
+**The ask, verbatim.** "the 'groups' section should have forwarded entry of all upstream model 'kinds' we also use for the dropdown selection in the TTS section ... so the model section and TTS and STT section handle sorting of the models and attachment to quants and presets in the same way".
+
+**What changed (`lib/client.js`).** `ModelLibraryPane` classifies rows with the dispatch dropdowns' own kind vocabulary — TTS: voice / clone / design / separate / generate / convert / speech-to-speech; STT: transcribe / diarise / align / voice activity; TASK: separate / generate / convert / speech-to-speech — in the dropdown's own order. The classification of rows that DO carry models is untouched; the quant / variant and preset halves of the ask are diagnostic findings reported to the operator, not code moved on a guess.
+
+**Same-day re-cut.** The first build also forwarded every kind entry at count zero; the operator's answer to the first look was "showing 0 counts and models for the new groups ?" — an empty forwarded entry reads as a broken list. The group list now carries only the groups that HOLD models, same vocabulary, same order.
+
+State: BUILT — client-only: live on a browser refresh. Awaiting the operator's look before the commit (§8.14).
+
+## The spec reader reads `JSON.parse(...)` option blobs, and the availability bound moves 40 -> 120 so installed packages reach the pickers (T-1080) (2026-12-17 — model lists diagnostic)
+
+**The report, verbatim.** "why can't i see our default music models we used for our default presets in the TTS/Music section model list, and why is there an entry 'usage not read' of qwen in the 'generate' list". Both halves diagnosed against the live primary node and its engine checkout (tag `v0.9.8-mr3-acemusic`), upstream compared by fetch (69 commits on main, incl. #1722 exposing specs through GET /v1/models).
+
+**Cause 1 — qwen3_tts "usage not read".** The engine's served page emits ONE family's options as `JSON.parse(`...`)` (measured: qwen3_tts, the bundle's own inline shape); `capParseLiteral` refuses an identifier in value position, so the whole spec was skipped and its packages carried no usage words — classified "usage not read" and, by the record-less-package rule, offered under every kind read. Fix: the reader now reads the string argument of `JSON.parse(...)` and parses it; an interpolated template or a bad blob still fails the entry as before. The family's tasks (tts / clone / design) land in the record, so its packages sort under their own kinds and leave the generate list. **A second measurement the same day:** after the first restart the family still read bare — its options ride a template literal (the 10,239-character blob measured), and the template reader's inherited 8 KB text guard bailed before the new branch could parse. The guard now rides the page cap (`CAP_SPEC_MAX_BYTES`); the host suite is green on it, and the family still awaits the next harness restart to go live.
+
+**Cause 2 — the music models missing.** `AVAILABILITY_ROWS_MAX993` cut the availability not-loaded list at 40 rows in census order; the panel builds its installed-package pool from that list, and the two stable-audio packages (music / sfx, installed on the primary) sit at census rows 58-59 — past every window. They never reached a dropdown or the library. Fix: the bound moves to 120, the library door's own bound (`LIBRARY_MAX_ROWS`, T-1000); counts stay complete and a cut still says itself.
+
+**Tests re-cut, none dropped (§8.5).** The static bound pin (TODOS 227 / T-1061 line) and the T-993 cut-honesty pin carry dated T-1080 notes quoting the report — the cut contract is exercised above the new bound (125 registered, 120 listed). Two new T-1080 assertions pin the template-option read and the interpolation refusal on a specs-only fixture page.
+
+State: BUILT — host-side: needs a harness restart to go live (§3.5). Awaiting the operator's look before the commit (§8.14).
+
+## The TTS Lanes / STT Lanes headers become ONE centered line each — "TTS Lanes: in use: N avail: N reg: N" — and the Add Endpoint header is centered the same (T-1079) (2026-12-17 — endpoint display rework)
+
+**The ruling, verbatim.** "can you move the two endpoint section headers: ' TTS Lanesslots 0/1' in the center of the window and improve to 'TTS Lanes: in use: 0 avail: 1 reg: 6' for registered same for STT and for the header of 'Add Endpoint' . make same format and center". Readings announced and pending the operator's confirmation: in use / avail are the lane's slots answer (`used`, `max − used`); reg counts the endpoints registered in that lane (primary excluded).
+
+**What changed (`lib/client.js`).** `LaneHeader979` replaces the header span + capacity chip with ONE centered div per lane — red when the lane is full, as the chip was. A host that answers no slots prints only `reg: N`; the header never disappears. The dead `SlotChip` and its stale comment are removed; the Add Endpoint header gains `textAlign: center`.
+
+**Tests re-cut, none dropped (§8.5).** Six assertion sites — two in `tests/render.test.cjs`, four in `tests/ui_state.test.cjs` — carry dated T-1079 notes quoting the ruling; the q:null / degraded shapes that used to print zero chips now pin the fallback header (reg count only, no invented capacity numbers).
+
+State: BUILT — client-only: live on a browser refresh. Awaiting the operator's look before the commit (§8.14).
+
+## The endpoint row's status fragments collapse into ONE "last read" line; the model / package count moves to the package button (T-1078) (2026-12-17 — endpoint display rework)
+
+**The ruling, verbatim.** "convert into single easy line like: last read: 1m ago: build: d6b1e19f" and, on the count: "model / package count already exists in button, drop". One age is the point — the health read and the model read no longer print as separate tags that can contradict each other.
+
+**What changed (`lib/client.js`).** `EndpointStatusLine` replaces the stacked health-age / model-age / build tags with ONE line — `last read: <age> · build: <build>` — where the age is the most recent of the two reads and reads "not read" when neither has happened; a stale-or-absent read paints amber, a fresh one blue (`EP_HEALTH_STALE_MS`, 120 s, unchanged). `HealthAgeTag`, `ModelsAgeTag`, `BuildTag626` and `ModelsChip` are deleted; the model / package count now lives on the package button alone. The "refresh endpoints" press is unchanged — it still reads health, models and packages for both lanes.
+
+**Tests re-cut, none dropped (§8.5).** The render T-240 "nothing probed" case and the two ui_state T-240 age counts carry dated T-1078 notes — the "check all" press reads each slot's models, so the stt registry row legitimately carries a model age beside the health ages; T-195 drops its row-level model-count clause, the count having moved to the button. Full suite green: every suite 0 fail, 0 throw.
+
+State: BUILT — client-only: live on a browser refresh. Awaiting the operator's look before the commit (§8.14).
+
 ## The endpoint row drops the lane chip and leads with its state light; TTS Lanes / STT Lanes headers, an Add Endpoint header, and the lanes dropdown reads TTS and STT (T-1077) (2026-12-17 — endpoint display rework)
 
 **The ruling, verbatim.** "i think our endpoint display is confusing: the tag tts-stt … i would drop the tag 'tts + stt' and move the enabled / disabled tag in it's place, fold in existing todo and do now … Add a header for 'TTS Lanes' and 'STT Lanes' … add a header for add endpoint section 'Add Endpoint' … rename dropdown selection 'both' to 'TTS and STT'". On the light: "combining the light and the enable/disable button into one function? showing the 3 states in 3 colors? enabled: online (green), enabled: offline (red), disabled: OFF (yellow)" — that combining is already built (item 272's design, the `OnlineLight`: green online / red offline / yellow disabled / amber unknown), so this card moves it to the front of the row. Slot labels stay ("Keep both").
