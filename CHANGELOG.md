@@ -212,6 +212,26 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## The chain's own option refused on the wire now reads as a sentence — and the measured family joins the dated row (T-1094) (2026-12-18 — smoke-round fix)
+
+**The ruling.** "fix and retest", taking the smoke pass's first finding.
+
+**The measured finding.** `ap-1361` (2026-12-18): `dispatch_speaker_asr` with `fun_asr_nano_2512_q8_0` named — the diar step succeeded (4 512 frames, artifacts written), then the ASR step died on the engine's raw refusal: `unknown Fun-ASR-Nano request option: speaker_probabilities`. The T-964 gate had behaved exactly as ruled: neither the held record nor the plugin's dated row spoke of that family, so the dispatch stayed permissive — and the row then carried opaque curl output instead of anything actionable.
+
+**Fix 1 — the denial is measured now.** `fun_asr_nano` joins `SPEAKER_ASR_ASR_DENY964` under a dated comment: the map's intent is unchanged (only families the engine itself answered about — this one answered), so the next chain naming it is refused before any row exists, by T-964's existing sentence.
+
+**Fix 2 — the opaque class becomes a sentence.** A new helper beside the chain's diar-side twin: when step 2's engine error refuses the chain's own option, the row carries the model name, the engine's text kept verbatim inside it, what to do next (name an ASR model whose record declares the option — `nemotron_asr` — or run `dispatch_stt` without tags), and where a corrected measurement belongs. Every other error lands exactly as before, and unknown families stay permissive at the gate — only the row's words improved.
+
+**Re-cut (§8.5).** T-964 pin (j)'s ratchet named exactly two families; it now names three, with the dated note this card is and the operator's words quoted in the test. The intent — only answered families — was never touched.
+
+**New pins.** T-1094 (a): the helper transforms the measured string (model named, engine text kept, next moves present). (b): every other error passes through as `null`. (c): the step-2 handler consults the helper before the error lands, and the deny row carries the new sibling.
+
+**Escalated, not fixed here — two findings that are not this package's to close alone.** (1) The PocketTTS voice-less class (`ap-1354`, `ap-1360`): T-1027 rules built-ins come from the engine's page record only, no package-kept fall-through; measured 2026-12-18, the engine page declares **no voice keys at all** for pocket_tts — so the permissive gate was ruling-obedient. Closing this needs an operator re-ruling of T-1027 or an upstream declaration on the wire; neither is taken here. (2) The diar step reported `speakers: 8` on a two-speaker scene (`ap-1361`'s stage record): diagnosis needs turn spans the failed run never returned — observation filed, no fix proposed.
+
+**Measured.** Suite **RC=0, 6 682 pass / 0 fail** (read at collection, §9 item 6) — 6 679 plus the three new pins; the re-cut ratchet passes with its dated note.
+
+**State: BUILT and committed, suite-green 2026-12-18; host-side — goes live at the next harness restart, RESTART HARNESS NOW asked in session with this card. Live retest after the restart: the `fun_asr_nano` chain refused before a row; the `nemotron_asr` chain run that produces the turns the inline attach continues A5 with.**
+
 ## `batch_audit_attach` takes the verdict inline — item 253's first approved expansion (T-1093) (2026-12-18 — scripts round, handler chunk)
 
 **The ruling.** "2 ok" approved the inline shape as the first expansion of item 253, from T-1090's discussion. The context that makes it worth a parameter: `batch_verify.py` is half of the recorded ingest-not-verify split, its report-file path is unusable from a shell under rc.4 admission (T-1091), and an agent that ran the diar/analysis chain in-session had no way to attach what it measured without a file on disk.

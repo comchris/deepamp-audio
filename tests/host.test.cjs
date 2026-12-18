@@ -9271,11 +9271,40 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       ok('T-964 (i): a family neither source speaks of answers nothing — UNKNOWN stays permissive, and a model the catalog does not know answers nothing either',
         unknownFam964 === null && SA964.deny('stt', { id: 'primary' }, '') === null,
         { mystery: unknownFam964 });
-      ok('T-964 (j): the dated row names only the two families the engine itself answered about, and the chain gate calls the helper before any id is spent',
-        JSON.stringify(Object.keys(SA964.table).sort()) === '["canary_asr","sensevoice"]'
+      // (T-1094 contract change 2026-12-18): fun_asr_nano joins the dated row on measurement - ap-1361,
+      // the engine's own "unknown Fun-ASR-Nano request option: speaker_probabilities"; operator: "fix and
+      // retest". The ratchet's intent is unchanged: only families the engine itself answered about.
+      ok('T-964 (j): the dated row names only the families the engine itself answered about - canary, sensevoice, and fun_asr_nano since T-1094 - and the chain gate calls the helper before any id is spent',
+        JSON.stringify(Object.keys(SA964.table).sort()) === '["canary_asr","fun_asr_nano","sensevoice"]'
         && /var asrDenial964 = speakerAsrAsrDenial964\('stt', placed\.endpoint, asrModel\);/.test(require('fs').readFileSync(LIB, 'utf8'))
         && (function () { const src = require('fs').readFileSync(LIB, 'utf8'); const at = src.indexOf('var asrDenial964 = speakerAsrAsrDenial964'); const next = src.indexOf('var id = nextId();', at);
              return at > 0 && next > at; })(), { table: SA964.SPEAKER_ASR_ASR_DENY964 });
+      // T-1094 (2026-12-18): the step-2 conversion helper. The measured string is ap-1361's own engine answer.
+      const SRC_T1094 = require('fs').readFileSync(LIB, 'utf8');
+      const fnAtT94 = SRC_T1094.indexOf('function speakerAsrUnknownOptionSentence94');
+      const endAtT94 = SRC_T1094.indexOf('// Serializable copy of the chain record', fnAtT94);
+      const pieceT94 = (fnAtT94 > 0 && endAtT94 > fnAtT94) ? SRC_T1094.slice(fnAtT94, endAtT94) : '';
+      const mkT94 = function () {
+        return (0, eval)('(function () {' + NL964
+          + 'var SPEAKER_ASR_ARTIFACT_ID = "speaker_probabilities";' + NL964
+          + 'var clip = function (s, n) { return String(s).slice(0, n); };' + NL964
+          + 'var SPEAKER_ASR_UNKNOWN_OPTION_RE94 = /unknown .*request option: speaker_probabilities/i;' + NL964
+          + pieceT94.replace(/var SPEAKER_ASR_UNKNOWN_OPTION_RE94 = [^;]+;/, '') + NL964
+          + 'return { say: speakerAsrUnknownOptionSentence94 };})()');
+      };
+      const measured94 = 'curl exit 22: curl: (22) The requested URL returned error: 500 | body: PocketTTS session prepare() requires a session voice';
+      const hit94 = mkT94().say('fun_asr_nano_2512_q8_0', 'unknown Fun-ASR-Nano request option: speaker_probabilities');
+      const miss94 = mkT94().say('nemotron_asr_f16', measured94);
+      ok('T-1094 (a): an engine refusal of the chain-s own option reads as a sentence naming the model, keeping the engine text, and saying what to do next',
+        !!hit94 && /fun_asr_nano_2512_q8_0/.test(hit94) && /unknown Fun-ASR-Nano request option: speaker_probabilities/.test(hit94)
+        && /nemotron_asr/.test(hit94) && /dispatch_stt/.test(hit94),
+        { hit: hit94 });
+      ok('T-1094 (b): every other error passes through unchanged - the helper answers null and the row keeps the engine-s words',
+        miss94 === null, { miss: miss94 });
+      ok('T-1094 (c): the step-2 handler consults the helper before the error lands on the row, and the dated deny row carries fun_asr_nano beside its measured siblings',
+        /job\.error = speakerAsrUnknownOptionSentence94\(asrModel, errText94\) \|\| errText94;/.test(SRC_T1094)
+        && /fun_asr_nano: SPEAKER_ASR_ARTIFACT_ID/.test(SRC_T1094),
+        null);
       // T-1058 (2026-12-13): the diar leg always carries return_frame_probabilities, so a held record
       // naming another task refuses the dispatch before any id is spent; cold stays permissive.
       const fnAt1058 = SRC191.indexOf('function speakerAsrDiarTaskDenial1058');
