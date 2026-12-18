@@ -203,8 +203,10 @@ recorded in `CHANGELOG.md` T-840:
    host-visible path costs nothing here, and it is what avoids the compute-ring wedge that device-local
    placement causes under sustained generation load — measured on a weak iGPU node in 2026-12: a large q8
    generation hung the compute ring and lost the Vulkan context four times with device-local placement, and
-   rendered clean, transcribed to real speech, on the host-visible path. **Recommended as the default on every
-   unit of a Vulkan node (operator instruction 2026-12-18): set `GGML_VK_PREFER_HOST_MEMORY=1` as an
+   rendered clean, transcribed to real speech, on the host-visible path. **Scoped by memory topology later the
+   same day, at the operator's measurement (2026-12-18): on a UMA node the key is the default on every unit; on
+   a discrete card with real device-local memory, hold it for models that do not fit or as the wedge remedy —
+   small models measured slower placed off VRAM than in it. Set `GGML_VK_PREFER_HOST_MEMORY=1` as an
    `Environment=` line in a systemd drop-in for each unit — e.g. a `gtt.conf` beside the unit holding
    `[Service]` plus that line — then `daemon-reload` and restart the unit; a running process keeps its old
    environment until it restarts, so a unit that was already up needs the restart to carry the key. The knob is
