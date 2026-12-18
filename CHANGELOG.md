@@ -200,6 +200,18 @@ stays recorded here so the history is not lost with the line. Lines carrying any
 BUILT, FILED, RECORD, PENDING, OPEN, SUPERSEDED) were left in place: part one now carries open work only. Pre-change
 copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
+## The machines view lists ONE endpoint once, even when it serves both lanes (T-1088) (2026-12-18 — tracker defect)
+
+**The finding.** `TODOS.md` item 293, filed 2026-12-17 from a live `queue_status` read: every host whose ONE registry entry serves both lanes answered its `machines.<host>.endpoints` with that entry TWICE — same id, same url, same route. Re-read live 2026-12-18 and it still stood: three held nodes, one dual-lane unit each, each printed its own slot twice, while the lane's own `endpoints` arrays each carried it once.
+
+**The cause, read and not assumed.** `rebuildEndpointViews` holds ONE entry object in both per-fn views, and `machineView` walks per fn and pushed a row for each visit — so the same endpoint was listed once per lane it serves.
+
+**The fix.** A per-view claim inside `machineView`: a registry row is claimed by the entry object itself, so the second lane's visit lists nothing new; the two primary rows are built per fn and claimed by their own url + route, so two units on two urls stay two rows and one engine serving both lanes is one row. Nothing else moved — the registry reads, `shared_fns`, placement, and the rule that a host carrying no registry entry keeps its exact key set (no `endpoints` key at all). No client change: the panel reads `machines[host].jobs` and never this array, so there is no face to confirm and no decision of the operator's inside it.
+
+**Measured.** Before, read live 2026-12-18 against the running host: three held nodes carrying ONE dual-lane unit each answered their own slot TWICE, while the node with one entry per lane answered two rows, one each — the defect, on the shape the fix claims to leave alone. After: six new pins in `tests/host.test.cjs` — the dual-lane entry listed once, both per-lane registry reads still carrying it, the two primaries still joining as two rows with the entry last and the order named, `shared_fns` untouched, and two DISTINCT single-lane entries on one host still listed twice (the no-over-dedupe half). host suite **3032 pass / 0 fail** (2026-12-18) against the 3026 of T-1087 — exactly +6, no other assertion moved; the block's 68 T-188 pins all still pass.
+
+**State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
+
 ## Per-lane auto-pause switches, and a paused lamp state on the player (T-1087) (2026-12-18 — operator instruction round)
 
 **The ask, verbatim.** "add 2 settings checkboxes: auto-pause lanes on errors: box TTS  box SST  -> should allow to disable pausing, default=on for both", and on the player's lamps: "make the font red (same red as mic button) if the lane is paused (errorstate)".
@@ -210,7 +222,7 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **Measured.** host 3026 pass 0 fail (new pins T-1087 a-h: defaults, round-trip, both refusals, the gate leaving two fast failures unpaused while the rows keep their errors, restore); ui_state 1206/0 (paused lamp red and steady; a controlled unpaused render keeps the ready-green claim under explicit state; U-14's two checks re-cut with a dated note because paused joined the lamp vocabulary and this fixture's tts poll carries it; T-798's column marker re-scoped to the limit-host control so the new bordered row cannot hijack it); tooltips 13/0; verb_contract 27/0 with a `lane_auto_pause` row in `docs/VERBS.md`.
 
-**State: BUILT, suite-green 2026-12-18; host half pending the operator's restart press; face-confirm owed before commit (§8.14).**
+**State: BUILT, suite-green and committed 2026-12-18, both faces confirmed by the operator before the commit. Host half LIVE — read back after the operator's restart of the same day: `lane_auto_pause` answers both lanes on and `is_default:true`.**
 
 ## The setup guide recommends the GTT host-memory drop-in as default on every Vulkan unit, and both units of the GPU node carry it (T-1086) (2026-12-18 — node + doc round)
 

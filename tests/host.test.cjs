@@ -10350,6 +10350,42 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && sStt2.endpoint_route === 'speech' && !!sStt2.job_id && 'transcript' in sStt2 && 'speaker_turns' in sStt2,
       Object.keys(sStt2).sort());
 
+    // ---- T-1088: ONE endpoint serving BOTH lanes is listed ONCE in the machines view ----
+    console.log('\n--- T-1088 machineView: a dual-lane endpoint is listed once, not once per lane ---');
+    const D = mk188();
+    await tick(30);
+    // One registry entry, both lanes, on the PRIMARY's own host — the shape a live lane read
+    // answered with that row printed twice, because machineView walks per fn.
+    const dAdd = await addE(D.api, { fn: 'tts', url: 'http://10.0.0.10:8964', lanes: ['tts', 'stt'] });
+    ok('T-1088: the entry registers as one endpoint carrying both lanes',
+      dAdd.ok === true && dAdd.endpoint.id === 'e-1', dAdd);
+    const dTts = J(await call(D.api, '/api/deepamp/endpoint_registry?fn=tts', 'GET'));
+    const dStt = J(await call(D.api, '/api/deepamp/endpoint_registry?fn=stt', 'GET'));
+    ok('T-1088: both per-lane registry reads still carry it — the dedupe is in the VIEW, never in the registry truth',
+      dTts.endpoints.length === 1 && dStt.endpoints.length === 1
+      && dTts.endpoints[0].id === 'e-1' && dStt.endpoints[0].id === 'e-1'
+      && JSON.stringify(dTts.endpoints[0].lanes) === JSON.stringify(['tts', 'stt']),
+      { tts: dTts.endpoints.map(function (e) { return e.id; }), stt: dStt.endpoints.map(function (e) { return e.id; }) });
+    const qsD = J(await call(D.api, '/api/deepamp/queue_status', 'GET'));
+    const dHost = qsD.machines['10.0.0.10'] || {};
+    ok('T-1088: the machines view lists that endpoint ONCE (before T-1088 the same entry was pushed once per lane)',
+      Array.isArray(dHost.endpoints) && dHost.endpoints.length === 3
+      && dHost.endpoints.filter(function (e) { return e.id === 'e-1'; }).length === 1, dHost.endpoints);
+    ok('T-1088: the two primaries still join that host as TWO rows — two units on two urls, primaries first, entry last',
+      dHost.endpoints[0].id === 'primary' && dHost.endpoints[0].url === 'http://10.0.0.10:8963'
+      && dHost.endpoints[1].id === 'primary' && dHost.endpoints[1].url === 'http://10.0.0.10:8962'
+      && dHost.endpoints[2].id === 'e-1' && dHost.endpoints[2].url === 'http://10.0.0.10:8964', dHost.endpoints);
+    ok('T-1088: the machine-level lane truth is untouched — shared_fns still names both lanes',
+      JSON.stringify(dHost.shared_fns) === JSON.stringify(['tts', 'stt']), dHost.shared_fns);
+    // And the other half of the key: two DISTINCT entries on one host are not folded together.
+    await addE(D.api, { fn: 'tts', url: 'http://10.0.0.30:8963' });
+    await addE(D.api, { fn: 'stt', url: 'http://10.0.0.30:8962' });
+    const dTwo = ((J(await call(D.api, '/api/deepamp/queue_status', 'GET')).machines || {})['10.0.0.30'] || {});
+    ok('T-1088: two single-lane entries on one host are still listed twice, both kept (no over-dedupe)',
+      Array.isArray(dTwo.endpoints) && dTwo.endpoints.length === 2
+      && dTwo.endpoints[0].id === 'e-2' && dTwo.endpoints[1].id === 'e-3', dTwo.endpoints);
+    D.bag.release();
+
     // ---- endpoint_models: the capability answer comes from the engine, on demand ----
     console.log('\n--- T-188 endpoint_models: on-demand capability refresh ---');
     const M = mk188({ modelsPayload: { data: [
