@@ -2835,8 +2835,8 @@ function voidViolations(runtime) {
     if (ownTxt(waits[0]) !== 'TTS2 slot busy') throw new Error('slot chip label: ' + ownTxt(waits[0]));
     const tip = String(waits[0].props.title || '');
     const NEED = ['endpoint TTS2: cpu2.test [id e-1]', 'http://cpu2.test:8963', 'already rendering ap-0601',
-      // U-18: the engine field (max_loaded_models=1) left the hover; the rule it stated is still stated.
-      'one job at a time on an engine', 'waits for that slot to free', 'a wait, not a failure and not a rejection'];
+      // U-18 kept its rule sentence; T-1104 (2026-12-19) re-cut the wording to the lane-aware slot rule.
+      'one row per lane is already running on it', 'waits for that slot to free', 'a wait, not a failure and not a rejection'];
     const miss = NEED.filter(function (p) { return tip.indexOf(p) < 0; });
     if (miss.length) throw new Error('slot chip tooltip misses: ' + miss.join(' | ') + '  <<' + tip + '>>');
     // The chip is a WAIT chip: same class as the pin / machine waits, and the row popup names

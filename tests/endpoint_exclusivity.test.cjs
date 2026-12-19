@@ -1362,6 +1362,44 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-1062 (b): the engine received exactly one render — the second same-lane row never reached it',
       countUrl(speechUrls(c), T2) === 1, speechUrls(c));
   }
+
+  // ---- T-1102 equivalence: cross-lane concurrency on a declared-cap engine -----------------------
+  {
+    // The ruling's shape, pinned: a merged slot at declared cap 2 behaves like two cap-1 endpoints.
+    // Section B above proves the same-lane half; this proves the equivalence half — a row of the OTHER
+    // lane runs beside the holder on ONE engine (same url, no park), and both reach their terminal
+    // state. Item 309 localized the old multi-context shapes as suite artifacts; this block is the
+    // deterministic home those pins were waiting for.
+    const c = mk({ registry: { tts: [ep('e-1', 'tts', T2, ['moss_ttsd'], { max_loaded_models: 2 })], stt: [ep('e-2', 'stt', T2, ['qwen3_asr'], { max_loaded_models: 2 })] } });
+    await tick(40);
+    const a = await tts(c, { text: 'equivalence holder row', endpoint_id: 'e-1' });
+    await tick(60);
+    ok('T-1102 (equiv): the holder renders on the declared-cap entry',
+      a.ok === true && a.status === 'running', { a: a.status });
+    const pStt = call(c.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: WAV231, endpoint_id: 'e-2' });
+    await tick(80);
+    const rs = await rows(c);
+    const sttRow = rs.filter(function (j) { return j.fn === 'stt'; })[0] || null;
+    ok('T-1102 (equiv): a row of the OTHER lane runs beside the holder on the same engine — no park, both live',
+      !!sttRow && sttRow.status === 'running' && sttRow.endpoint_id === 'e-2' && !sttRow.endpoint_slot_wait && !sttRow.machine_wait,
+      { row: sttRow && { st: sttRow.status, ep: sttRow.endpoint_id, wait: sttRow.endpoint_slot_wait || sttRow.machine_wait || null } });
+    // The transcription holds its shell until released — the (a) pattern — and a race guard keeps a
+    // non-completing dispatch from ending the process silently.
+    if (c.release) c.release();
+    await tick(200);
+    if (c.release) c.release();
+    const race = await Promise.race([pStt.then(function (r) { return J(r); }),
+      new Promise(function (res) { setTimeout(function () { res({ timeout: true }); }, 5000); })]);
+    ok('T-1102 (equiv): the cross-lane row reaches its terminal state on the same url — one engine, both lanes',
+      !!race && race.timeout !== true && race.ok === true && race.endpoint_id === 'e-2' && race.endpoint_url === T2
+      && countUrl(speechUrls(c), T2) >= 1 && countUrl(speechUrls(c, 'transcriptions'), T2) === 1,
+      { answer: race, speech: speechUrls(c), trans: speechUrls(c, 'transcriptions') });
+    const rs2 = await rows(c);
+    ok('T-1102 (equiv): both rows finished ok on their own entries',
+      rs2.length === 2 && rs2.every(function (j) { return j.status === 'ok'; }),
+      rs2.map(function (j8) { return j8.fn + ':' + j8.status; }));
+    if (c.release) c.release();
+  }
   {
     // C — an unread limit is today's bar, not a guess.
     const c = mk({ registry: { tts: [ep('e-1', 'tts', T2, ['moss_ttsd', 'qwen3-tts'], { max_loaded_models: 'two' })], stt: [] } });

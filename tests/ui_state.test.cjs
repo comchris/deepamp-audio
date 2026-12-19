@@ -4186,8 +4186,9 @@ let shim_rt = null;
   check('T-846: the row popup prints the cap the lane answer names — change the answer and the sentence changes',
     t846_titles.filter(function (t) { return /waits for machine cpu2\.test \(cap 3 per machine\) behind job ap-0501/.test(t); }).length === 1,
     t846_titles.filter(function (t) { return /machine cpu2/.test(t); }));
-  check('T-846: the row hover follows the same read and keeps the one-job-per-engine half beside it',
-    t846_titles.filter(function (t) { return /already holds its share of jobs \(cap 3 per machine, 1 per endpoint\)/.test(t); }).length >= 1,
+  // T-1104 (2026-12-19) wording recut at the operator's steer: scope words name their true scope.
+  check('T-846 + T-1104: the row hover follows the same read and keeps the endpoint-rule half beside it',
+    t846_titles.filter(function (t) { return /already holds its share of jobs \(cap 3 per machine, one row per lane per endpoint on top\)/.test(t); }).length >= 1,
     t846_titles.filter(function (t) { return /share of jobs/.test(t); }));
   // Comments are the record of what used to be said; this counts the sentences a panel actually prints.
   const src846 = require('fs').readFileSync(TARGET, 'utf8').split('\n')
@@ -6363,7 +6364,7 @@ let shim_rt = null;
   const t231_slotTip = String(((t231_slotChip || {}).props || {}).title || '');
   check('T-231 + T-656: the slot chip names the endpoint by its slot word, and its tooltip names the machine, keeps the id, names the job holding it and says WAIT, not failure or rejection',
     !!t231_slotChip && /endpoint TTS3: gpu1\.test \[id e-3\]/.test(t231_slotTip) && /gpu1\.test:8963/.test(t231_slotTip)
-    && /already rendering ap-0901/.test(t231_slotTip) && /one job at a time on an engine/.test(t231_slotTip)
+    && /already rendering ap-0901/.test(t231_slotTip) && /one row per lane is already running on it/.test(t231_slotTip)
     && /a wait, not a failure and not a rejection/.test(t231_slotTip), t231_slotTip);
   const t231_bootChip = t231_byClass(t231_rPl, 'audio-play-ep-wait').filter(function (e) { return ownText(e) === 'TTS3 engine not answering'; })[0];
   const t231_bootTip = String(((t231_bootChip || {}).props || {}).title || '');
