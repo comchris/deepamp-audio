@@ -143,6 +143,76 @@ function laneAnswer715(answer) {
   return bounded715(answer.json);
 }
 
+// T-1106: the settings door's read side - every family's own GET answer, merged raw under its key. No shape
+// knowledge lives here, so this can never drift from what the verbs answer; the precedence chain rides in the note.
+var SETTINGS_FAMILIES715 = ['limit_one_per_host', 'prefer_primary', 'stt_feed', 'job_timeout', 'generation_ceiling', 'voice_ceiling', 'takes_limit'];
+function settingsList715(audioPlay) {
+  return Promise.all(SETTINGS_FAMILIES715.map(function (fam) {
+    return lane(audioPlay, fam, { method: 'GET' }).then(laneAnswer715, function (err) {
+      return { ok: false, error: String((err && err.message) || err || 'the family gave no answer') };
+    });
+  })).then(function (answers) {
+    var families = {};
+    SETTINGS_FAMILIES715.forEach(function (fam, i) { families[fam] = answers[i]; });
+    return bounded715({ ok: true, settings: families,
+      note: 'each family\'s own current answer; precedence is environment > declared Config > persisted setting > default.' });
+  });
+}
+
+// T-1106: the write side's closed vocabulary - one entry per key, its parse turning the tool's single string
+// value into that verb's own body. What a parse cannot read is refused here with its shape named; what passes
+// still meets the verb's own validation, which names every bound. origin_policy is deliberately absent: its
+// confirm-word door stays with the panel.
+var SETTING_SHAPES715 = {
+  limit_one_per_host: { parse: function (raw) {
+    if (raw === 'true' || raw === 'false') return { body: { enabled: raw === 'true' } };
+    return { error: 'limit_one_per_host wants "true" or "false" - the machine-cap switch is a boolean.' };
+  } },
+  prefer_primary: { parse: function (raw) {
+    if (raw === 'true' || raw === 'false') return { body: { enabled: raw === 'true' } };
+    return { error: 'prefer_primary wants "true" or "false" - the placement switch is a boolean.' };
+  } },
+  job_timeout: { parse: function (raw) {
+    if (/^-?\d+(\.\d+)?$/.test(raw.trim())) return { body: { seconds: Number(raw.trim()) } };
+    return { error: 'job_timeout wants a number of seconds; the verb names its range when it refuses.' };
+  } },
+  generation_ceiling: { parse: function (raw) {
+    if (/^\d+$/.test(raw.trim())) return { body: { ceiling_s: Number(raw.trim()) } };
+    return { error: 'generation_ceiling wants a whole number of seconds - 0 lifts the ceiling.' };
+  } },
+  voice_ceiling: { parse: function (raw) {
+    if (/^\d+$/.test(raw.trim())) return { body: { voices: Number(raw.trim()) } };
+    return { error: 'voice_ceiling wants a whole number of distinct voices.' };
+  } },
+  stt_feed: { parse: function (raw) {
+    var parsed; try { parsed = JSON.parse(raw); } catch (e715) {
+      return { error: 'stt_feed wants a JSON object, e.g. {"rate":"source","channels":"mono"}; a retired mode key is refused by the verb.' };
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { error: 'stt_feed wants a JSON object with rate and/or channels.' };
+    var body715 = {};
+    if (parsed.rate !== undefined) body715.rate = parsed.rate;
+    if (parsed.channels !== undefined) body715.channels = parsed.channels;
+    if (body715.rate === undefined && body715.channels === undefined) return { error: 'stt_feed wants at least one of rate or channels.' };
+    return { body: body715 };
+  } },
+  takes_limit: { parse: function (raw) {
+    var parsed; try { parsed = JSON.parse(raw); } catch (e715) {
+      return { error: 'takes_limit wants a JSON object, e.g. {"mode":"limit","max_bytes":1073741824}.' };
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { error: 'takes_limit wants a JSON object with mode and/or max_bytes.' };
+    var body715 = {};
+    if (parsed.mode !== undefined) body715.mode = parsed.mode;
+    if (parsed.max_bytes !== undefined) body715.max_bytes = parsed.max_bytes;
+    if (body715.mode === undefined && body715.max_bytes === undefined) return { error: 'takes_limit wants mode and/or max_bytes.' };
+    return { body: body715 };
+  } },
+  set_save_path: { parse: function (raw) {
+    var d = raw.trim();
+    if (d.charAt(0) !== '/') return { error: 'set_save_path wants an absolute path - the verb additionally refuses quotes and metacharacters; empty resets to the default at the panel.' };
+    return { body: { dir: d } };
+  } },
+};
+
 // --- the five tools -------------------------------------------------------------------------
 // Each definition below follows one rule set: describe behaviour rather than implementation, put a
 // parameter's rule on the parameter, state each fact once, and leave out the constraints that are
@@ -310,9 +380,9 @@ function statusTool715(audioPlay) {
     parameters: {
       what: {
         type: 'string', required: true,
-        enum: ['lane', 'slots', 'slot_health', 'slot_models', 'lane_models', 'job', 'models', 'storage', 'recent'],
+        enum: ['lane', 'slots', 'slot_health', 'slot_models', 'lane_models', 'job', 'models', 'storage', 'settings', 'recent'],
         description:
-          'lane is queue state across both lanes, including which machines already hold jobs. slots is the endpoint registry for one lane — each entry names the lanes it serves. slot_health probes whether a slot answers, right now. slot_models is what one slot serves (needs id). job is one job row (needs job_id). models is the plugin\'s model audit across its slots. storage is what the store holds. recent is what the lane tools have already done.',
+          'lane is queue state across both lanes, including which machines already hold jobs. slots is the endpoint registry for one lane — each entry names the lanes it serves. slot_health probes whether a slot answers, right now. slot_models is what one slot serves (needs id). job is one job row (needs job_id). models is the plugin\'s model audit across its slots. storage is what the store holds. settings is what every persisted setting family answers right now, merged from each family\'s own GET. recent is what the lane tools have already done.',
       },
       fn: { type: 'string', enum: ['tts', 'stt'], description: 'Which lane. slots, slot_models and lane_models need it; lane answers both lanes at once; slot_health without it reads both.' },
       id: { type: 'string', description: 'For slot_models: the slot to ask about, from slots — primary, or an e-<digits> id. For slot_health it is optional, and with no id that read covers the primary and every registered entry of the lane it is asked of.' },
@@ -331,6 +401,8 @@ function statusTool715(audioPlay) {
       if (what === 'job') return lane(audioPlay, 'job_status', { query: { job_id: args.job_id } }).then(laneAnswer715);
       if (what === 'models') return lane(audioPlay, 'models_audit', {}).then(laneAnswer715);
       if (what === 'storage') return lane(audioPlay, 'storage_status', {}).then(laneAnswer715);
+      // T-1106: one read across the persisted settings families an agent debugs with — raw merged answers.
+      if (what === 'settings') return settingsList715(audioPlay);
       if (what === 'recent') return lane(audioPlay, 'lane_activity', { query: { since: 0 } }).then(laneAnswer715);
       return Promise.resolve({ ok: false, error: 'unknown what' });
     },
@@ -388,7 +460,7 @@ function controlTool715(audioPlay) {
     parameters: {
       what: {
         type: 'string', required: true,
-        enum: ['play', 'stop', 'clear', 'auto_gen', 'cancel', 'abort', 'halt', 'halt_lane', 'retry', 'flag', 'unflag'],
+        enum: ['play', 'stop', 'clear', 'auto_gen', 'cancel', 'abort', 'halt', 'halt_lane', 'retry', 'flag', 'unflag', 'set_setting'],
         description:
           'play starts one finished row in the panel (needs job_id; a queued or failed row has no take to hear). stop is the panel\'s own stop button: it stops the take, or the station when the station is what is playing. clear retires finished rows; a row still waiting in the queue is taken out of the line first, so no queued row survives a clear, and that costs the endpoint nothing. A row the lane is running is left alone — only its own control stops it. No audio file is deleted. Row controls, host-side and not held for the panel: cancel asks a running row to be killed; abort takes a queued row out of the line; halt reads the row first and does the right thing - dequeue when it waits, kill when it runs, an honest answer when there is nothing left to stop; halt_lane kills what the named lane runs now (needs fn); retry re-runs an error or aborted row faithfully; flag marks a row for a human with a token and a note; unflag clears the marks.',
       },
@@ -397,6 +469,8 @@ function controlTool715(audioPlay) {
       fn: { type: 'string', description: 'For halt_lane only: tts or stt - the lane whose running work is killed.' },
       flag: { type: 'string', description: 'For flag / unflag: the token naming what the mark is for, e.g. retry-questioned.' },
       note: { type: 'string', description: 'For flag only: one short sentence a human reads beside the token.' },
+      key: { type: 'string', enum: ['limit_one_per_host', 'prefer_primary', 'stt_feed', 'job_timeout', 'generation_ceiling', 'voice_ceiling', 'takes_limit', 'set_save_path'], description: 'For set_setting only: the setting family to write. Booleans (limit_one_per_host, prefer_primary) take "true" or "false"; the seconds families (job_timeout, generation_ceiling, voice_ceiling) take a number; stt_feed and takes_limit take a JSON object string whose shape their refusals name; set_save_path takes an absolute path - its current value is read from the storage op because the verb is POST-only.' },
+      value: { type: 'string', description: 'For set_setting only: the new value in the grammar its key names. The verb\'s own validation is the final gate and names every bound; agent-made changes are recorded through the same via tagging the row controls use.' },
     },
     output: jsonOut715(),
     execute: function (args) {
@@ -412,6 +486,20 @@ function controlTool715(audioPlay) {
           return Promise.resolve(bounded715({ ok: false, error: 'halt_lane needs fn - tts or stt, the lane whose running work is killed' }));
         }
         return lane(audioPlay, 'abort_fn', { method: 'POST', body: { fn: args.fn } }).then(laneAnswer715);
+      }
+      // T-1106: the settings door's write side - a closed key vocabulary riding each family's own verb.
+      if (what === 'set_setting') {
+        var fam715 = String(args.key || '');
+        var shape715 = SETTING_SHAPES715[fam715];
+        if (!shape715) {
+          return Promise.resolve(bounded715({ ok: false, error: 'set_setting knows these keys only: ' + Object.keys(SETTING_SHAPES715).join(', ') + '. origin_policy is not among them - its confirm-word door stays with the panel.' }));
+        }
+        if (args.value === undefined || args.value === null || String(args.value) === '') {
+          return Promise.resolve(bounded715({ ok: false, error: 'set_setting needs a value for ' + fam715 + ' - its grammar is named in the key description.' }));
+        }
+        var parsed715 = shape715.parse(String(args.value));
+        if (parsed715.error) return Promise.resolve(bounded715({ ok: false, error: parsed715.error }));
+        return lane(audioPlay, fam715, { method: 'POST', body: parsed715.body }).then(laneAnswer715);
       }
       if (typeof args.job_id !== 'string' || !args.job_id) {
         return Promise.resolve(bounded715({ ok: false, error: (what || 'that operation') + ' needs job_id - the row it acts on' }));

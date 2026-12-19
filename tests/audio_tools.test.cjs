@@ -1040,6 +1040,55 @@ function makeToolCtx(lane, agents) {
       { names: namesY });
   }
 
+  // ---- T-1106: the settings door - the list merges every family verb, the write rides the closed vocabulary ----
+  {
+    const laneZ = makeLane715();
+    const Z = makeToolCtx(laneZ);
+    Z.bag.newAgent('z');
+    mod.apply(Z.ctx, allOn715);
+    const runZ = function (name, args) { return Z.bag.byName(name).execute(args, {}); };
+
+    const zList = await runZ('audio_status', { what: 'settings' });
+    ok('T-1106 (a): the settings list asks all seven families and merges their own answers under each key',
+      laneZ.calls.length === 7 && laneZ.calls.every(function (c) { return c.opts.method === 'GET'; })
+      && zList.ok === true && zList.settings && Object.keys(zList.settings).length === 7
+      && zList.settings.stt_feed && zList.settings.stt_feed.verb === 'stt_feed',
+      { calls: laneZ.calls.map(function (c) { return c.verb; }), keys: zList.settings && Object.keys(zList.settings) });
+
+    await runZ('audio_control', { what: 'set_setting', key: 'limit_one_per_host', value: 'true' });
+    ok('T-1106 (b): a boolean family writes its verb body exactly - enabled true, nothing else',
+      laneZ.calls[7].verb === 'limit_one_per_host' && laneZ.calls[7].opts.method === 'POST'
+      && laneZ.calls[7].opts.body.enabled === true && Object.keys(laneZ.calls[7].opts.body).length === 1, laneZ.calls[7]);
+
+    await runZ('audio_control', { what: 'set_setting', key: 'job_timeout', value: '600' });
+    await runZ('audio_control', { what: 'set_setting', key: 'generation_ceiling', value: '120' });
+    await runZ('audio_control', { what: 'set_setting', key: 'voice_ceiling', value: '4' });
+    ok('T-1106 (c): the seconds families carry their own field names - seconds, ceiling_s, voices',
+      laneZ.calls[8].opts.body.seconds === 600 && laneZ.calls[9].opts.body.ceiling_s === 120
+      && laneZ.calls[10].opts.body.voices === 4, laneZ.calls.slice(8, 11));
+
+    await runZ('audio_control', { what: 'set_setting', key: 'stt_feed', value: '{"rate":"source","channels":"mono"}' });
+    ok('T-1106 (d): stt_feed passes rate and channels through to the verb untouched',
+      laneZ.calls[11].verb === 'stt_feed' && laneZ.calls[11].opts.body.rate === 'source'
+      && laneZ.calls[11].opts.body.channels === 'mono', laneZ.calls[11]);
+
+    await runZ('audio_control', { what: 'set_setting', key: 'set_save_path', value: '/tmp/deepamp-takes' });
+    const zPath = await runZ('audio_control', { what: 'set_setting', key: 'set_save_path', value: 'relative/x' });
+    ok('T-1106 (f): the save-path key carries its absolute path to the verb, and a relative one refuses at the tool',
+      laneZ.calls[12].verb === 'set_save_path' && laneZ.calls[12].opts.body.dir === '/tmp/deepamp-takes'
+      && zPath.ok === false && /absolute/.test(zPath.error || '') && laneZ.calls.length === 13,
+      { call: laneZ.calls[12], zPath: zPath.error });
+
+    const zBad = await runZ('audio_control', { what: 'set_setting', key: 'stt_feed', value: 'not json' });
+    const zKey = await runZ('audio_control', { what: 'set_setting', key: 'origin_policy', value: '{"allowed":["*"],"confirm":"x"}' });
+    const zNoVal = await runZ('audio_control', { what: 'set_setting', key: 'prefer_primary' });
+    ok('T-1106 (e): an unparseable value, an out-of-vocabulary key and a missing value all refuse at the tool with their shape named - no verb call spent',
+      zBad.ok === false && /JSON object/.test(zBad.error || '')
+      && zKey.ok === false && /origin_policy/.test(zKey.error || '')
+      && zNoVal.ok === false && laneZ.calls.length === 13,
+      { zBad: zBad.error, zKey: zKey.error, zNoVal: zNoVal.error, calls: laneZ.calls.length });
+  }
+
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
