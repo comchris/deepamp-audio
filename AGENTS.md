@@ -146,7 +146,8 @@ browser keys are `deepamp:*`.
    `audio_status` (lane,
    slots, slot health and models, one job, store, recent), `audio_voices` (list, register, remove,
    modes, measure), `audio_control` (play a row, stop, clear the playlist, arm or disengage the panel's
-   auto-generation chain), and `audio_registry` (add, update, remove — the registry-mutation door: a slot the
+   auto-generation chain — and since T-1098 host-side row controls too: cancel, abort, halt, halt_lane, retry,
+   flag, unflag), and `audio_registry` (add, update, remove — the registry-mutation door: a slot the
    operator has named is registered, a slot's own flags are changed, a slot is taken out; which slot is primary
    is not this tool). Each is independently
    switchable through the tool row's Config.
@@ -176,7 +177,9 @@ under the store's transcription directory, and that file is what a comparison re
 a voice-set comparison had to be re-run because a 400-character preview had been counted as a transcript.
 5. **`audio_control` does not act on the browser by itself.** It hands the action to the panel through
    `audioPlay.ask`, and the panel carries it out only while it is open. An action asked with no panel
-   open is reported as held, not done.
+   open is reported as held, not done. Since T-1098 the tool also carries host-side row controls (cancel,
+   abort, halt, halt_lane, retry, flag, unflag); those act on rows directly through the same verb seam the
+   other tools ride and are never held for the panel — the held-for-panel nature is the transport set.
 6. **`dispatch_stt` blocks until its job reaches a terminal state.** A short client timeout on a
    transcription is not a failure: the row exists and is running. Fire dispatches in parallel per STT
    endpoint or poll `job_status?job_id=`, and read the transcript from the row.

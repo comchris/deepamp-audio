@@ -381,21 +381,56 @@ function controlTool715(audioPlay) {
   return {
     name: 'audio_control',
     description:
-      'Ask the browser panel to do its own transport: play one finished take, stop what it is playing, or clear its finished rows. It can also arm or disengage the panel\'s auto-generation chain (auto_gen with a mode). The instruction is held for the panel and carried out only while the panel is open — the answer says that, instead of claiming it happened.',
+      'Ask the browser panel to do its own transport: play one finished take, stop what it is playing, or clear its finished rows. It can also arm or disengage the panel\'s auto-generation chain (auto_gen with a mode). The instruction is held for the panel and carried out only while the panel is open — the answer says that, instead of claiming it happened. It also carries host-side row controls - cancel, abort, halt, halt_lane, retry, flag, unflag - which act on rows directly through the same verbs the panel uses; those are not held for the panel.',
     parameters: {
       what: {
         type: 'string', required: true,
-        enum: ['play', 'stop', 'clear', 'auto_gen'],
+        enum: ['play', 'stop', 'clear', 'auto_gen', 'cancel', 'abort', 'halt', 'halt_lane', 'retry', 'flag', 'unflag'],
         description:
-          'play starts one finished row in the panel (needs job_id; a queued or failed row has no take to hear). stop is the panel\'s own stop button: it stops the take, or the station when the station is what is playing. clear retires finished rows; a row still waiting in the queue is taken out of the line first, so no queued row survives a clear, and that costs the endpoint nothing. A row the lane is running is left alone — only its own control stops it. No audio file is deleted.',
+          'play starts one finished row in the panel (needs job_id; a queued or failed row has no take to hear). stop is the panel\'s own stop button: it stops the take, or the station when the station is what is playing. clear retires finished rows; a row still waiting in the queue is taken out of the line first, so no queued row survives a clear, and that costs the endpoint nothing. A row the lane is running is left alone — only its own control stops it. No audio file is deleted. Row controls, host-side and not held for the panel: cancel asks a running row to be killed; abort takes a queued row out of the line; halt reads the row first and does the right thing - dequeue when it waits, kill when it runs, an honest answer when there is nothing left to stop; halt_lane kills what the named lane runs now (needs fn); retry re-runs an error or aborted row faithfully; flag marks a row for a human with a token and a note; unflag clears the marks.',
       },
       mode: { type: 'string', description: 'For auto_gen only: "on" arms the panel\'s chain (its next press of generate is what starts it, which is the shape that control has) or "off" disengages it. Rows the chain already dispatched keep running either way. auto_gen without a mode is refused.' },
-      job_id: { type: 'string', description: 'For play: the id of a finished row, from an audio_render answer or audio_status (recent).' },
+      job_id: { type: 'string', description: 'For play: the id of a finished row, from an audio_render answer or audio_status (recent). For the row controls (cancel, abort, halt, retry, flag, unflag): the row acted on.' },
+      fn: { type: 'string', description: 'For halt_lane only: tts or stt - the lane whose running work is killed.' },
+      flag: { type: 'string', description: 'For flag / unflag: the token naming what the mark is for, e.g. retry-questioned.' },
+      note: { type: 'string', description: 'For flag only: one short sentence a human reads beside the token.' },
     },
     output: jsonOut715(),
     execute: function (args) {
-      var held = audioPlay.ask(args.what, { job_id: args.job_id, mode: args.mode });
-      return Promise.resolve(bounded715(held));
+      // The transport set stays held for the panel; the row controls (T-1097) act host-side through the same
+      // verb seam every other tool rides, and the unified halt reads the row before it chooses.
+      var what = args.what;
+      if (what === 'play' || what === 'stop' || what === 'clear' || what === 'auto_gen') {
+        var held = audioPlay.ask(args.what, { job_id: args.job_id, mode: args.mode });
+        return Promise.resolve(bounded715(held));
+      }
+      if (what === 'halt_lane') {
+        if (args.fn !== 'tts' && args.fn !== 'stt') {
+          return Promise.resolve(bounded715({ ok: false, error: 'halt_lane needs fn - tts or stt, the lane whose running work is killed' }));
+        }
+        return lane(audioPlay, 'abort_fn', { method: 'POST', body: { fn: args.fn } }).then(laneAnswer715);
+      }
+      if (typeof args.job_id !== 'string' || !args.job_id) {
+        return Promise.resolve(bounded715({ ok: false, error: (what || 'that operation') + ' needs job_id - the row it acts on' }));
+      }
+      if (what === 'cancel') return lane(audioPlay, 'cancel_job', { method: 'POST', body: { job_id: args.job_id } }).then(laneAnswer715);
+      if (what === 'abort') return lane(audioPlay, 'abort_job', { method: 'POST', body: { job_id: args.job_id } }).then(laneAnswer715);
+      if (what === 'retry') return lane(audioPlay, 'retry_job', { method: 'POST', body: { job_id: args.job_id } }).then(laneAnswer715);
+      if (what === 'flag') return lane(audioPlay, 'job_flag', { method: 'POST', body: { job_id: args.job_id, flag: args.flag, note: args.note } }).then(laneAnswer715);
+      if (what === 'unflag') return lane(audioPlay, 'job_flag_clear', { method: 'POST', body: { job_id: args.job_id, flag: args.flag } }).then(laneAnswer715);
+      if (what === 'halt') {
+        return lane(audioPlay, 'job_status', { query: { job_id: args.job_id } }).then(function (st) {
+          // A status read arrives with the row flat or nested under job; both shapes are read.
+          var answer = st && st.json ? st.json : null;
+          var row = answer && answer.job ? answer.job : answer;
+          var status = row && typeof row.status === 'string' ? row.status : '';
+          if (status === 'queued') return lane(audioPlay, 'abort_job', { method: 'POST', body: { job_id: args.job_id } }).then(laneAnswer715);
+          if (status === 'running') return lane(audioPlay, 'cancel_job', { method: 'POST', body: { job_id: args.job_id } }).then(laneAnswer715);
+          if (status) return bounded715({ ok: false, error: 'the row is already ' + status + ' - nothing left to stop' });
+          return bounded715(answer || { ok: false, error: 'the lane gave no row for that job_id' });
+        });
+      }
+      return Promise.resolve(bounded715({ ok: false, error: 'unknown what' }));
     },
   };
 }

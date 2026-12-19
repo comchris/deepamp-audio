@@ -230,8 +230,11 @@ function makeToolCtx(lane, agents) {
   // because a test that reads the live host is a test that fails when the host is not there.
   console.log('  MEASURE  ' + defs.length + ' tool definitions: ' + bytes715 + ' bytes; one scoped section: ' + sectionBytes715
     + ' bytes; total model-facing text added per agent: ' + (bytes715 + sectionBytes715) + ' bytes');
-  ok('T-715 d6: the model-facing text stays under the ceiling this card set for itself (16 KB per agent)',
-    bytes715 + sectionBytes715 < 16000, { bytes: bytes715 + sectionBytes715 });
+  // T-1098 contract change (2026-12-19, operator's "job control should be 'defaults' not 'debug'" + "do the
+  // unify"): the ceiling rises from 16 000 to 17 500 for the seven row controls on audio_control - counted
+  // here and not assumed; measured at the re-cut: 16 519 bytes.
+  ok('T-715 d6 (ceiling re-raised by T-1098, counted here): the model-facing text stays under the ceiling this card set for itself',
+    bytes715 + sectionBytes715 < 17500, { bytes: bytes715 + sectionBytes715 });
 
   // ---- 5. every call goes to the verb the panel would use, marked as an agent call ----------
   console.log('--- T-715 e: the verbs a tool actually asks for ---');
@@ -746,8 +749,11 @@ function makeToolCtx(lane, agents) {
     // measure carries — the number is counted from the definitions that were actually registered, and a rise
     // has to be a decision written down, not a drift. Measured on this card: 9 512 bytes of definitions plus
     // 1 653 of scoped section, and the figure below is the part this assertion has always counted.)
-    ok('T-852 (T-899: the ceiling rises from 9 000 to 10 000 for the conversion door, counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
-      shownJ9 > 7000 && shownJ9 < 10000, { bytes_handed_to_one_agent: shownJ9 });
+    // T-1098 contract change (2026-12-19): the ceiling rises again, from 10 000 to 11 000, for the job-control
+    // defaults on audio_control ("job control should be 'defaults' not 'debug'" + "do the unify") - counted here
+    // and not assumed; measured at the re-cut: 10 222 bytes handed to one agent.
+    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
+      shownJ9 > 7000 && shownJ9 < 11000, { bytes_handed_to_one_agent: shownJ9 });
 
     ok('T-852: no verb, no route, no parameter name, no enum value and no tool name moved — the calls still land where they landed before',
       (function () {
@@ -899,6 +905,85 @@ function makeToolCtx(lane, agents) {
       jobTA.loaded_for_dispatch === true && jobTA.load_via === 'package_id'
       && jobTA.lane_routed_to === 'tts' && 'route_reason' in jobTA,
       { load_via: jobTA.load_via, routed_to: jobTA.lane_routed_to });
+  }
+
+  // T-1098 (2026-12-19): job control is a default surface, at the operator's word ("job control should be
+  // 'defaults' not 'debug'" on the grouping table; "do the unify" on the cancel/abort difference). The
+  // transport set keeps the held-instruction seam; the row controls ride the same verb seam every other
+  // tool rides, and halt reads the row before it chooses between dequeue and kill.
+  {
+    let jcStatus = 'queued';
+    const laneJC = makeLane715(function (verb) {
+      if (verb === 'job_status') {
+        // Both shapes a status read can arrive in: the row flat, or nested under job.
+        if (jcStatus === 'running') return { status: 200, json: { ok: true, id: 'ap-jc', status: 'running' } };
+        return { status: 200, json: { ok: true, job: { id: 'ap-jc', status: jcStatus } } };
+      }
+      return { status: 200, json: { ok: true, verb: verb } };
+    });
+    const JC = makeToolCtx(laneJC);
+    JC.bag.newAgent('jc');
+    mod.apply(JC.ctx, allOn715);
+    const jcRun = function (args) { return JC.bag.byName('audio_control').execute(args, {}); };
+    const jcTool = JC.bag.byName('audio_control');
+
+    const enumJC = (jcTool.parameters.what.enum || []).join(',');
+    ok('T-1098: the what set carries the seven row controls beside the four transport whats, and the description says which half is held for the panel',
+      ['cancel', 'abort', 'halt', 'halt_lane', 'retry', 'flag', 'unflag'].every(function (w) { return enumJC.indexOf(w) >= 0; })
+      && /host-side row controls/.test(String(jcTool.description)) && /not held for the panel/.test(String(jcTool.description))
+      && !!jcTool.parameters.fn && !!jcTool.parameters.flag && !!jcTool.parameters.note, enumJC);
+
+    await jcRun({ what: 'cancel', job_id: 'ap-jc' });
+    await jcRun({ what: 'abort', job_id: 'ap-jc' });
+    await jcRun({ what: 'retry', job_id: 'ap-jc' });
+    ok('T-1098: cancel, abort and retry are POSTs to the row verbs they name, from an agent, with the id in the body',
+      laneJC.calls[0].verb === 'cancel_job' && laneJC.calls[0].opts.method === 'POST' && laneJC.calls[0].opts.body.job_id === 'ap-jc'
+      && laneJC.calls[1].verb === 'abort_job' && laneJC.calls[2].verb === 'retry_job'
+      && laneJC.calls.every(function (c) { return c.opts.via === 'agent'; }), laneJC.calls.map(function (c) { return c.verb; }));
+
+    await jcRun({ what: 'flag', job_id: 'ap-jc', flag: 'retry-questioned', note: 'sounds thin' });
+    await jcRun({ what: 'unflag', job_id: 'ap-jc', flag: 'retry-questioned' });
+    ok('T-1098: flag and unflag ride job_flag / job_flag_clear with the token and the note passed through',
+      laneJC.calls[3].verb === 'job_flag' && laneJC.calls[3].opts.body.flag === 'retry-questioned'
+      && laneJC.calls[3].opts.body.note === 'sounds thin'
+      && laneJC.calls[4].verb === 'job_flag_clear' && laneJC.calls[4].opts.body.flag === 'retry-questioned',
+      laneJC.calls.slice(3).map(function (c) { return c.verb; }));
+
+    jcStatus = 'queued';
+    await jcRun({ what: 'halt', job_id: 'ap-jc' });
+    ok('T-1098: halt on a queued row reads the row first and dequeues it',
+      laneJC.calls[5].verb === 'job_status' && laneJC.calls[6].verb === 'abort_job'
+      && laneJC.calls[6].opts.body.job_id === 'ap-jc', laneJC.calls.slice(5).map(function (c) { return c.verb; }));
+
+    jcStatus = 'running';
+    await jcRun({ what: 'halt', job_id: 'ap-jc' });
+    ok('T-1098: halt on a running row kills it instead - and reads the flat status shape too',
+      laneJC.calls[7].verb === 'job_status' && laneJC.calls[8].verb === 'cancel_job', laneJC.calls.slice(7).map(function (c) { return c.verb; }));
+
+    jcStatus = 'ok';
+    const nBeforeJC = laneJC.calls.length;
+    const doneJC = await jcRun({ what: 'halt', job_id: 'ap-jc' });
+    ok('T-1098: halt on a finished row answers honestly and spends no second verb call',
+      doneJC.ok === false && /already ok/.test(String(doneJC.error)) && laneJC.calls.length === nBeforeJC + 1,
+      { ans: doneJC, calls: laneJC.calls.slice(nBeforeJC).map(function (c) { return c.verb; }) });
+
+    await jcRun({ what: 'halt_lane', fn: 'stt' });
+    ok('T-1098: halt_lane asks abort_fn for the named lane',
+      laneJC.calls[laneJC.calls.length - 1].verb === 'abort_fn' && laneJC.calls[laneJC.calls.length - 1].opts.body.fn === 'stt');
+    const nBeforeJC2 = laneJC.calls.length;
+    const noFnJC = await jcRun({ what: 'halt_lane' });
+    ok('T-1098: halt_lane without a lane is refused at the door and spends no call',
+      noFnJC.ok === false && /needs fn/.test(String(noFnJC.error)) && laneJC.calls.length === nBeforeJC2, noFnJC);
+
+    const nBeforeJC3 = laneJC.calls.length;
+    const noIdJC = await jcRun({ what: 'cancel' });
+    ok('T-1098: a row control without its job_id is refused at the door and spends no call',
+      noIdJC.ok === false && /needs job_id/.test(String(noIdJC.error)) && laneJC.calls.length === nBeforeJC3, noIdJC);
+
+    // The transport half keeps its seam: these still go to the panel, not to the lane.
+    await jcRun({ what: 'play', job_id: 'ap-jc' });
+    ok('T-1098: the transport set is untouched - play still rides the held-instruction seam',
+      laneJC.asks.length === 1 && laneJC.asks[0].action === 'play' && laneJC.asks[0].args.job_id === 'ap-jc', laneJC.asks);
   }
 
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
