@@ -83,7 +83,9 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    **not part of the plugin's runtime and no suite reads them**. The model runners this list used to carry are
    deprecated (`CHANGELOG.md` T-1092): a sweep runs in-session through the tools now. The five HTTP-riding
    tools still listed here are inert under the harness's current admission until their migration pass
-   (`CHANGELOG.md` T-1091) — they ship, and they do not run.
+   (`CHANGELOG.md` T-1091) — they ship, and they do not run. Pairing and token links sign a BROWSER or a device
+   into a session; they never arm a headless caller — the credential hunt of `CHANGELOG.md` T-1091 found no shell
+   path, measured again 2026-12-18/19 (`docs/FACTS.md`, "What rc.4's carrier admission measured").
 10. `scratch/` — this package's own working files: full-run logs, pre-change copies, measured dumps.
    Temp state, not a deliverable, and the first thing a `.gitignore` should keep out.
 11. `LOCALHOSTS.md` — **this machine's names and paths**, and it is in `.gitignore` on purpose: git never tracks

@@ -1649,3 +1649,24 @@ carries the audit so there is one source for it.
 **Found and closed:** a bare IPv6 literal is refused with a reason naming the fix; loopback is one key at every
 host-keyed site; IPv6 literals pass the gate and `hostKeyOf`. **Left by design:** the origin allow-list does not
 accept an IPv6 authority (a security door with a strict canonical form).
+
+## What rc.4's carrier admission measured on 2026-12-18/19, and what a pairing session is not (T-1091, T-1093; `TODOS.md` item 304)
+
+Measured across two days on the running install (DSH 0.3.0-rc.4). Each fact below carries its row or its window.
+
+1. **A shell caller of the plugin's verbs has no credential path.** Repeatedly `401 unauthorized`; T-1091's hunt
+   (token files, env keys, CLI) found none under rc.4's per-route admission. The five HTTP-riding scripts ship inert
+   because of this measurement, not because they are broken.
+2. **A signed-in same-origin page passes both doors.** The live inline attach (`b-292061`, audit stamp persisted on
+   `ap-1359`, one `audit_attach` perf line carrying `report:"inline"`) was fired from a paired browser context:
+   HTTP 200, `ok:true`, `parts_updated:1`. The plugin's own origin and Host fences sit behind harness admission, not
+   in front of it (AGENTS.md §6).
+3. **The connect page offers two doors** — its own words: a login link copied from Settings → Remote connection on a
+   signed-in device, or device pairing (the requesting device shows a code, approved from Settings inside a ~5-minute
+   window). Measured over three windows on 2026-12-19: two lapsed with no pending request visible on the operator's
+   side; the third was approved in ~22 s. Not filed as a defect because it succeeded once — if "no request appears"
+   recurs, that is the moment to write it down.
+4. **Pairing grants a browser session; it never arms a headless script.** The distinction facts 1-2 imply and item
+   304 now investigates: whether rc.4's session-cookie scope makes the plugin's origin/Host settings redundant, or
+   they remain the only stop between a malicious page in a signed-in browser and the lane. Answered nowhere yet —
+   the question is filed, not resolved.

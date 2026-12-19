@@ -66,6 +66,12 @@ docs as PROMPT_... and point at it from AGENTS.md").
    **token URL**: the plain harness address answers "dsh web authentication required" and the page logs a single `401`.
    Read it from the pane that runs the harness — `tmux capture-pane -p -S -40 -t 0:0 | grep 'dsh web: http'` — and
    take the **last** line: a new token is printed at every restart, so an earlier one in the scrollback is not valid.
+   **Updated 2026-12-19 (measured under DSH 0.3.0-rc.4):** the tmux token read above is legacy guidance — no tmux
+   server runs on this host as of that measurement, and the route was not re-verified there. The connect page a
+   session-less browser lands on offers two doors instead: a login link copied from Settings → Remote connection on
+   a signed-in device, or device pairing (the requesting browser shows a code, approved from Settings inside a
+   ~5-minute window). Either yields the session the probe needs; a plain shell caller still answers `401 unauthorized`
+   at the plugin's verbs with no session at all (`CHANGELOG.md` T-1091).
    Pass it as `DSH_GUI_URL` to a probe written against `playwright-core` (the form the probes in `scratch/` use:
    `waitForFunction` on `[class*="audio-play-panel"]`, then read the panel's own DOM). Dispatch nothing, write no
    audio, and print the browser console: a clean verification is zero errors, zero warnings, zero failed requests. A
