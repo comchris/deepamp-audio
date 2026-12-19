@@ -47,6 +47,9 @@ export const Config = z.object({
   control: z.boolean().default(true).description('Offer the tool that asks the browser panel to play, stop, or clear.'),
   // T-1041 (2026-12-12): the registry-mutation door, a standalone switch, default ON.
   registry: z.boolean().default(true).description('Offer the tool that adds, updates or removes an endpoint slot.'),
+  // T-1103 (2026-12-19): the debug/ops group — one switch per the operator's ruling, default OFF. Off is
+  // zero tokens; who is in the group is a version decision, not runtime config.
+  debug: z.boolean().default(false).description('Offer the gated debug group: verification ingest, media ops and diagnostic reads.'),
   // T-903 (2026-11-20, at the operator's word): the default moved to OFF. The ask duplicated a decision the operator
   // had already made by naming the scene and the model, and the rule it stood for — a scene is never re-rendered
   // without the operator saying so — is what their own request satisfies. A row that wants the ask declares
@@ -546,6 +549,44 @@ function laneSection715(scoped) {
   });
 }
 
+// T-1103: the gated debug group — one tool row behind the `debug` switch, its op enum naming the verbs
+// the lane already keeps for exactly this work: verification ingest, the media ops, and the diagnostic
+// reads. Each op IS its verb's name; params ride as the query (GET-shaped ops) or the body (POST).
+function debugTool715(audioPlay) {
+  var OPS1103 = ['batch_audit_attach', 'slice_job', 'resample_audio', 'convert_item', 'diar_to_chunks',
+    'mix_audio', 'remux_video', 'wave_peaks', 'job_flags', 'log_tail', 'perf_stats', 'perf_tail',
+    'endpoint_failures', 'endpoint_failures_clear'];
+  var GET1103 = { wave_peaks: 1, job_flags: 1, log_tail: 1, perf_stats: 1, perf_tail: 1,
+    endpoint_failures: 1, endpoint_failures_clear: 1 };
+  return {
+    name: 'audio_debug',
+    description:
+      'The gated debug group, offered only when the operator declares it: verification ingest, media ops and diagnostic reads. Each op is the verb of its own name — batch_audit_attach ingests a verification verdict; slice_job, resample_audio, convert_item, diar_to_chunks, mix_audio and remux_video are the media operations; wave_peaks plus job_flags, log_tail, perf_stats, perf_tail, endpoint_failures and endpoint_failures_clear are the diagnostic reads. params carries that verb\'s own fields as docs/VERBS.md documents them.',
+    parameters: {
+      op: {
+        type: 'string', required: true, enum: OPS1103,
+        description:
+          'The group member to run — it names the verb of its own name. Omitted params ride as an empty query or body.'
+      },
+      params: {
+        type: 'object',
+        description:
+          'The verb\'s own fields for this op, exactly as docs/VERBS.md documents them — sent as the query for the GET-shaped ops (wave_peaks, job_flags, log_tail, perf_stats, perf_tail, endpoint_failures, endpoint_failures_clear) and as the body for the rest.'
+      }
+    },
+    output: jsonOut715(),
+    execute: function (args) {
+      var op = String((args && args.op) || '');
+      if (OPS1103.indexOf(op) < 0) {
+        return Promise.resolve(bounded715({ ok: false, error: 'unknown debug op — the enum lists the group' }));
+      }
+      var p = (args && args.params && typeof args.params === 'object' && !Array.isArray(args.params)) ? args.params : {};
+      var opts = GET1103[op] ? { query: p } : { method: 'POST', body: p };
+      return lane(audioPlay, op, opts).then(laneAnswer715);
+    }
+  };
+}
+
 // --- per-agent installation -----------------------------------------------------------------
 // Registered on the agent's own scope, so one agent's tools are removed with that agent, and held
 // here as well, so unloading this component removes them too. Both halves are needed: unloading a
@@ -558,12 +599,13 @@ function install(agent, ctx, config) {
   try {
     // The section is about the tools. With none of them mounted it would describe a lane this agent
     // has no way to touch, so it is registered only when at least one tool is.
-    if (config.render || config.status || config.voices || config.control || config.registry) register(laneSection715(scoped));
+    if (config.render || config.status || config.voices || config.control || config.registry || config.debug) register(laneSection715(scoped));
     if (config.render) register(scoped.tools.register(renderTool715(audioPlay)));
     if (config.status) register(scoped.tools.register(statusTool715(audioPlay)));
     if (config.voices) register(scoped.tools.register(voicesTool715(audioPlay)));
     if (config.control) register(scoped.tools.register(controlTool715(audioPlay)));
     if (config.registry) register(scoped.tools.register(registryTool715(audioPlay)));
+    if (config.debug) register(scoped.tools.register(debugTool715(audioPlay)));
   } catch (e) {
     for (var i = disposers.length - 1; i >= 0; i--) { try { disposers[i](); } catch (e2) { /* already gone */ } }
     throw e;
@@ -580,7 +622,8 @@ function apply(ctx, config) {
     voices: config.voices !== undefined ? config.voices : true,
     control: config.control !== undefined ? config.control : true,
     registry: config.registry !== undefined ? config.registry : true,
-    scene_guard: config.scene_guard !== undefined ? config.scene_guard : false,   // T-903: off unless a row declares it
+    scene_guard: config.scene_guard !== undefined ? config.scene_guard : false,   // T-903: off unless a row declar
+    debug: config.debug !== undefined ? config.debug : false,                     // T-1103: the group is off unless declaredes it
   };
   var installed = new Map();
   var maybeInstall = function (agent) {

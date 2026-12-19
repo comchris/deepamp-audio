@@ -150,7 +150,9 @@ browser keys are `deepamp:*`.
    flag, unflag), and `audio_registry` (add, update, remove — the registry-mutation door: a slot the
    operator has named is registered, a slot's own flags are changed, a slot is taken out; which slot is primary
    is not this tool). Each is independently
-   switchable through the tool row's Config.
+   switchable through the tool row's Config. A sixth row, `audio_debug` — the gated debug group
+   (verification ingest, media ops, diagnostic reads) — registers only when the operator declares it
+   (`config.debug`, off by default, T-1103), so the five above are the whole of a default install.
 
 ## 5. Rules that stop a session doing work twice
 
@@ -207,7 +209,9 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    secondary option under a soft cap of 2 jobs per machine. `prefer_primary` is a persisted switch,
    default OFF, and it is a re-sort *inside* the free group, never a tier above it. A pin
    (`endpoint_id`) is evaluated alone and never falls back. A pin outranks the switch. A paused, offline
-   or unknown primary is never preferred.
+   or unknown primary is never preferred. **One active row per lane per endpoint** (T-1102): the
+   endpoint's declared cap bounds its total running rows, and a single lane never stacks two on one
+   endpoint — a merged dual-lane slot at declared cap 2 therefore behaves like two cap-1 endpoints.
 9. **The capability bar refuses from KNOWN capability only.** What this item states is the lane's runtime behaviour — what the bar refuses, what a dispatch pays, what a cold record answers — and it is not a rule about how code may change: it is never a reason to decline a change, and a change that moves one of these behaviours is ruled on as that behaviour change. An unknown model or an unreadable capability
    page stays permissive; `force:true` steps over the bar and leaves a row note and one override record.
    A bar refusal happens before a row exists: no id spent, nothing counted against any ceiling.
@@ -329,7 +333,9 @@ binary before the build, are what make either change one command to undo.
    that gate.** The panel's two prefill numbers are browser-side and the host half holds no copy of them, so
    the fill has no plugin default and no family-name guess to fall back on: no record, no claim. **A length a
    caller names arrives as `options.duration_seconds`** — from the panel's duration field, from `audio_render`'s
-   `generate` kind (T-839), or from a direct verb call — and a named length is never replaced by a fill. The
+   `generate` kind (T-839), or from a direct verb call — and a named length is never replaced by a fill. **A length named at the
+   verb-body top level is adopted into options before the gates read it** (T-1101): nested wins when
+   both spellings are present, and the row says which spelling was adopted or ignored. The
    card is `CHANGELOG.md` T-837, and the tool half of it is `CHANGELOG.md` T-839.
 18. **The side a preset carries is read off its folder, and the model a preset carries is the model it was run
    with.** Two records, both read from what happened, and no third source. A prompt that came from a preset under

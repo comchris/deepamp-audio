@@ -1311,7 +1311,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // ==========================================================================
   // T-1062 — the endpoint's own limit decides the slot bar, and one url is one engine.
   // ==========================================================================
-  console.log('\n--- T-1062: one url is one engine across lanes; the declared limit is the bar ---');
+  console.log('\n--- T-1062: one url is one engine across lanes; the declared limit is the bar, lane-aware since T-1102 ---');
   {
     // A — two lanes on ONE url: a live render on one lane books the other lane's slot.
     const c = mk({ ttsUrl: T1, sttUrl: T1 });
@@ -1340,24 +1340,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { st: done && done.status, urls: speechUrls(c, 'transcriptions') });
   }
   {
-    // B — a declared limit is the bar: N rows render, the N+1-th parks.
+    // B — re-cut 2026-12-19 (T-1102 contract change): the declared limit still bounds an endpoint's
+    // TOTALS, but a single lane never stacks two on one endpoint. The ruling that moved this pin,
+    // verbatim: "we do not want it to result in two TTS models loaded on a single TTS lande and
+    // vice versa for STT" (CHANGELOG.md T-1102). The old shape of this section — two tts rows both
+    // rendering at cap 2 — is what the ruling bars; the third-row pin folded into it, since under
+    // the lane rule every further same-lane row parks behind the first holder.
     const c = mk({ registry: { tts: [ep('e-1', 'tts', T2, ['moss_ttsd', 'qwen3-tts'], { max_loaded_models: 2 })], stt: [] } });
     await tick(40);
     const a = await tts(c, { text: 'first row on the two-slot endpoint', endpoint_id: 'e-1' });
     await tick(60);
-    const b = await tts(c, { text: 'second row on the two-slot endpoint', endpoint_id: 'e-1' });
+    ok('T-1062 (b): the first row renders on the declared-cap endpoint under its lane bar',
+      a.status === 'running', { a: a.status });
+    const b = await tts(c, { text: 'second tts row on the two-slot endpoint', endpoint_id: 'e-1' });
     await tick(60);
-    ok('T-1062 (b): a declared limit of 2 lets two rows render on one endpoint',
-      a.status === 'running' && b.status === 'running', { a: a.status, b: b.status });
-    ok('T-1062 (b): the engine received exactly two renders — the limit is booked, not guessed',
-      countUrl(speechUrls(c), T2) === 2, speechUrls(c));
-    const d = await tts(c, { text: 'third row on the two-slot endpoint', endpoint_id: 'e-1' });
-    await tick(60);
-    const dRow = await row(c, d.job_id);
-    ok('T-1062 (b): the third row parks at the declared limit and names a holder',
-      d.status === 'queued' && !!dRow.endpoint_slot_wait && !!dRow.endpoint_slot_wait.job_id
-      && countUrl(speechUrls(c), T2) === 2,
-      { st: d.status, wait: dRow.endpoint_slot_wait });
+    const bRow = await row(c, b.job_id);
+    ok('T-1062 (b): a second row of the SAME lane parks below the declared total — the cap bounds totals, the lane rule bounds stacking',
+      a.status === 'running' && b.status === 'queued' && !!bRow.endpoint_slot_wait
+      && String(bRow.endpoint_slot_wait.job_id) === String(a.job_id) && bRow.park_reason === 'slot',
+      { b: b.status, wait: bRow.endpoint_slot_wait });
+    ok('T-1062 (b): the engine received exactly one render — the second same-lane row never reached it',
+      countUrl(speechUrls(c), T2) === 1, speechUrls(c));
   }
   {
     // C — an unread limit is today's bar, not a guess.

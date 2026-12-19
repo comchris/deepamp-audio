@@ -28176,6 +28176,137 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       { projection_entry: litText837.replace(/\s+/g, ' ').slice(0, 240) });
   }
 
+  // ---- T-1101: a top-level length is adopted into options, and the row says so ----------------
+  {
+    console.log('\n--- T-1101: a generated take that names its length at the verb-body top level carries it ---');
+    // The measured fault this closes (2026-12-18): the gen wire builder sets req.options only from job.options,
+    // so a direct verb call carrying duration_seconds at the body top level dropped it silently and the row
+    // rendered the engine's own default. The fix adopts the top-level number into options before the ceiling
+    // gate, the cleaner and the wire read it; nested wins when both are present; the row names which spelling
+    // was adopted or ignored.
+    const W1101 = { data: [
+      { id: 't1101-music', family: 't1101_music', task: 'gen', mode: 'offline', path: '/mnt/llama/audio.cpp/t1101_music.gguf', loaded: false },
+    ] };
+    // The pad mirrors T-837's table exactly: the capability reader has a minimum-page floor
+    // (item 279's measured history), and an unpadded small page can be read as nothing at all.
+    const TBL1101 = JSON.stringify({ object: 'list', pad: 'x'.repeat(2600), data: [
+      { id: 't1101-music', family: 't1101_music', task: 'gen', params: [
+        { name: 'duration_sec', type: 'number', required: false, default: 120, minimum: 0,
+          description: 'Maximum generated audio duration in seconds; must be > 0 when set; default 120.' } ] },
+    ] });
+    const mk1101 = function () {
+      const C = makeCtx({ modelsPayload: W1101, capabilityPage: TBL1101, fastTimers: true });
+      mod.apply(C.ctx);
+      C.api = C.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+      C.J = function (res) { return JSON.parse(res.body); };
+      C.row = async function (id) { return C.J(await call(C.api, '/api/deepamp/job_status?job_id=' + id, 'GET')); };
+      C.bodyOf = function (prompt) {
+        const hits = (C.bag.specs || []).filter(function (s) {
+          return /\/v1\/tasks\/run/.test(String(s.command || '')) && String(s.stdin || '').indexOf(prompt) >= 0;
+        });
+        return hits.length ? String(hits[hits.length - 1].stdin) : '';
+      };
+      C.ev = function (name) {
+        return (C.bag.shellCalls || []).filter(function (c) {
+          return new RegExp('"ev":"' + name + '"').test(String(c));
+        }).length;
+      };
+      return C;
+    };
+
+    // (a) the adoption itself: carried on the wire under the record's own spelling exactly once, the row
+    //     says it adopted the top-level spelling, and the fill does not fire over a named length.
+    const A1101 = mk1101();
+    await tick(30);
+    const d1101a = A1101.J(await call(A1101.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 't1101-music', text: 'harbor lights at low tide', duration_seconds: 10 }));
+    await tick(400);
+    const r1101a = await A1101.row(d1101a.job_id);
+    const b1101a = A1101.bodyOf('harbor lights at low tide');
+    ok('T-1101 (a): a top-level duration_seconds is adopted into options and the row says so — the wire carries ONE spelling, the record-s own',
+      d1101a.ok === true && /"duration_sec":"10"/.test(b1101a) && (b1101a.match(/duration_sec/g) || []).length === 1
+      && /adopted from the top-level duration_seconds/.test(String(r1101a.note || ''))
+      && !/length filled/.test(String(r1101a.note || '')) && A1101.ev('duration_adopted') === 1,
+      { dispatch: d1101a, body: b1101a.slice(0, 260), note: r1101a.note });
+
+    // (b) nested wins when both are present, and the ignored top-level is said on the row — not silent.
+    const B1101 = mk1101();
+    await tick(30);
+    const d1101b = B1101.J(await call(B1101.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 't1101-music', text: 'a fog horn across the bay', duration_seconds: 10,
+        options: { duration_sec: '45' } }));
+    await tick(400);
+    const r1101b = await B1101.row(d1101b.job_id);
+    const b1101b = B1101.bodyOf('a fog horn across the bay');
+    ok('T-1101 (b): nested wins when both spellings are present, and the ignored top-level is named on the row',
+      d1101b.ok === true && /"duration_sec":"45"/.test(b1101b)
+      && /top-level duration_seconds ignored: options carries the length/.test(String(r1101b.note || ''))
+      && B1101.ev('duration_top_level_ignored') === 1,
+      { dispatch: d1101b, body: b1101b.slice(0, 260), note: r1101b.note });
+
+    // (c) an adopted number is a caller's ask: over the ceiling it is refused with the ceiling named, and no
+    //     row exists — the adoption runs first precisely so this gate sees the number.
+    const C1101 = mk1101();
+    await tick(30);
+    const ceil1101 = C1101.J(await call(C1101.api, '/api/deepamp/generation_ceiling', 'POST', { ceiling_s: 60 }));
+    const d1101c = C1101.J(await call(C1101.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 't1101-music', text: 'thunder over flat water', duration_seconds: 500 }));
+    ok('T-1101 (c): a top-level length over the generation ceiling is refused before a row exists — the gate reads what was adopted',
+      ceil1101.ok === true && d1101c.ok === false && /capped at 60 s/.test(String(d1101c.error || '')),
+      { ceiling: ceil1101, dispatch: d1101c });
+
+    // (d) the second spelling adopts too, and when both top-level spellings are present the priority is the
+    //     documented caller field (duration_seconds first).
+    const D1101 = mk1101();
+    await tick(30);
+    const d1101d = D1101.J(await call(D1101.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 't1101-music', text: 'gulls over the market roofs', duration_seconds: 34, duration_sec: 12 }));
+    await tick(400);
+    const r1101d = await D1101.row(d1101d.job_id);
+    ok('T-1101 (d): the documented caller spelling wins between two top-level ones, and the row names it',
+      d1101d.ok === true && /"duration_sec":"34"/.test(D1101.bodyOf('gulls over the market roofs'))
+      && /adopted from the top-level duration_seconds/.test(String(r1101d.note || '')),
+      { dispatch: d1101d, note: r1101d.note });
+
+    // (e) a request that names no length anywhere keeps today's behaviour exactly: the fill still runs and
+    //     no adoption event is recorded.
+    const E1101 = mk1101();
+    await tick(30);
+    // The fill reads a capability record; T-837's own pins warm it first, and cold dispatch does not.
+    const gE = E1101.J(await call(E1101.api, '/api/deepamp/get_models?fn=tts', 'GET'));
+    const cE = E1101.J(await call(E1101.api, '/api/deepamp/model_capabilities?fn=tts&family=t1101_music', 'GET'));
+    const d1101e = E1101.J(await call(E1101.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 't1101-music', text: 'rain on a tin roof at noon' }));
+    await tick(400);
+    const r1101e = await E1101.row(d1101e.job_id);
+    ok('T-1101 (e): no length named anywhere is still the fill-s case — adoption fires for nothing',
+      d1101e.ok === true && /length filled from the t1101_music record/.test(String(r1101e.note || ''))
+      && E1101.ev('duration_adopted') === 0,
+      { note: String(r1101e.note || ''), family: r1101e.family, warmGet: gE && gE.ok, warmCap: cE && cE.ok, filled: E1101.ev('duration_filled'), body: E1101.bodyOf('rain on a tin roof at noon').slice(0, 120) });
+
+    // (f) a non-positive or blank top-level value is not a length: the guard is the same one the fill reads.
+    const F1101 = mk1101();
+    await tick(30);
+    const gF = F1101.J(await call(F1101.api, '/api/deepamp/get_models?fn=tts', 'GET'));
+    await call(F1101.api, '/api/deepamp/model_capabilities?fn=tts&family=t1101_music', 'GET');
+    const d1101f = F1101.J(await call(F1101.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 't1101-music', text: 'wind in the rigging before dawn', duration_seconds: 0 }));
+    await tick(400);
+    const r1101f = await F1101.row(d1101f.job_id);
+    ok('T-1101 (f): a zero top-level value is not a length — the row falls through to the fill, unadopted',
+      d1101f.ok === true && !/adopted/.test(String(r1101f.note || ''))
+      && /length filled from the t1101_music record/.test(String(r1101f.note || ''))
+      && F1101.ev('duration_adopted') === 0,
+      { note: String(r1101f.note || ''), status: r1101f.status, opts: r1101f.options || null, adopted: F1101.ev('duration_adopted'), filled: F1101.ev('duration_filled') });
+  }
+
+  // ---- T-1102: one active row per LANE per endpoint — pins shelved 2026-12-19 (item 309) -------
+  // The lib rule (PER_LANE_ACTIVE_LIMIT = 1 at both readers, lib/index.js) shipped and every existing
+  // pinned-twin test passes with it. The dedicated pins are shelved, not weakened: in-suite the
+  // multi-context shapes answered a bodyless dispatch non-deterministically (scratch logs
+  // t1102_host_run6..9), which is an isolation finding filed as TODOS item 309. Item 309 GATES any
+  // node declaring max_loaded_models > 1 — including Phase 2's dllama merge — until the shape is
+  // localized in a single-context probe and the pins are restored under their own dated note.
   // ---- T-841: the side a preset carries, and the model a preset was used with -------------------
   {
     console.log('\n--- T-841: a preset carries its folder side, and a run records the model it used ---');

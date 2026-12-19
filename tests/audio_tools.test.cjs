@@ -986,6 +986,60 @@ function makeToolCtx(lane, agents) {
       laneJC.asks.length === 1 && laneJC.asks[0].action === 'play' && laneJC.asks[0].args.job_id === 'ap-jc', laneJC.asks);
   }
 
+  // ---- T-1103: the gated debug group -----------------------------------------------------------
+  {
+    console.log('\n--- T-1103: the debug group is zero tokens until declared, and each op rides its own verb ---');
+    const laneX = makeLane715();
+    const X = makeToolCtx(laneX);
+    X.bag.newAgent('x');
+    mod.apply(X.ctx, mod.Config['~standard'].validate({ scene_guard: true }).value);
+    const offDef = X.bag.byName('audio_debug');
+    ok('T-1103 (a): the group is OFF by default — no audio_debug definition registers, so it costs zero tokens',
+      !offDef, { names: X.bag.registered.map(function (d) { return d.name; }) });
+
+    const laneY = makeLane715();
+    const Y = makeToolCtx(laneY);
+    Y.bag.newAgent('y');
+    mod.apply(Y.ctx, mod.Config['~standard'].validate({ scene_guard: true, debug: true }).value);
+    const defY = Y.bag.byName('audio_debug');
+    ok('T-1103 (b): declared on, the group registers with its fourteen members in the ruled grouping',
+      !!defY && typeof defY.execute === 'function' && defY.parameters.op.enum.length === 14
+      && defY.parameters.op.enum[0] === 'batch_audit_attach' && defY.parameters.op.enum[7] === 'wave_peaks'
+      && defY.parameters.op.enum[13] === 'endpoint_failures_clear',
+      { names: Y.bag.registered.map(function (d) { return d.name; }) });
+
+    const runY = function (args) { return defY.execute(args, {}); };
+    const rUnknown = await runY({ op: 'no_such_op' });
+    ok('T-1103 (c): an unknown op answers honestly and calls no verb',
+      !!rUnknown && rUnknown.ok === false && /unknown debug op/.test(String(rUnknown.error))
+      && laneY.calls.length === 0,
+      { r: rUnknown, calls: laneY.calls });
+
+    await runY({ op: 'slice_job', params: { job_id: 'ap-1', start_s: 0, end_s: 2 } });
+    await runY({ op: 'job_flags' });
+    await runY({ op: 'wave_peaks', params: { job: 'ap-2', slices: 8 } });
+    const c0 = laneY.calls[0] || {}, c1 = laneY.calls[1] || {}, c2 = laneY.calls[2] || {};
+    ok('T-1103 (d): the POST members ride as a body and the GET-shaped members as a query — params pass through untouched',
+      c0.verb === 'slice_job' && c0.opts.method === 'POST' && c0.opts.body && c0.opts.body.job_id === 'ap-1'
+      && c1.verb === 'job_flags' && c1.opts.query !== undefined && c1.opts.method === undefined
+      && Object.keys(c1.opts.query || {}).length === 0
+      && c2.verb === 'wave_peaks' && c2.opts.query.slices === 8,
+      { calls: laneY.calls.map(function (c) { return { verb: c.verb, opts: c.opts }; }) });
+
+    await runY({ op: 'perf_tail', params: 'not-an-object' });
+    const c3 = laneY.calls[3] || {};
+    ok('T-1103 (e): params that are not an object ride as an empty query — the verb keeps its own defaults',
+      c3.verb === 'perf_tail' && c3.opts.query !== undefined && Object.keys(c3.opts.query).length === 0,
+      { call: c3 });
+
+    const namesY = Y.bag.registered.map(function (d) { return d.name; }).sort();
+    ok('T-1103 (f): declaring debug adds the group without touching the five — six definitions, the same five names',
+      namesY.length === 6 && namesY.indexOf('audio_debug') >= 0
+      && ['audio_control', 'audio_registry', 'audio_render', 'audio_status', 'audio_voices']
+        .every(function (n) { return namesY.indexOf(n) >= 0; }),
+      { names: namesY });
+  }
+
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
