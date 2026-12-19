@@ -74,16 +74,15 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    `PROMPT_CODING.md`, `PROMPT_FIRST_SETUP.md`), and `docs/screenshots/`. The superseded form of the landing page is
    **not** carried in the package — `CHANGELOG.md` is the record of that change. A guide names only what the package
    actually ships: a pointer to a file that is not there sends an installing session to a dead end.
-9. `scripts/` — the helper scripts that drive this package's real-lane work: the batch tools
-   (`batch_export.py`, `batch_part_extract.py`, `batch_verify.py`), the voice tools (`voice_replace.sh`,
-   `voice_solo_probe.py`), the analysis tools (`script_budget.py` predicts whether a line fits
-   before the lane is asked; `transcript_to_script.py` turns a multi-speaker transcription into a script),
-   and `canvas_log_preview.py`, which renders the canvas log a client suite records back into a picture — the
+9. `scripts/` — the local analysis helpers: `script_budget.py` predicts whether a line fits
+   before the lane is asked; `transcript_to_script.py` turns a multi-speaker transcription into a script,
+   and `canvas_log_preview.py` renders the canvas log a client suite records back into a picture — the
    way a drawn face is reviewed when no browser is in the loop, and never a screenshot of the panel). They are
    **not part of the plugin's runtime and no suite reads them**. The model runners this list used to carry are
-   deprecated (`CHANGELOG.md` T-1092): a sweep runs in-session through the tools now. The five HTTP-riding
-   tools still listed here are inert under the harness's current admission until their migration pass
-   (`CHANGELOG.md` T-1091) — they ship, and they do not run. Pairing and token links sign a BROWSER or a device
+   deprecated (`CHANGELOG.md` T-1092): a sweep runs in-session through the tools now. The five HTTP-riding helpers
+   deprecated 2026-12-19 (`CHANGELOG.md` T-1095): the batch and voice work they named runs in-session through the
+   tools, and their verdict rules were transcribed into the campaign plan before the move — nothing left in
+   `scripts/` needs a session a shell cannot hold. Pairing and token links sign a BROWSER or a device
    into a session; they never arm a headless caller — the credential hunt of `CHANGELOG.md` T-1091 found no shell
    path, measured again 2026-12-18/19 (`docs/FACTS.md`, "What rc.4's carrier admission measured").
 10. `scratch/` — this package's own working files: full-run logs, pre-change copies, measured dumps.

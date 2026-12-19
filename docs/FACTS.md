@@ -1656,7 +1656,9 @@ Measured across two days on the running install (DSH 0.3.0-rc.4). Each fact belo
 
 1. **A shell caller of the plugin's verbs has no credential path.** Repeatedly `401 unauthorized`; T-1091's hunt
    (token files, env keys, CLI) found none under rc.4's per-route admission. The five HTTP-riding scripts ship inert
-   because of this measurement, not because they are broken.
+   because of this measurement, not because they are broken. (Dated note 2026-12-19: the five moved to the trash at
+   T-1095 after their parity audit — the fact stands for every shell caller; what changed is that no script in the
+   tree rides HTTP anymore.)
 2. **A signed-in same-origin page passes both doors.** The live inline attach (`b-292061`, audit stamp persisted on
    `ap-1359`, one `audit_attach` perf line carrying `report:"inline"`) was fired from a paired browser context:
    HTTP 200, `ok:true`, `parts_updated:1`. The plugin's own origin and Host fences sit behind harness admission, not
@@ -1670,3 +1672,20 @@ Measured across two days on the running install (DSH 0.3.0-rc.4). Each fact belo
    304 now investigates: whether rc.4's session-cookie scope makes the plugin's origin/Host settings redundant, or
    they remain the only stop between a malicious page in a signed-in browser and the lane. Answered nowhere yet —
    the question is filed, not resolved.
+5. **The cookie scope is the carrier's cross-site gate.** Measured from the installed source 2026-12-19 (read-only):
+   `dsh-host-authentication-token` issues the session cookie `HttpOnly; SameSite=Strict`, plus `Secure` on TLS
+   listeners — a foreign page's fetch OR top-level navigation carries no session cookie at all, so admission blocks
+   the credentialed cross-site class before any Origin question arises. No Host-header validation and no HTTP-Origin
+   check were found in the token or session-controller packages (greps empty). Consequence for item 304: the Host
+   fence is NOT subsumed — no equivalent exists at the measured harness layers; the origin door's residual coverage
+   is non-browser callers holding a cookie with a foreign Origin, plus `allowed_origins` as a functional knob.
+   Recommendation filed with these measurements: keep both settings; any drop remains an operator ruling.
+
+## The PocketTTS voice-less class — measured twice, ruled documented (ap-1354/ap-1360 2026-12-18; ruling 2026-12-19)
+
+A voice-less dispatch on a PocketTTS family reaches the engine and dies at session prepare — "requires a session
+voice via --voice-id or --voice-ref" — while the engine's page record declares no voice keys for the family
+(measured on the wire), and T-1027 keeps the plugin's built-in gate permissive on exactly that reading.
+Ruling-obedient, not a defect. The rule this file now carries: **every PocketTTS row names a voice** — the bundle
+record's built-in default or a registry clone; the campaign plan carries it for test runs. The proper fix is
+upstream — an engine that declares its built-in voices on the wire — tracked as `TODOS.md` item 305.

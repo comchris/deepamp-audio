@@ -212,6 +212,22 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## The five HTTP-riding helpers deprecated after a parity audit — the scripts round closes (T-1095) (2026-12-19 — scripts round, third batch)
+
+**The ruling.** "yes, deprecate" — item 303 phase 3, in the audit-first shape the recommendation carried.
+
+**The audit (the parity naming the ruling owed).** Every function definition and every verb/curl call site read before anything moved: `batch_export.py` (341 lines — HTTP readers, a manifest builder, ffmpeg part-stitching); `batch_part_extract.py` (141 — a dispatch example in its docstring, readers, an extract main); `voice_replace.sh` (217 — **never a direct HTTP rider**: it runs only the measured local cheap/reversible stages and PRINTS the expensive lane commands rather than firing them; its runbook value lives in §5.14's culture and in `script_budget.py`, which stays tracked); `voice_solo_probe.py` (234 — catalog resolve, job polling, line-picking probe); `batch_verify.py` (1 667 lines, 49 functions — turn parsing, overlap ratios, voice verdicts, part metrics, report totals: the only one with substantive unique logic).
+
+**The move.** All five to `OLD_ignore/` under dated `.deprecated_20261219_T1095` names (gitignored — they leave the tracked tree on push). Before the move, batch_verify's unique value was transcribed: the verdict rules now live in the campaign plan ("Verdict rules in force" — ratio definition, the 0.70/0.80 bands sourced from `lib/index.js`, and the union-span rule measured live 2026-12-19), so nothing tracked depends on the trash.
+
+**Guide updates.** AGENTS §2 item 9: the `scripts/` inventory shrinks to the three local analysis helpers, dated sentence in place of the inert clause. PROMPT_FIRST_SETUP §7 item 6 updated — no HTTP rider remains. FACTS admission fact 1 carries a dated note: the credential fact stands for every shell caller; what changed is that no script rides HTTP anymore.
+
+**Recorded alongside, not part of the move:** the campaign length ruling (SFX ~10 s, music 2–5 min, with the CPU reality flag) in the plan doc, and the service probe of the three held remote nodes — six unit files, all disabled and inactive — recorded in LOCALHOSTS.
+
+**Measured.** The first full run after this round came back red by exactly one assertion — T-926's privacy pin caught THIS CARD naming three machines where §8.10 wants role words. The pin did its job; the text was re-cut, not the assertion. Host suite re-run: RC=0; post-fix full run **RC=0, 6 682 pass / 0 fail across 25 suites** (read at collection). No code changed; no suite reads the scripts (AGENTS §2 item 9 says so), and every guide edit is documentation-only.
+
+**State: DONE — item 303 closed; `scripts/` holds local analysis helpers only.**
+
 ## The chain's own option refused on the wire now reads as a sentence — and the measured family joins the dated row (T-1094) (2026-12-18 — smoke-round fix)
 
 **The ruling.** "fix and retest", taking the smoke pass's first finding.

@@ -399,10 +399,7 @@ carry them.** The node's own spec directory is the authority for
 5. No name of a machine, no path of this machine, no account handle and no local id. A first setup is the same
    procedure on any machine; the names that make it run on this one are in `LOCALHOSTS.md`, which git does not track,
    and a store root is written as `<home>/.dsh/deepamp-audio` (`AGENTS.md` 8.10, the operator's ruling of 2026-11-15).
-6. No script as a setup step. The helpers under `scripts/` are debug aids for real-lane work — and five of them ride
-   HTTP, so they are inert from a shell under the harness's current admission (`CHANGELOG.md` T-1091). Normal
-   operation needs none of them: the panel, the five tools and the verbs are the whole operating surface, and a
-   first setup touches no script.
+6. No script as a setup step. The helpers under `scripts/` are local analysis aids — line budget, transcription-to-script, canvas-log rendering; the five that rode HTTP were deprecated 2026-12-19 (`CHANGELOG.md` T-1095). Normal operation needs none of them: the panel, the five tools and the verbs are the whole operating surface, and a first setup touches no script.
 
 ## Installing model packages through the engine's own door
 
