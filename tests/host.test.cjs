@@ -3379,11 +3379,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // decision came the same evening and the door now refuses, so the same clause pins the new fact on the same two
   // sides: the fill is gone from the door, the refusal is in it, and the three chain fills the ruling did not name
   // are still there. Re-expressed, not dropped — AGENTS.md 8.5.)
-  ok('T-890 re-cut by T-892: the transcription door refuses, the carried name is gone from it, and the chain fills the ruling left alone are still present',
+  // T-890/T-892 contract change (2026-12-19, operator's drop ruling "continue as proposed", CHANGELOG T-1097):
+  // the voice-save path fill retired with the design_voice door that carried it; the folded path names
+  // asr_model at the caller. Two of the three named fills remain, and the count follows the file.
+  ok('T-890 re-cut by T-892 and again by T-1097: the transcription door refuses, the carried name is gone from it, and the chain fills the ruling left alone are still present (the voice-save fill retired with its door)',
     !/var model = body\.model \|\| 'qwen3_asr';/.test(HOST890)
     && (HOST890.match(/if \(!String\(body\.model \|\| ''\)\) \{/g) || []).length === 2
     && /a transcription needs a model named — this plugin carries no default for it/.test(HOST890)
-    && (HOST890.match(/body\.asr_model \|\| 'qwen3_asr'/g) || []).length === 2
+    && (HOST890.match(/body\.asr_model \|\| 'qwen3_asr'/g) || []).length === 1 // re-counted by T-1097: the design_voice save call was the second site
     && /var asrModel = body\.asr_model \? String\(body\.asr_model\) : 'qwen3_asr';/.test(HOST890),
     { door_refusals: (HOST890.match(/if \(!String\(body\.model \|\| ''\)\) \{/g) || []).length,
       chain_fills: (HOST890.match(/asr_model \|\| 'qwen3_asr'|asr_model \? String\(body\.asr_model\)/g) || []).length });
@@ -3428,8 +3431,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ctl892.ok === true && ctl892.job_id === 'ap-0001' && typeof ctl892.transcript === 'string' && ctl892.transcript.length > 0,
     { job_id: ctl892.job_id, transcript: String(ctl892.transcript || '').slice(0, 80), error: String(ctl892.error || '').slice(0, 140) });
   const HOST892 = require('fs').readFileSync(path.join(__dirname, '..', 'lib', 'index.js'), 'utf8');
-  ok('T-892: the three chain fills are PINNED as still present, because the ruling named the doors and those paths are the plugin acting as its own caller for the panel controls (speaker-analysis chain, voice-save path, diar chain)',
-    (HOST892.match(/body\.asr_model \|\| 'qwen3_asr'/g) || []).length === 2
+  // T-1097 contract change (2026-12-19): the voice-save fill was design_voice's own save call; the door is
+  // retired at the operator's word and the folded path names asr_model at the caller.
+  ok('T-892: the chain fills are PINNED as still present (re-counted by T-1097 - speaker-analysis chain and diar chain remain; the voice-save path retired with its door), because the ruling named the doors and those paths are the plugin acting as its own caller for the panel controls',
+    (HOST892.match(/body\.asr_model \|\| 'qwen3_asr'/g) || []).length === 1 // re-counted by T-1097: the design_voice save call was the second site
     && /var asrModel = body\.asr_model \? String\(body\.asr_model\) : 'qwen3_asr';/.test(HOST892)
     && /var model = String\(body\.model\);/.test(HOST892),
     { chain_fills: (HOST892.match(/.{0,30}asr_model \|\| 'qwen3_asr'.{0,10}/g) || []) });
@@ -4627,8 +4632,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('voice registry persisted to state.json', /testmv/.test(String(N.bag.fsMap[STATE] || '')), String(N.bag.fsMap[STATE] || '').slice(0, 140));
   }
 
-  // ---- voice_ref dispatch, voice design, play_file (2026-09-19) --------------------
-  console.log('--- voice_ref, design_voice, play_file ---');
+  // ---- voice_ref dispatch + design dispatch (design_voice / play_file doors retired 2026-12-19, T-1097) ----
+  console.log('--- voice_ref, design dispatch (retired doors: T-1097) ---');
   {
     const V = makeCtx({
       b64: 'QUJDRA==', // decoded 'ABCD' — well under the 5 MiB engine cap
@@ -4690,29 +4695,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('design dispatch strips a picked voice, keeps instructions',
       stripBody && stripBody.instructions === 'young woman, bright and quick' && !('voice' in stripBody) && !('voice_ref' in stripBody) && !('reference_text' in stripBody),
       JSON.stringify(stripBody));
-    // play_file: agent queues a disk file for the user's panel.
-    const pf = JSON.parse((await call(apiV, '/api/deepamp/play_file', 'POST', { path: '/home/deepamp-test/talk.mp3', title: 'Test clip' })).body);
-    ok('play_file -> ok row + route_url', pf.ok === true && /^\/deepamp\/ap-\d+$/.test(pf.route_url || ''), JSON.stringify(pf));
-    const plV = JSON.parse((await call(apiV, '/api/deepamp/playlist_list', 'GET')).body);
-    const pfRow = (plV.items || []).find(function (j) { return j.id === pf.job_id; });
-    ok('play_file row is kind:file status:ok', !!(pfRow && pfRow.kind === 'file' && pfRow.status === 'ok'), JSON.stringify(pfRow));
-    const playRes = await call(audV, pf.route_url, 'GET');
-    ok('/deepamp serves the played file', playRes.code === 200 && String(playRes.body).indexOf('ID3') === 0, String(playRes.code) + ' ' + String(playRes.body).slice(0, 40));
-    const pfb = JSON.parse((await call(apiV, '/api/deepamp/play_file', 'POST', { path: '/home/deepamp-test/notes.txt' })).body);
-    ok('play_file rejects non-audio extension', pfb.ok === false && /unsupported/.test(pfb.error || ''), JSON.stringify(pfb));
-    const pfb2 = JSON.parse((await call(apiV, '/api/deepamp/play_file', 'POST', { path: 'talk.mp3' })).body);
-    ok('play_file rejects relative paths', pfb2.ok === false, JSON.stringify(pfb2));
-    const pfb3 = JSON.parse((await call(apiV, '/api/deepamp/play_file', 'POST', { path: '/home/deepamp-test/gone.wav' })).body);
-    ok('play_file rejects missing file', pfb3.ok === false, JSON.stringify(pfb3));
-    // design_voice one shot: vdes render -> registry voice with captured ref_text.
-    const dsg = JSON.parse((await call(apiV, '/api/deepamp/design_voice', 'POST', { name: 'designed1', instruct: 'a warm middle-aged narrator' })).body);
-    ok('design_voice renders + registers in one call', dsg.ok === true && String(dsg.ref_text || '').indexOf('hello') === 0, JSON.stringify(dsg));
-    const vrV = JSON.parse((await call(apiV, '/api/deepamp/voice_registry', 'GET')).body);
-    ok('designed voice is in the registry', !!(vrV.voices && vrV.voices.designed1), JSON.stringify(vrV));
-    const dsgDup = JSON.parse((await call(apiV, '/api/deepamp/design_voice', 'POST', { name: 'designed1', instruct: 'again' })).body);
-    ok('design_voice overwrite guard', dsgDup.ok === false && /already exists/.test(dsgDup.error || ''), JSON.stringify(dsgDup));
-    const dsgBad = JSON.parse((await call(apiV, '/api/deepamp/design_voice', 'POST', { name: 'x2' })).body);
-    ok('design_voice without instruct -> rejected', dsgBad.ok === false && /instruct/.test(dsgBad.error || ''), JSON.stringify(dsgBad));
+    // T-1097 (2026-12-19, operator's per-verb drop ruling — "continue as proposed"): the play_file and
+    // design_voice doors are gone; what each carried is recorded here so nothing measured is lost. play_file
+    // copied a disk file into the store as a kind:'file' row for panel autoplay — import_path covers bringing
+    // a file in, play_job covers playing a row, and no agent-side replacement was ruled in. design_voice was
+    // the one-shot design-render-plus-register; the folded path is a design-model take with instructions (the
+    // pins above are its surviving contract: instructions ride, a picked voice is stripped) then save_voice /
+    // convert from that row. Its curated varied-sample sentence lives on the T-1097 card.
     // Save-from-render (the panel's per-row "save voice" action, feedback 2026-09-19):
     // name + job_id; the host resolves the ok row's own output file and runs the same
     // transcription + registry flow as an uploaded WAV.
@@ -5062,7 +5051,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         && JSON.stringify(rowsAfter589) === JSON.stringify(rowsBefore589),
       { answer: dryPc589, rows_before: rowsBefore589, rows_after: rowsAfter589 });
     const SRC589 = require('fs').readFileSync(LIB, 'utf8');
-    const daBranch589 = SRC589.slice(SRC589.indexOf("parts[0] === 'delete_all_audio'"), SRC589.indexOf("parts[0] === 'design_voice'"));
+    // T-1097 re-anchor (2026-12-19): the slice's end boundary was the design_voice route, retired at the
+    // operator's word; it now ends at the read-aloud door, and the branch it isolates is unchanged.
+    const daBranch589 = SRC589.slice(SRC589.indexOf("parts[0] === 'delete_all_audio'"), SRC589.indexOf("parts[0] === 'last_agent_message'"));
     ok('T-589 source: the delete verb tests the confirm before its destructive find, and the dry-run find is the same walk without -delete',
       daBranch589.indexOf("body.confirm === 'delete_all_audio'") >= 0
         && daBranch589.indexOf("body.confirm === 'delete_all_audio'") < daBranch589.indexOf('-print -delete')
@@ -17284,14 +17275,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return X;
     };
 
-    // (a) the default reading: the SWITCH is off, which means the CEILING is on.
+    // (a) the default reading: the ceiling ON at its number. T-1097 contract change (2026-12-19, operator's
+    // per-verb drop ruling, "continue as proposed"): the retired switch door is gone; T-552 moved the answers
+    // to the number and this re-point completes the move - same intent, read off `generation_ceiling`.
     const A = mk456();
     await tick(30);
-    const gA = await A.getv('disable_generation_limits');
-    ok('T-456 (a): GET answers the switch OFF and the ceiling ON, with the one number it covers and both kinds it covers named:',
-      gA.ok === true && gA.enabled === false && gA.ceiling_seconds === 300 && gA.limits_apply === true
+    const gA = await A.getv('generation_ceiling');
+    ok('T-456 (a), re-pointed by T-1097: GET answers the ceiling ON at its number, with both kinds it covers named:',
+      gA.ok === true && gA.ceiling_s === 300 && gA.limits_apply === true
       && /sfx and music alike/.test(String(gA.applies_to)) && /duration_seconds/.test(String(gA.applies_to)), gA);
-    ok('T-456 (a): GET also says what the switch does NOT touch, so nobody reads it as a global kill switch:',
+    ok('T-456 (a), re-pointed by T-1097: GET also says what it does NOT touch, so nobody reads the ceiling as a global kill switch:',
       /a request that names no duration/.test(String(gA.what_it_does_not_touch)) && /endpoint slot/.test(String(gA.what_it_does_not_touch)), gA.what_it_does_not_touch);
 
     // (b) over the ceiling: refused with the number, before a row exists and before an endpoint is spent.
@@ -17331,42 +17324,46 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-456 (c), re-read by T-837: a request that names NO duration is accepted and the ceiling never mentions it — and in a lane that has read no capability record, nothing is filled and the engine keeps its own default:',
       unasked.ok === true && !!unasked.job_id && !/capped at 300/.test(String(unasked.error || '')), unasked);
 
-    // (d) the door: a bad value is refused, the switch flips, and the lifted ceiling is real.
-    const badSet = await A.post('disable_generation_limits', { enabled: 'yes' });
-    ok('T-456 (d): POST with a non-boolean is refused with the shape it wanted:',
-      badSet.ok === false && /enabled must be true or false/.test(String(badSet.error)), badSet);
-    const onSet = await A.post('disable_generation_limits', { enabled: true });
+    // (d) the door: a bad value is refused, the ceiling lifts, and the lifted ceiling is real. T-1097 contract
+    // change (2026-12-19): the retired switch's own answer shapes died with the door; the intent - refusal
+    // names the shape wanted, the lift is real, the read reports it - is re-pointed onto `generation_ceiling`.
+    const badSet = await A.post('generation_ceiling', { ceiling_s: 'yes' });
+    ok('T-456 (d), re-pointed by T-1097: POST with a non-number is refused with the range it wanted:',
+      badSet.ok === false && /whole number of seconds between 0 and 3600/.test(String(badSet.error)), badSet);
+    const onSet = await A.post('generation_ceiling', { ceiling_s: 0 });
     await tick(30);
-    // T-552: the retired switch no longer reports a constant beside a boolean. `enabled:true` maps onto ceiling 0,
-    // and the answer says so in the number the new door uses — which is the whole point of keeping the door open.
-    ok('T-552: the retired switch answers in the new currency — enabled:true maps onto ceiling 0, and the answer names the verb that owns the number now:',
-      onSet.ok === true && onSet.enabled === true && onSet.ceiling_seconds === 0 && onSet.ceiling_s === 0
-      && onSet.limits_apply === false && /retired/.test(String(onSet.retired)) && /generation_ceiling/.test(String(onSet.retired)), onSet);
+    // T-552 moved the answer into the number's currency; T-1097 retires the switch that used to map onto it.
+    ok('T-456 (d), re-pointed by T-1097: lifting via 0 answers in the ceiling-s currency and says limits no longer apply:',
+      onSet.ok === true && onSet.ceiling_s === 0 && onSet.limits_apply === false, onSet);
     const long = await A.gen(600, 'ten minutes of engine drone, with the limits lifted');
     await tick(120);
-    ok('T-456 (d): with the switch ON the same request goes through — the switch is not decoration:',
+    ok('T-456 (d): with the ceiling lifted the same request goes through — the ceiling is not decoration:',
       long.ok === true && !!long.job_id, long);
-    const gA2 = await A.getv('disable_generation_limits');
-    ok('T-456 (d): GET after the POST reports the lifted ceiling, not the click that asked for it:',
-      gA2.enabled === true && gA2.limits_apply === false, gA2);
+    const gA2 = await A.getv('generation_ceiling');
+    ok('T-456 (d), re-pointed by T-1097: GET after the lift reports the lifted ceiling, not the click that asked for it:',
+      gA2.ceiling_s === 0 && gA2.limits_apply === false, gA2);
 
     // (e) persistence: written when it differs from the code default, restored before anything can dispatch.
     const savedOn = A.saved();
-    ok('T-552: the lifted ceiling PERSISTS as the number — state.json carries generation_ceiling_s:0 and no longer writes the retired boolean at all:',
-      savedOn.generation_ceiling_s === 0 && savedOn.disable_generation_limits === undefined, Object.keys(savedOn));
+    // T-1097 contract change (2026-12-19): the "no longer writes the retired boolean" clause died with the
+    // door that mapped onto the number; what carries is the number persisting.
+    ok('T-552, re-pointed by T-1097: the lifted ceiling PERSISTS as the number — state.json carries generation_ceiling_s:0:',
+      savedOn.generation_ceiling_s === 0, Object.keys(savedOn));
     const B = mk456({ rawSeed: JSON.stringify(savedOn) });
     await tick(30);
-    const gB = await B.getv('disable_generation_limits');
-    ok('T-456 (e): a new process restores the lifted switch BEFORE its first dispatch:',
-      gB.enabled === true && gB.limits_apply === false, gB);
+    const gB = await B.getv('generation_ceiling');
+    ok('T-456 (e), re-pointed by T-1097: a new process restores the lifted ceiling BEFORE its first dispatch:',
+      gB.ceiling_s === 0 && gB.limits_apply === false, gB);
     const bLong = await B.gen(900, 'a fifteen-minute take, restored from disk with the limits off');
     await tick(120);
     ok('T-456 (e): the restored switch is the real ceiling in the new process — 900 s dispatches with no POST at all:',
       bLong.ok === true && !!bLong.job_id, bLong);
-    const offSet = await B.post('disable_generation_limits', { enabled: false });
+    const offSet = await B.post('generation_ceiling', { ceiling_s: 300 });
     await tick(30);
-    ok('T-552, re-pointed from T-456 (e): setting the ceiling back to the code default makes state.json stop carrying the key — a setting that equals the default is not written as a difference:',
-      offSet.ok === true && offSet.enabled === false && B.saved().generation_ceiling_s === undefined,
+    // T-1097 contract change (2026-12-19): the switch's own `enabled` echo died with the door; the carried
+    // intent - a value equal to the default is not written as a difference - is unchanged.
+    ok('T-552, re-pointed from T-456 (e) and again by T-1097: setting the ceiling back to the code default makes state.json stop carrying the key — a setting that equals the default is not written as a difference:',
+      offSet.ok === true && B.saved().generation_ceiling_s === undefined,
       { saved: B.saved().generation_ceiling_s, keys: Object.keys(B.saved()) });
     const bOver2 = await B.gen(301, 'the ceiling is back');
     await tick(60);
@@ -17426,10 +17423,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-552 (g): migration — an old state.json that says disable_generation_limits:true is read as ceiling 0, and the new process honours it before anything dispatches:',
       gC552.ok === true && gC552.ceiling_s === 0 && gC552.limits_apply === false
       && cLong552.ok === true && !!cLong552.job_id, { read: gC552.ceiling_s, dispatch: cLong552.ok, why: cLong552.error || '' });
-    const gOld552 = await C552.getv('disable_generation_limits');
-    ok('T-552 (g): the retired door still answers, and it answers in terms of the number — so an older caller is not left reading a stale constant:',
-      gOld552.ok === true && gOld552.enabled === true && gOld552.ceiling_seconds === 0 && gOld552.limits_apply === false
-      && /retired/.test(String(gOld552.retired)), gOld552);
+    // T-1097 contract change (2026-12-19): the retired door itself is gone at the operator's word, so an older
+    // caller now meets the router's unknown-route answer; the migration that mattered - a lifted ceiling in an
+    // old state file surviving the shape change - is pinned above through generation_ceiling and gen(900).
     const src552 = require('fs').readFileSync(LIB, 'utf8');   // this suite names the host file LIB
     ok('T-552 (g): there is one live ceiling state in the host, and the old live boolean is gone rather than being kept beside it as a second truth:',
       /var generationCeiling552 = GEN_DURATION_CEILING;/.test(src552) && !/var disableGenLimits =/.test(src552)
@@ -24859,9 +24855,12 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   // (e) methods and the named family.
   const mDel596 = await call(api596, '/api/deepamp/batch_text_delete', 'GET');
   const mUp596 = await call(api596, '/api/deepamp/batch_text_update', 'GET');
+  // T-1097 contract change (2026-12-19, operator's per-verb drop ruling — "continue as proposed"): the file-side
+  // aliases are gone; the text doors keep the rules. The retired alias now meets the router's unknown-route
+  // answer — same-handler-under-two-names is no longer a claim anything can make.
   const alias596 = await post596('batch_file_delete', { path: DLG596 });
-  ok('T-596 the two new doors are POST-only, and batch_file_delete is the SAME handler under the T-585 named spelling - SAVE / LOAD / LIST / DELETE / UPDATE with no second copy of the rules',
-    mDel596.code === 405 && mUp596.code === 405 && alias596.ok === false && /not a preset this verb may remove/.test(String(alias596.error || '')),
+  ok('T-596 the two text doors are POST-only, and the retired file alias meets the unknown-route answer (T-1097)',
+    mDel596.code === 405 && mUp596.code === 405 && alias596.ok === false && /unknown route/.test(String(alias596.error || '')),
     { codes: [mDel596.code, mUp596.code], alias: String(alias596.error || '').slice(0, 90) });
   ok('T-596 source: both verbs share ONE path gate, both move with mv -n and NEITHER runs a removal, and the trash is under the plugin base rather than inside texts/ so a retired preset cannot reappear in the picker',
     (src596.match(/function textPresetTarget596/g) || []).length === 1
@@ -26531,18 +26530,19 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // fails HERE and names the count it found — which is the finding this re-cut answers. The operator ruled
     // sync_models its own verb of the model-handling group, needed for generation to sync the available models and
     // not an install adjunct, and said "go ahead fully" on the plan that carries it (2026-12-12).
-    const loadLeg653 = SRC653.slice(SRC653.indexOf('function loadUnload('), SRC653.indexOf('function syncModels('));
-    const syncLeg1042 = SRC653.slice(SRC653.indexOf('function syncModels('), SRC653.indexOf('function unloadAllModels('));
+    // T-1097 CONTRACT CHANGE (2026-12-19). sync_models - the family's THIRD verb - is dropped at the operator's
+    // word ("continue as proposed" on the per-verb examination): bulk reconcile had no caller on any surface,
+    // and per-model load_model carries the need. The family is two verbs now; the contract is re-expressed, not
+    // relaxed: definition plus one call site inside each of them - total 3 - and nowhere else in the file.
+    const modelLeg653 = SRC653.slice(SRC653.indexOf('function loadUnload('), SRC653.indexOf('function unloadAllModels('));
     const allLeg653 = SRC653.slice(SRC653.indexOf('function unloadAllModels('), SRC653.indexOf('--- dispatch routes'));
-    ok('T-653 contract (re-cut by T-867 2026-11-15, re-cut by T-1042 2026-12-12): the stamp is ONE function that writes loaded_models AND loaded_at, says when a read failed and kept the cache, and is called from exactly one place inside each verb of the model-operation family - the success leg - and nowhere else in the file',
+    ok('T-653 contract (re-cut by T-867 2026-11-15, re-cut by T-1042 2026-12-12, re-cut by T-1097 2026-12-19): the stamp is ONE function that writes loaded_models AND loaded_at, says when a read failed and kept the cache, and is called from exactly one place inside each verb of the model-operation family - the success leg - and nowhere else in the file',
       fn653.length > 900 && /loaded_models = ids/.test(fn653) && /loaded_at = Date\.now\(\)/.test(fn653)
       && /engine_read_failed_kept_cache/.test(fn653) && /primary_read_failed_kept_cache/.test(fn653)
-      && (loadLeg653.match(/stampLoadedAfterOp490\(/g) || []).length === 1
-      && (syncLeg1042.match(/stampLoadedAfterOp490\(/g) || []).length === 1
+      && (modelLeg653.match(/stampLoadedAfterOp490\(/g) || []).length === 1
       && (allLeg653.match(/stampLoadedAfterOp490\(/g) || []).length === 1
-      && (SRC653.match(/stampLoadedAfterOp490\(/g) || []).length === 4,
-      { src_bytes: fn653.length, load_leg: (loadLeg653.match(/stampLoadedAfterOp490\(/g) || []).length,
-        sync_leg: (syncLeg1042.match(/stampLoadedAfterOp490\(/g) || []).length,
+      && (SRC653.match(/stampLoadedAfterOp490\(/g) || []).length === 3,
+      { src_bytes: fn653.length, model_leg: (modelLeg653.match(/stampLoadedAfterOp490\(/g) || []).length,
         all_leg: (allLeg653.match(/stampLoadedAfterOp490\(/g) || []).length,
         file_total: (SRC653.match(/stampLoadedAfterOp490\(/g) || []).length });
   }
@@ -29353,129 +29353,13 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     && !/LIBRARY_LOADABLE_MAX870/.test(require('fs').readFileSync(LIB, 'utf8')),
     { found: /var AVAILABILITY_ROWS_MAX993 = \d+;/.exec(require('fs').readFileSync(LIB, 'utf8')) });
 
-  // T-1042: sync_models — the bulk reconcile of a slot's installed packages into its serving list. The census
-  // (opts.audit) reports four installed packages; the serving list names one of them, so three are the diff.
-  {
-    const SYNC_LISTED1042 = { data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts', mode: 'offline' }] };
-    const CSYNC1042 = makeCtx({ fastTimers: true, audit: true, modelsPayload: SYNC_LISTED1042 });
-    mod.apply(CSYNC1042.ctx);
-    await tick(30);
-    const apiSync1042 = CSYNC1042.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-    const syncLoadBodies1042 = function () {
-      return (CSYNC1042.bag.specs || [])
-        .filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); })
-        .map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } })
-        .filter(Boolean);
-    };
-    const syncGet1042 = await call(apiSync1042, '/api/deepamp/sync_models', 'GET');
-    ok('T-1042: sync_models is a POST verb — a GET is the 405 every read verb sent with the wrong method gets',
-      syncGet1042.code === 405, { code: syncGet1042.code });
-    const syncAns1042 = JSON.parse((await call(apiSync1042, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
-    const syncBodies1042 = syncLoadBodies1042();
-    const syncIds1042 = syncBodies1042.map(function (b) { return b.package_id; }).sort();
-    // (T-1044 contract change, operator word 2026-12-12: "go ahead with 1,2,3" taking the lane-filter
-    // recommendation - the load set is lane-filtered, and a package the page does not name fails with its
-    // reason instead of being sent task-less.)
-    ok('T-1044 re-cut of the T-1042 pin: sync loads exactly the installed packages the engine does not list whose family names a task this lane serves, by package id, and skips the one already listed',
-      syncAns1042.ok === false && syncAns1042.installed_count === 4 && syncAns1042.already_listed_count === 1
-      && syncAns1042.synced.length === 2 && syncAns1042.failed.length === 1
-      && syncIds1042.join(',') === 'nested_tts_q8_0,update_pkg'
-      && syncAns1042.failed[0].package_id === 'rogue_shelf_pkg'
-      && /catalog page did not answer/.test(String((syncAns1042.failed[0] || {}).error || ''))
-      && syncAns1042.skipped_no_lane.length === 0
-      && syncIds1042.indexOf('qwen3_tts_1_7b_base_q8_0') < 0,
-      { installed: syncAns1042.installed_count, already: syncAns1042.already_listed_count,
-        synced: syncAns1042.synced, failed: syncAns1042.failed, load_ids: syncIds1042 });
-    ok('T-1042: every sync load body names the package and the name to load under and carries no catalog path — the engine resolves the file from the package',
-      syncBodies1042.length === 2 && syncBodies1042.every(function (b) { return b.id === b.package_id && !('path' in b); })
-      && syncBodies1042.every(function (b) { return b.task === 'tts'; }),
-      { bodies: syncBodies1042 });
-    ok('T-1042: the answer reports the diff and that the slot list was refreshed after the batch, not per package',
-      syncAns1042.models_list_updated === true && Array.isArray(syncAns1042.to_load) && syncAns1042.to_load.length === 3
-      && syncAns1042.endpoint_id === 'primary' && syncAns1042.fn === 'tts',
-      { to_load: syncAns1042.to_load, updated: syncAns1042.models_list_updated });
-    CSYNC1042.bag.release();
 
-    // The same census with every installed package already listed: nothing is a diff, so nothing loads.
-    const CSYNC21042 = makeCtx({ fastTimers: true, audit: true, modelsPayload: { data: [
-      { id: 'qwen3_tts_1_7b_base_q8_0', loaded: true }, { id: 'update_pkg', loaded: false },
-      { id: 'nested_tts_q8_0', loaded: false }, { id: 'rogue_shelf_pkg', loaded: false }] } });
-    mod.apply(CSYNC21042.ctx);
-    await tick(30);
-    const apiSync21042 = CSYNC21042.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-    const syncAns21042 = JSON.parse((await call(apiSync21042, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
-    const syncLoads21042 = (CSYNC21042.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); }).length;
-    ok('T-1042: with every installed package already listed the sync loads nothing and says so — an idempotent reconcile, not a reload',
-      syncAns21042.ok === true && syncAns21042.synced.length === 0 && syncAns21042.already_listed_count === 4
-      && /nothing to sync/.test(String(syncAns21042.note || '')) && syncLoads21042 === 0,
-      { synced: syncAns21042.synced, already: syncAns21042.already_listed_count, note: syncAns21042.note, loads: syncLoads21042 });
-    CSYNC21042.bag.release();
-  }
-
-  // T-1044: the lane filter, the warm page read and the skip reasons. The census seed adds three packages of
-  // families the base fixture does not name as installed, so one sync sees tts, asr and music families at once.
-  {
-    const SEEDS1044 = ['alignasr_asr_q8_0', 'tunemine_gen_q8_0', 'multio_tts_q8_0'];
-    const LISTED1044 = { data: [{ id: 'qwen3_tts_1_7b_base_q8_0', loaded: true, task: 'tts' }] };
-    const seedBodies1044 = function (bag) {
-      return (bag.specs || [])
-        .filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); })
-        .map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
-    };
-    const CTTS1044 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1044,
-      sessSpecSeed952: true, syncCensusSeed1044: SEEDS1044 });
-    mod.apply(CTTS1044.ctx);
-    await tick(30);
-    const apiT1044 = CTTS1044.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-    const capBefore1044 = CTTS1044.bag.capabilityCalls.length;
-    const ansT1044 = JSON.parse((await call(apiT1044, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
-    const bodiesT1044 = seedBodies1044(CTTS1044.bag);
-    ok('T-1044: the sync reads the capability page exactly once before it loads anything',
-      CTTS1044.bag.capabilityCalls.length - capBefore1044 === 1, { calls: CTTS1044.bag.capabilityCalls.length - capBefore1044 });
-    ok('T-1044: on the tts lane only the families naming tts load, every body carries that task, and the asr and music families report skipped_no_lane with their tasks',
-      ansT1044.synced.map(function (s) { return s.package_id; }).sort().join(',') === 'multio_tts_q8_0,nested_tts_q8_0,update_pkg'
-      && bodiesT1044.every(function (b) { return b.task === 'tts'; })
-      && ansT1044.skipped_no_lane.map(function (s) { return s.package_id; }).sort().join(',') === 'alignasr_asr_q8_0,tunemine_gen_q8_0'
-      && ansT1044.skipped_no_lane.every(function (s) { return Array.isArray(s.tasks) && s.tasks.length > 0; })
-      && ansT1044.failed.length === 1 && ansT1044.failed[0].package_id === 'rogue_shelf_pkg',
-      { synced: ansT1044.synced, skipped: ansT1044.skipped_no_lane, failed: ansT1044.failed, bodies: bodiesT1044 });
-    const capAfterFirst1044 = CTTS1044.bag.capabilityCalls.length;
-    await call(apiT1044, '/api/deepamp/sync_models', 'POST', { fn: 'tts' });
-    ok('T-1044: the warm record is reused inside its ttl - the second sync reads the page zero times',
-      CTTS1044.bag.capabilityCalls.length === capAfterFirst1044,
-      { calls: CTTS1044.bag.capabilityCalls.length - capAfterFirst1044 });
-    CTTS1044.bag.release();
-    // The stt lane: the asr family loads with its own task; the tts and music families report skipped_no_lane.
-    const CSTT1044 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1044,
-      sessSpecSeed952: true, syncCensusSeed1044: SEEDS1044 });
-    mod.apply(CSTT1044.ctx);
-    await tick(30);
-    const apiS1044 = CSTT1044.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-    const ansS1044 = JSON.parse((await call(apiS1044, '/api/deepamp/sync_models', 'POST', { fn: 'stt' })).body);
-    ok('T-1044: on the stt lane the asr family loads with task asr and the tts and music families report skipped_no_lane',
-      ansS1044.synced.map(function (s) { return s.package_id; }).join(',') === 'alignasr_asr_q8_0'
-      && seedBodies1044(CSTT1044.bag).every(function (b) { return b.task === 'asr'; })
-      && ansS1044.skipped_no_lane.map(function (s) { return s.package_id; }).sort().join(',') === 'multio_tts_q8_0,nested_tts_q8_0,tunemine_gen_q8_0,update_pkg',
-      { synced: ansS1044.synced, skipped: ansS1044.skipped_no_lane });
-    CSTT1044.bag.release();
-    // A page that answers nothing: every diff package fails with the read reason and no load body is sent.
-    const CDEAD1044 = makeCtx({ fastTimers: true, audit: true, modelsPayload: LISTED1044,
-      sessSpecSeed952: true, syncCensusSeed1044: SEEDS1044, capabilityPage: 'not an engine page' });
-    mod.apply(CDEAD1044.ctx);
-    await tick(30);
-    const apiD1044 = CDEAD1044.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-    const ansD1044 = JSON.parse((await call(apiD1044, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
-    ok('T-1044: a page that answers no real engine page fails every diff package with the read reason and sends no load body at all',
-      ansD1044.synced.length === 0 && ansD1044.skipped_no_lane.length === 0
-      && ansD1044.failed.length === 6
-      && ansD1044.failed.every(function (f) { return /catalog page did not answer/.test(String(f.error || '')); })
-      && seedBodies1044(CDEAD1044.bag).length === 0,
-      { failed: ansD1044.failed.map(function (f) { return f.package_id; }) });
-    CDEAD1044.bag.release();
-  }
-
-  // T-1045: size is a hint everywhere a caller picks, and nothing gates on it. The census sizes the sync already
-  // reads ride on every answer entry; the listing verbs carry the same field from the census they already hold.
+  // T-1097 (2026-12-19): the T-1042/T-1044 behavioural block for sync_models died with the door it
+  // exercised (operator per-verb drop ruling, "continue as proposed"). The bulk shape is recorded on that
+  // card; the per-model load path keeps its own pins, and T-1045 below still carries the size-hint
+  // contract on every listing door that survives.
+  // T-1045: size is a hint everywhere a caller picks, and nothing gates on it. The listing verbs carry the size from the census they already hold; the sync-side pins retired with
+  // the door at T-1097 (2026-12-19).
   {
     const SIZES1045 = [
       { id: 'qwen3_tts_1_7b_base_q8_0', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
@@ -29488,16 +29372,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     mod.apply(C1045.ctx);
     await tick(30);
     const api1045 = C1045.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
-    const ansS1045 = JSON.parse((await call(api1045, '/api/deepamp/sync_models', 'POST', { fn: 'tts' })).body);
-    const byId1045 = {};
-    (ansS1045.synced || []).concat(ansS1045.failed || [], ansS1045.skipped_no_lane || []).forEach(function (e) { byId1045[e.package_id] = e.size_bytes; });
-    ok('T-1045: every sync answer entry carries the size the census named',
-      byId1045['multio_tts_q8_0'] === 23410186240 && byId1045['nested_tts_q8_0'] === 256 && byId1045['alignasr_asr_q8_0'] === 999,
-      { full: ansS1045 });
-    ok('T-1045: nothing gates on size — a 23 GB package still loads when the caller bulk-syncs',
-      (ansS1045.synced || []).some(function (s) { return s.package_id === 'multio_tts_q8_0'; }),
-      { synced: ansS1045.synced });
-    await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
+    // T-1097 contract change (2026-12-19): the sync-side half of this block died with the door - bulk
+    // reconcile is gone; "nothing gates on size" now rides per-model load_model, and the listing pins below
+    // carry the census-size contract on every door that survives.
+await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
     const ansG1045 = JSON.parse((await call(api1045, '/api/deepamp/get_models?fn=tts&id=primary', 'GET')).body);
     const rowQ1045 = (ansG1045.models || []).filter(function (r) { return r.id === 'qwen3_tts_1_7b_base_q8_0'; })[0];
     const rowM1045 = (ansG1045.models || []).filter(function (r) { return r.id === 'multio_tts_q8_0'; })[0];

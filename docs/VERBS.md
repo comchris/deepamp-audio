@@ -97,7 +97,6 @@ answers — is read in the session that needs it, never copied here.
 | `voice_speech_probe` | POST only `{"name":…}` or `{"all":true}` | How much of a voice sample is speech and how much is silence: `speech_s`, `file_s`, `silence_s`, `tail_s`. |
 | `save_voice` | POST only `{name, file_path, asr_model}` | Register a voice from a WAV this plugin can read. The reference text is transcribed **by the model the caller names** — this door carries no default either. |
 | `delete_voice` | POST only `{name}` | Take a voice out of the registry. A name must match the plugin's own shape rule. |
-| `design_voice` | POST only `{model, name, …}` | A designed voice: the request carries the description of how the voice should sound rather than a sample. |
 
 ## 5. Scene text and batch documents
 
@@ -109,10 +108,6 @@ answers — is read in the session that needs it, never copied here.
 | `batch_text_update` | POST only | Replace the text of one that exists. |
 | `batch_text_delete` | POST only | Remove one. A delete is a delete: this is the door, not a move. |
 | `batch_file_list` | GET only `?kind=` | The batch documents the store holds, with title and kind. |
-| `batch_file_load` | GET or POST `?path=` | One of them, read back as a document. |
-| `batch_file_save` | POST only | Save a batch document. |
-| `batch_file_update` | POST only | Replace one. |
-| `batch_file_delete` | POST only | Remove one. |
 | `batch_audit_attach` | POST only | Ingest a verification verdict — a report file, or parts carried inline — into the rows of a batch, so the audit sits with the render it audited. |
 | `batch_split` | GET or POST | Whether a scene the agent imports is split automatically. GET reports `enabled`, `part_seconds`, `max_parts`, `chars_per_second` and the seconds a part gets; POST `{"enabled":…}` sets it. |
 
@@ -179,14 +174,12 @@ not running is fixed: start the unit, then release the slot.
 | `model_install` | POST only `{fn, package_id[, endpoint_id]}` | Ask one endpoint to install one engine package through that engine's own install door, and get a playlist row that follows it. The row carries the engine's own progress answer under the engine's own keys; one install runs per machine at a time and a further ask queues behind it, named by the row it waits for; no audio slot is taken and no take is spent. The row is issued its own id prefix `mo-NNNN` rather than `ap-NNNN` \u2014 the prefix says this row produced no file to serve or play. |
 | `model_remove` | POST only `{fn, package_id[, endpoint_id][, force]}` | Ask one endpoint to remove one installed engine package through that engine's own removal door, and get a playlist row of the install kind (`mo-` id, `op: remove`). Refused while that unit reports the package's model loaded or a row running on it — `force:true` steps over and says so on the row. The engine's answer is carried unchanged. |
 | `model_states` | GET only `?fn=[tts|stt][&endpoint_id=]` | What one unit holds, in two distinct facts (T-1061): `totals.packages` — the number the unit's own package census names — and `totals.resident` — what its `/v1/models` lists right now. Each row carries `package_id`, `family`, `size_bytes`, `loaded` and up to 6 `model_ids`; `census_units`/`census_agrees` say whether the units on one host agree. The `packages` array is bounded and carries a `bounded` note when it is. Loadability is not a count: any installed package becomes a model through `load_model {package_id}`. Two reads, no download, no load. |
-| `sync_models` | POST only `{fn[, endpoint_id]}` | The bulk form of `load_model {package_id}`: read a slot's package census, load every installed package the engine does not yet list **whose family declares a task this lane serves** (a tts slot loads tts families; an stt slot loads asr and diar families) — each by its package id, the one name a model is carried by — refresh that slot's list once, and report the diff. A package whose family names no task this lane serves is reported in `skipped_no_lane` with its tasks and never sent; one whose family the capability page does not name fails with the read reason instead of being sent task-less. The session a package loads under comes from that package's family spec, as a single package load's does, and the page is read once per sync — within its ttl — before the census, so that fill answers from a warm record. It waits for the lane to be idle on that endpoint, loads nothing already listed, and writes no config. Every answer entry — synced, skipped and failed — carries `size_bytes` from the census read this sync already pays; nothing gates on size, the pick stays with the caller (T-1045). |
 | `job_timeout` | GET or POST `{"seconds":N}` | How long one engine request may run before the plugin calls the row finished. Cutting the call is not a wall on the work. |
 | `takes_limit` | GET or POST | What the store does as the takes grow: `off`, `limit`, or `auto_delete` with a byte cap. |
 | `stt_feed` | GET or POST | How audio is fed to a transcription: the rate — `source` is the file's own rate — and the channel rule, `mono` or `source`. The shipped default is `source / source`, no processing (2026-12-11, `CHANGELOG.md` T-1037). A speaker chain is fed at its own fixed shape whatever this says. |
 | `limit_one_per_host` | GET or POST `{"enabled":…}` | The soft cap on how many jobs one machine may hold at once. An environment override outranks the switch. |
 | `origin_policy` | GET or POST | GET reads the origin door: whether the lane answers its own origin only, the named authorities, the wildcard, and which source owns the value. POST `{allowed:[…], confirm:"allow_pages_from_these_origins"}` saves the door for this plugin; refused while the patch file declares the key. A security setting. |
 | `generation_ceiling`, `voice_ceiling` | GET or POST | The two ceilings themselves, in section 3. |
-| `disable_generation_limits` | GET or POST `{"enabled":…}` | Turn the generation ceilings off. Turning them off is a deliberate act, not a tidy-up. |
 | `set_save_path` | POST only `{fn, dir}` | Point an output lane at another directory. |
 | `auto_gen_state` | POST only | **A write, not a read**: this is the panel reporting its own auto-generation chain, held in memory only. Read the chain state with `queue_status`. |
 
@@ -197,7 +190,6 @@ not running is fixed: start the unit, then release the slot.
 | `station_hosts` | GET or POST | The hosts the station read is allowed to follow, and which one is the default. |
 | `station_title` | GET or POST `?url` or `{url[, force]}` | What a station is playing right now, read from the station being played. With no url it answers `st:"no_url"`. |
 | `play_job` | POST only `{job_id}` | Ask the panel to play a row. |
-| `play_file` | POST only `{file_path}` | Ask the panel to play a file from disk. |
 
 Both playback doors ask the **browser** to make sound, and the panel carries the request only while it is open. From
 an agent the tool for that is `audio_control {what:"play", job_id:…}`, and an action asked with no panel open is

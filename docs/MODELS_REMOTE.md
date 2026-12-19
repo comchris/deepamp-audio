@@ -22,7 +22,7 @@ unit edit is node administration.
 
 ## How a voice resolves at dispatch (T-76, no-ssh design)
 
-1. **Registry voice** (saved via `save_voice`/`design_voice`): the plugin sends
+1. **Registry voice** (saved via `save_voice`; its one-shot `design_voice` companion retired 2026-12-19, T-1097 - a design take plus save_voice is the path): the plugin sends
    `voice_ref: {type:"base64", data:...}` + `reference_text` — native speech-route support
    (`runtime.cpp`, decoded cap `kMaxVoiceRefBytes` = 5 MiB ≈ 60 s at 24 kHz mono pcm16).
    Works against EVERY endpoint, needs no ssh, survives server restarts and temp wipes.
