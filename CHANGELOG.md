@@ -212,6 +212,16 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## Retry replays the stamped request — the four positions built and pinned (T-1096) (2026-12-19 — item 300, operator GO "2 go")
+
+**The ruling.** The operator confirmed the four positions on the discussion table ("2 go"): force rides into the retry with a dated note; the pin is kept for every kind with a visible fallback; the upload-body refusal is confirmed as designed; the preset side is re-earned. The build shape is item 300's: one source of truth — stamp the bounded dispatch request at spawn, and every retry replays THAT through the same handler.
+
+**Built.** `retryReqStamp1096` stamps the stt/diar, sasr and task spawns — the request as it was sent, upload blobs excluded by construction (position 3), the diar knobs taken from the handler's own `DIAR_KNOB_KEYS` list rather than a copy kept here. The four non-tts retry branches replay the stamp through the spawn's own handler; a row without a stamp keeps its legacy hand-built body verbatim. `retryEndpointPin` now decides the pin for EVERY kind, with its re_pin record (position 2). TTS: force persists at the spawn, rides the retry, and says so on the new row's note (position 1 — this supersedes the old silent drop; the OOM-guard reasoning stays readable in the superseded comment above the branch). The task replay carries `preset_path`, so the handler's own T-841 path re-derives the side from the folder (position 4). The restore whitelist carries the stamp and force through a restart, with the knobs revalidated by kind.
+
+**Measured.** First pin run: host suite 3043 pass / **7 fail**. Three were my own pins' miscounts; one was a harness-shape mistake (the busyForever mock does not fail stt rows — replay fidelity for the transcription kinds is carried by T-192's existing pin instead); and one was the real catch: **the stamp missed the top-level diar knobs** (T-192's measured shape) — the key list now concatenates the handler's own list. Three were the T-383/T-221 contract pins this ruling supersedes — re-cut with dated notes quoting "2 go", substance preserved: one helper decides, the keys stay additive and conditional, and the legacy per-branch bodies stand as fallbacks. Re-runs: host **RC=0, 3 049 / 0**; full suite **RC=0, 6 688 pass / 0 fail across 25 suites** (+6 net pins).
+
+**State: DONE — a host-side change: RESTART HARNESS declared in the session of 2026-12-19; live when the operator presses it (§3.5).**
+
 ## The five HTTP-riding helpers deprecated after a parity audit — the scripts round closes (T-1095) (2026-12-19 — scripts round, third batch)
 
 **The ruling.** "yes, deprecate" — item 303 phase 3, in the audit-first shape the recommendation carried.

@@ -16218,16 +16218,22 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // retry body, not the route's own text, and the route must contain no pin logic of its own any more.
     const rt383Match = SRC221.match(/\n  function retryRowTts383\(rj, opts383\) \{[\s\S]*?\n  \}\n/);
     const rt383Body = rt383Match ? rt383Match[0] : '';
-    ok('T-383 + T-221 contract: the pin decision lives in ONE helper, is asked exactly once, and the shared retry body asks it BEFORE it re-dispatches',
+    // T-1096 contract change (2026-12-19, operator ruling "2 go" on the four positions; position 2: keep the stored
+    // pin, and when it can no longer be planned place by normal rules and say so): the decision still lives in ONE
+    // helper - each retry branch now asks it exactly once (the shared tts body plus the four non-tts branches).
+    ok('T-383 + T-221 contract (recut under T-1096): the pin decision lives in ONE helper, is asked exactly once PER BRANCH, and the shared retry body asks it BEFORE it re-dispatches',
       (SRC221.match(/function retryEndpointPin/g) || []).length === 1
-      && (SRC221.match(/= retryEndpointPin\(rj\)/g) || []).length === 1
+      && (SRC221.match(/= retryEndpointPin\(rj\)/g) || []).length === 5
       && rt383Body.indexOf('retryEndpointPin(rj)') >= 0 && rt383Body.indexOf('pin221.pin || undefined') >= 0
       && rt383Body.indexOf('pin221.pin || undefined') > rt383Body.indexOf('retryEndpointPin(rj)')
       && rt383Body.indexOf('handleDispatchTts(') > rt383Body.indexOf('retryEndpointPin(rj)'),
       { defs: (SRC221.match(/function retryEndpointPin/g) || []).length, calls: (SRC221.match(/= retryEndpointPin\(rj\)/g) || []).length, helper_bytes: rt383Body.length });
-    ok('T-221 contract: the OLD rule is gone from the retry route — no re-pin on registry presence alone, and no private copy of the retry either: the route calls the shared body and holds no pin logic',
+    // T-1096 contract change (2026-12-19, "2 go"): the route now ASKS the one helper once per branch - what stays
+    // barred is a PRIVATE copy of the rule; the decision logic lives only in retryEndpointPin.
+    ok('T-221 contract (recut under T-1096): the OLD rule is gone from the retry route — no re-pin on registry presence alone, and no PRIVATE copy of the rule either: each branch asks the ONE helper',
       rtRegion.length > 400 && rtRegion.indexOf("findRegistryEndpoint('tts', rj.endpoint_id)") < 0
-      && rtRegion.indexOf('retryRowTts383(rj, null)') >= 0 && rtRegion.indexOf('retryEndpointPin(rj)') < 0, { region_bytes: rtRegion.length });
+      && rtRegion.indexOf('retryRowTts383(rj, null)') >= 0
+      && (rtRegion.match(/= retryEndpointPin\(rj\)/g) || []).length === 4, { region_bytes: rtRegion.length });
     ok('T-221 contract + T-503: the helper decides ONLY from the endpoint state as it is stored (registered / enabled plus who holds it / batch_allowed) — no slot, no busy, no health probe, no capability board',
       rpBody.length > 900 && /enabled !== true/.test(rpBody) && /held_by === 'plugin'/.test(rpBody) && /batch_allowed/.test(rpBody)
       && !/slot|[Bb]usy|running|health|capAnswer|capability|perfLog|perfRec|logQueueOp|setTimeout|curl/.test(rpBody),
@@ -16246,10 +16252,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { gate: /endpoint_pinned !== true/.test(rpBody), marks: (SRC221.match(/if \(pinNamed === true\) job\.endpoint_pinned = true;/g) || []).length,
         stamps: (SRC221.match(/job\.endpoint_id = lane607;/g) || []).length,
         redecide: (SRC221.match(/job\.endpoint_pinned === true\) return null;/g) || []).length });
-    ok('T-221 contract: the re-pin keys are ADDITIVE and conditional — a kept pin writes no key on the response, and the STT / diar / chain / task retry branches are untouched by this chunk',
+    // T-1096 contract change (2026-12-19, operator ruling "2 go" on the four positions): those branches are no longer
+    // untouched - they replay the stamped request and ask the helper once each. The additive/conditional key rules
+    // are unchanged; what this now asserts is the legacy hand-built body still standing as the fallback shape.
+    ok('T-221 contract (recut under T-1096): the re-pin keys are ADDITIVE and conditional — a kept pin writes no key on the response, and the legacy per-branch bodies stand as fallbacks beside the stamp replay',
       (SRC221.match(/rOut\.re_pin = 'dropped'/g) || []).length === 1
       && (SRC221.match(/rec207\.re_pin =/g) || []).length === 1
-      && rtRegion.indexOf('handleDispatchStt({ fn: ' + "'stt', model: rj.model, file_path: rj.file_path, language") >= 0,
+      && rtRegion.indexOf("{ fn: 'stt', model: rj.model, file_path: rj.file_path, language: rj.language || undefined };") >= 0,
       { resp_keys: (SRC221.match(/rOut\.re_pin = 'dropped'/g) || []).length, log_keys: (SRC221.match(/rec207\.re_pin =/g) || []).length });
   }
 
@@ -29604,6 +29613,45 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && !/renders on its own voice/.test(String(nv1050.because)),
       { answer: a1050 });
     X1050.bag.release();
+  }
+  // --- T-1096 (item 300): faithful retry — the stamped request replays, the pin is every kind's, force rides with a note ---
+  {
+    const srcT96 = require('fs').readFileSync(LIB, 'utf8');
+    const taskKeysT96 = (/kind === 'task'\s*\n\s*\?\s*(\[[^\]]+\])/.exec(srcT96) || ['', ''])[1];
+    ok('T-1096 source: the stamp is bounded by construction - the task key list carries force and no upload blob ever enters a stamp',
+      /'force'/.test(taskKeysT96) && !/data_url|data_b64/.test(taskKeysT96) && !/data_url|data_b64/.test((/function retryReqStamp1096[\s\S]{0,1200}?\n  \}/.exec(srcT96) || [''])[0]),
+      { keys: taskKeysT96.slice(0, 80) });
+    ok('T-1096 source: three spawn doors stamp the request as it was sent (stt/diar, sasr, task) - the definition plus the three calls',
+      (srcT96.match(/retryReqStamp1096\(/g) || []).length === 4, String((srcT96.match(/retryReqStamp1096\(/g) || []).length));
+    ok('T-1096 source: all four non-tts retry branches replay the stamp and decide the pin - legacy rows keep their hand-built body',
+      (srcT96.match(/pin221 = retryEndpointPin\(rj\)/g) || []).length === 5
+      && (srcT96.match(/retryReq1096 && typeof rj\.retryReq1096 === 'object'/g) || []).length === 4);
+    ok('T-1096 source: the stamp and force come back through restore revalidated - a restart cannot degrade a replay to legacy',
+      srcT96.includes('retryReq1096: restoreReq1096(j.retryReq1096)') && srcT96.includes('force: j.force === true,'));
+    ok('T-1096 source: force persists at the tts spawn, rides the tts retry, and both carriers say so on the new row',
+      srcT96.includes('force: body.force === true ? true : undefined,')
+      && srcT96.includes('force: rj.force === true ? true : undefined,')
+      && (srcT96.match(/force:true carried from the spawn row \(T-1096\)/g) || []).length === 2);
+
+    // Behaviour: replay fidelity for the transcription kinds is carried by T-192's existing harness pin
+    // (the diar retry re-dispatches WITH its knobs through the stamped path); this harness's busyForever
+    // mock does not fail stt rows, so the behavioural proof here is the force carry below.
+    const J96 = function (res) { return JSON.parse(res.body); };
+
+    // Behaviour: a tts row spawned with force carries it into the retry, and the new row says so.
+    const R96b = makeCtx({ busyForever: true, fastTimers: true });
+    mod.apply(R96b.ctx);
+    const api96b = R96b.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    const d96b = J96(await call(api96b, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'force carry probe for the retry pin.', force: true }));
+    await tick(200);
+    const r96b = J96(await call(api96b, '/api/deepamp/retry_job', 'POST', { job_id: d96b.job_id }));
+    await tick(120);
+    const n96b = r96b.job_id ? J96(await call(api96b, '/api/deepamp/job_status/' + r96b.job_id)) : null;
+    ok('T-1096 behaviour: force rode the retry and the new row carries the dated note - the override is visible, never silent',
+      r96b.ok === true && !!n96b && /force:true carried from the spawn row \(T-1096\)/.test(String(n96b.note || '')),
+      { retry: r96b.ok, note: String((n96b || {}).note || '').slice(0, 80) });
+    R96b.bag.release && R96b.bag.release();
   }
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
