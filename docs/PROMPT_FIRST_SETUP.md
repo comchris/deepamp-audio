@@ -59,7 +59,7 @@ read from the slot (§2 item 3, `AGENTS.md` 5.2):
    folder names. A fresh install has never run a preset, so those fields are empty and a pick moves nothing: the pairing
    is written by a run, not by a document (`AGENTS.md` 5.18).
 
-These are the verb names; an agent holding the four audio tools reaches the same answers through them — `voice_registry` is `audio_voices {what:"list"}`, `voice_modes` is `audio_voices {what:"modes", model}`, and the slot and store reads are `audio_status` (`slots`, `slot_health`, `slot_models`, `storage`).
+These are the verb names; an agent holding the five audio tools reaches the same answers through them — `voice_registry` is `audio_voices {what:"list"}`, `voice_modes` is `audio_voices {what:"modes", model}`, and the slot and store reads are `audio_status` (`slots`, `slot_health`, `slot_models`, `storage`).
 
 **And for anything about the ENGINE itself, the engine's own repository is the better source — read it before
 re-deriving it.** `github.com/0xShug0/audio.cpp` carries no agent guide, and this package does not ship one either;
@@ -517,6 +517,20 @@ This section is the route, and the two walls on it, both measured that evening.
    Measured the same evening: an ffmpeg that had
    arrived as a static build was removed and replaced with the distro package by the operator, and nothing in this
    package's code or documents asked for anything other than the ordinary one.
+
+9. **A license-gated upstream repo needs the user's token and acceptance — ask before touching units.** Some catalog
+   rows point at license-restricted Hugging Face repos (measured 2026-12-19: `kyutai/pocket-tts` and the three
+   `stabilityai/stable-audio-3-*` repos answer `"gated":"auto"`; their GGUF twins ride public community repos). An
+   anonymous download to a gated repo answers 401/403, and the catalog row answers "Hugging Face access and a valid
+   token are required". The suggested set in §5 item 4 avoids all of them — every entry is a public package. When an
+   installing user wants a gated original, or meets the anonymous rate-limit wall (HTTP 429 on consecutive installs),
+   **ask whether they would like an HF token set on the audio.cpp system units** — via systemd `Environment=` /
+   `EnvironmentFile=`, **never in ExecStart or the command line**, since a token in a command is visible to every
+   account that can run `ps`. The engine's CLI model manager reads `HF_TOKEN` / `HUGGING_FACE_HUB_TOKEN` from the
+   environment and handles gated repos; the server's door installer does not read a token as of engine
+   v0.9.8-mr3-acemusic (source-verified: no token or gated handling in `app/server/model_installer.cpp` or
+   `app/model_manager/`), so gated packages install through the CLI path on such a node — door-side token support is
+   an open upstream question, tracked for a later version.
 
 ## The engine's idle-unload knob — off by default, and a setup turns it on
 

@@ -24,7 +24,7 @@ Please verify its source and assess any risks before using it.
    Nothing in this package is a speech engine. [audio.cpp](https://github.com/0xShug0/audio.cpp)
    is the C++ audio inference framework built on ggml, and it is what answers a request. What this package carries is
    the front-end in front of it: the panel, the endpoint registry, the queues and placement rules, the voice registry,
-   the media capture, the audio store, and the four agent tools.  
+   the media capture, the audio store, and the five agent tools.  
 **Multi-node job scheduling** A dispatch answers with a row and its id, not with audio. Jobs are placed across the
    slots that exist: a candidate on a machine holding none of this plugin's running jobs is chosen before one on a
    machine that already holds one. Allows ASYNC job processing across multiple CPUs/GPUs in the LAN. 

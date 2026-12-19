@@ -199,6 +199,9 @@ a voice-set comparison had to be re-run because a 400-character preview had been
    ceiling credit; that park carries `endpoint_slot_wait` with `engine_hold` — the engine's own sentence — because
    there is no plugin row to name as the holder. The engine's `cannot be cancelled` answer is the other case and still
    brakes. Both halves and the measurements are in `docs/FACTS.md`, section "The engine-slot park".
+
+   **Reading a brake, and what lifts one.** An endpoint brake is read through the rows parked behind it: the row carries `endpoint_wait` (`id`, `url`, `held_by`), and when the plugin applied the brake rather than an operator it also carries `paused_by`, with `probing: true` while its one bounded re-check is in flight. Lane and slot reads carry no brake list — a visibility gap measured in the 2026-12-12 regression run (`TODOS.md` item 273, cluster D). A plugin-applied brake lifts when a probe of that endpoint answers online; an operator pause is never touched by probing and lifts only with the operator's resume, and resuming starts parked rows at once through the pump.
+
 8. **Placement.** Default is node-first: a candidate on a machine holding zero of the plugin's running
    jobs is chosen before one on a machine that already holds one; the same-machine second endpoint is the
    secondary option under a soft cap of 2 jobs per machine. `prefer_primary` is a persisted switch,

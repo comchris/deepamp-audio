@@ -387,7 +387,7 @@ reader owes before believing it.
    answered `{"status":"ok","backend":"vulkan","models":45}`, sysfs VRAM returned to 13.6 MB idle and every model read
    `loaded:false`. That is the false-healthy wedge: only a hand restart of the engine recovers it.
 4. **The plugin knows the quant but never gates on it.** `quantOf()` reads it from the engine's `/v1/models` path and
-   every row carries `quant` + `model_path`; the code comment says it is provenance, never a switch. The plugin does
+   every row carries `quant` + `model_path`; the code comment says it is provenance, never a switch. On a remote row `model_path` echoes the spec/registry path shape — what the catalog declared — not the opened path on the target node; the two strings are not one claim about two filesystems. The plugin does
    not know an endpoint's backend at all (the string `backend` appears in lib only in a comment about `/health`'s shape),
    so nothing today refuses a bf16/f16 build on the GPU lane.
 5. Toolchain reason (measured 2026-10-06): Mesa 25.0.7 `glslc` on gpu1 lacks `GL_EXT_bfloat16`. gpu1 has 6 bf16
