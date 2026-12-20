@@ -1,0 +1,75 @@
+{
+ "version": "0.1.1",
+ "shots": [
+  {
+   "from": "shots_20261220/t315_p_led_off.png",
+   "file": "docs/screenshots/v0.1.1/playlist__clock_led__232x112.png",
+   "px": [
+    232,
+    112
+   ],
+   "bytes": 1274,
+   "sha12": "043329eb04b3"
+  },
+  {
+   "from": "shots_20261220/t315_p_nixie_off.png",
+   "file": "docs/screenshots/v0.1.1/playlist__clock_nixie__232x112.png",
+   "px": [
+    232,
+    112
+   ],
+   "bytes": 4018,
+   "sha12": "82b558159916"
+  },
+  {
+   "from": "shots_20261220/t315_p_nixie_green_off.png",
+   "file": "docs/screenshots/v0.1.1/playlist__clock_nixie_green__232x112.png",
+   "px": [
+    232,
+    112
+   ],
+   "bytes": 3907,
+   "sha12": "ba5839f1691a"
+  },
+  {
+   "from": "shots_20261220/t315_p_flap_off.png",
+   "file": "docs/screenshots/v0.1.1/playlist__clock_flap__232x112.png",
+   "px": [
+    232,
+    112
+   ],
+   "bytes": 4421,
+   "sha12": "5c91cd1f3278"
+  },
+  {
+   "from": "shots_20261220/t315_p_flap_light_off.png",
+   "file": "docs/screenshots/v0.1.1/playlist__clock_flap_light__232x112.png",
+   "px": [
+    232,
+    112
+   ],
+   "bytes": 3553,
+   "sha12": "084eb33ec4f5"
+  },
+  {
+   "from": "shots_20261220/t315_strip_llama.png",
+   "file": "docs/screenshots/v0.1.1/playlist__visualizer_llama__484x252.png",
+   "px": [
+    484,
+    252
+   ],
+   "bytes": 21779,
+   "sha12": "f169d436f9a7"
+  },
+  {
+   "from": "shots_20261220/t315_strip_whale.png",
+   "file": "docs/screenshots/v0.1.1/playlist__visualizer_whale__484x252.png",
+   "px": [
+    484,
+    252
+   ],
+   "bytes": 20484,
+   "sha12": "ad25305c4e1b"
+  }
+ ]
+}

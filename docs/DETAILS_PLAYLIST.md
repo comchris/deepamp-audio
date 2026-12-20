@@ -4,6 +4,8 @@ Playlist is for the rows this plugin has produced, and for playing them back.
 
 ![The Playlist section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/playlist__open__968x1836.png)
 
+Frames of the display block in its variants — each clock face idle, and the visualizer modes while a take plays — live in `screenshots/v0.1.1/` with their manifest; the frame above is the section.
+
 1. **What is on the screen, top to bottom.**
    1. The row list. One row per job this plugin has run, of every kind, newest first. A row carries its id, which slot it ran on, its kind, the text it was asked with, its length, and the model and quant it actually ran on. Hover a row for the rest; `dl` is its download link.
    2. The row's own four controls: `▶` plays it, `⇄` writes the same audio into another container as a NEW row with its own file, `↻` puts that row's prompt text into the music / sfx field for the next take, `clr` takes the row out of the list.

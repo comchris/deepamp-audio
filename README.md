@@ -3,7 +3,7 @@ a [DSH-Plugin](https://github.com/deepseek-ai/deepseek-harness) as control for [
 This Third-party content is independently maintained and is NOT reviewed or endorsed by DeepSeek.
 Please verify its source and assess any risks before using it.
 
-![The DEEPAMP player window](docs/screenshots/v0.1.0/hero_player_music.png)
+![The DEEPAMP player window playing a take, llama visualizer in the display block](docs/screenshots/v0.1.1/playlist__visualizer_llama__484x252.png)
 
 ## 1. Humanoid-UI-sections
 

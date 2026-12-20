@@ -70,9 +70,26 @@ below. A document that changes because the thing it describes did not change is 
 9. Every taken picture is read back into context afterwards and checked for private text on screen. The same
    operator, same day, verbatim: "check for private text on screen for each taken picture by reading into context
    afterwards". The check-list is `AGENTS.md` §8 item 10-s — machine names or addresses, absolute paths, the
-   account handle, local ids, a credential state, and a person's utterance (a voice sample's transcript). A frame
-   carrying any of it is re-shot from different state or not used. The read-back happens for EVERY capture, not
-   a sample, and a picture that was never read back is not counted as taken.
+    account handle, local ids, a credential state, and a person's utterance (a voice sample's transcript). A frame
+    carrying any of it is re-shot from different state or not used. The read-back happens for EVERY capture, not
+    a sample, and a picture that was never read back is not counted as taken.
+10. Headless capture mechanics. A canvas element shot renders blank in a headless browser — clip a region of the
+    page instead, and read the rect and take the shot inside ONE call, because the panel re-lays out between calls;
+    clip coordinates are page coordinates, scroll offsets included. The panel is a fixed overlay that can park below
+    the fold: resize the viewport tall before measuring.
+11. Two kinds of press. Playback needs a trusted input click — a synthetic `el.click()` meets the browser's autoplay
+    gate and the frame shows an idle player. Synthetic presses walk controls, but know the vocabulary rule first:
+    while the canvas answers the clock, a press on it walks the CLOCK-FACE ring; the visualizer ring walks only while
+    audio plays or the mode is not off. For a face or a mode the stored `deepamp:` key is the deterministic door: set
+    it and reload instead of walking.
+12. A playing frame owns a window. Poll until the row plays and the stats line carries numbers before clipping; the
+    take's own length bounds the window, and a clip after it ends shows the clock returned to the canvas.
+13. Containment before a session chats with the panel open. The two auto-play job switches default ON while unset, a
+    read-aloud slot armed on the live session turns every chat reply into a take, and the transport's `auto play`
+    walks rows at a take's end: force them off in the session's storage and read the keys back before any dispatch.
+    The panel's clear reaches only the rows ITS list holds — a foreign queued row leaves the line through the host's
+    cancel verb, row by row — and the lane resume control sits under the Playlist section, because the lane-chip row
+    renders after the playlist items.
 
 ## 3. Names, and what a new version does
 
@@ -85,7 +102,8 @@ below. A document that changes because the thing it describes did not change is 
    and the state list below is unchanged by that.
 4. `<state>` names what is happening in the frame, from this fixed list: `idle`, `open`, `playing`,
    `visualizer_<mode>`, `queue_running`, `transcribing`, `voices_registered`, `endpoints_loaded`,
-   `settings_open`, `logs_open`.
+   `settings_open`, `logs_open`, and `clock_<face>` with the face a word of `CLOCK_MODES681` (added 2026-12-20 for
+   the clock-face diversity set).
 5. A new version re-shoots the same set, with the same `<state>` names, into the new version directory. Same
    states, new directory — so two versions of the panel can be read side by side, section against section.
 6. Never overwrite a shot with a re-shoot of the same version: add `__r2`. Never delete a version directory; an
