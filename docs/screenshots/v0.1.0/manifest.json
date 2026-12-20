@@ -75,13 +75,13 @@
   },
   {
    "from": "section__autoplay.png",
-   "file": "docs/screenshots/v0.1.0/autoplay__open__968x1286.png",
+   "file": "docs/screenshots/v0.1.0/autoplay__open__484x1406.png",
    "px": [
-    968,
-    1286
+    484,
+    1406
    ],
-   "bytes": 104849,
-   "sha12": "94f66561d23d"
+   "bytes": 122010,
+   "sha12": "a0059cbc8af7"
   },
   {
    "from": "section__advanced.png",
