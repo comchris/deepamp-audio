@@ -1404,6 +1404,20 @@ function makeCtx(opts) {
                 progress_percent: 25, started_at_ms: 111, finished_at_ms: 0 };
           return { exitCode: 0, stdout: { text: JSON.stringify(st953) }, stderr: { text: '' }, aborted: false };
         }
+        // T-1108 (TODOS 298): two endpoints with DIFFERENT package censuses in one fixture — the elsewhere URL lists the
+        // seeded package, every other URL lists a different one. The probe's hit names that endpoint.
+        if (opts.censusElsewhere1108 && /\/v1\/ui\/models\/package-sizes/.test(spec.command)) {
+          var rowsElse1108 = /10\.0\.0\.32/.test(spec.command)
+            ? [{ id: opts.censusElsewhere1108, installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok',
+                package: { family: 'elsewherefam', root: '/suite/models/Else-GGUF', files: [] }, load_target: { model_path: '' } }]
+            : [{ id: 'present_pkg_298', installed: true, size_bytes: 2048, version_state: 'up_to_date', state: 'ok',
+                package: { family: 'ttsfam', root: '/suite/models/Present-GGUF', files: [] }, load_target: { model_path: '' } }];
+          var tmpElse1108 = / -o '([^']*)'/.exec(spec.command);
+          var bodyElse1108 = JSON.stringify({ state: 'complete', message: '', data: rowsElse1108 });
+          if (tmpElse1108) bag.fsMap[tmpElse1108[1]] = bodyElse1108;
+          var nElse1108 = Buffer.byteLength(bodyElse1108, 'utf8');
+          return { exitCode: 0, stderr: { text: '' }, aborted: false, stdout: { text: '200 ' + nElse1108 + ' ' + nElse1108 } };
+        }
         // T-961 (2026-11-29): one unit's census with package roots, and the engine's own removal door. The
         // removal answers in the engine's own shape — {id, removed, message} — and it carries no guard for a
         // loaded model, which is what the measurement on the node showed.
@@ -2129,6 +2143,63 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     !coldBodies994.some(function (b994) { return 'package_id' in b994; }),
     { bodies: coldBodies994, accepted: dispCold994.ok, error: String(dispCold994.error || '').slice(0, 160) });
   CCOLD994.bag.release();
+
+  // ---- T-1108 (TODOS 298, 2026-12-20): the shared-store trap clause — a catalog-miss refusal gains ONE clause naming another
+  // endpoint whose census lists the package, because nodes behind one model store see installs made from other
+  // nodes only after their own unit restarts. The probe answer (found or not) caches short-TTL per fn|model;
+  // a failed probe leaves today's sentence untouched. Dedicated ids: the library cache keys on fn|id alone.
+  const MISS1108 = 'elsewhere_pkg_298';
+  const MISSB1108 = 'control_pkg_298b';
+  const E1108A = 'http://10.0.0.31:8963';
+  const E1108B = 'http://10.0.0.32:8963';
+  const SEED1108 = { version: 3, endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' } }, counter: 5, playlist: [],
+    voices: {
+      voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+      voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+    },
+    endpoint_registry: {
+      tts: [
+        { id: 'e-298', fn: 'tts', url: E1108A, route: 'speech', enabled: true, batch_allowed: true, paused: false, models: ['moss_ttsd'], models_source: 'engine', models_at: 1000, last_used_at: 0 },
+        { id: 'e-297', fn: 'tts', url: E1108B, route: 'speech', enabled: true, batch_allowed: true, paused: false, models: [], models_source: 'engine', models_at: 1000, last_used_at: 0 },
+      ], stt: [],
+    } };
+  const C1108 = makeCtx({ fastTimers: true, censusElsewhere1108: MISS1108,
+    modelsPayload: { object: 'list', data: [{ id: 'moss_ttsd', loaded: false, task: 'tts', family: 'moss_ttsd' }] },
+    fsSeed: { [STATE]: JSON.stringify(SEED1108) } });
+  mod.apply(C1108.ctx);
+  await tick(40);
+  const api1108 = C1108.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const J1108 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+  const censusCalls1108 = function () {
+    return C1108.bag.specs.filter(function (s298) {
+      return /package-sizes/.test(String(s298.command || '')) && /10\.0\.0\.32/.test(String(s298.command || ''));
+    }).length;
+  };
+  const SPK1108 = ['voice1', 'voice2'];
+  // Control FIRST while every census read is cold: its probe must spend the elsewhere endpoint's read.
+  // The lane and pinned steps then answer from the library TTL cache the control already filled — the
+  // clause is still true of them, and the counts prove the caching discipline rather than racing it.
+  const callsBeforeCtrl1108 = censusCalls1108();
+  const ctrlRef1108 = J1108(await call(api1108, '/api/deepamp/dispatch_tts', 'POST',
+    { fn: 'tts', model: MISSB1108, text: 'a line for the cast gate', speakers: SPK1108, endpoint_id: 'e-298' }));
+  ok('T-1108: a name no other endpoint-s census lists gains no clause — and its cold probe DID spend the read',
+    !ctrlRef1108.ok && !/but endpoint/.test(String(ctrlRef1108.error || '')) && censusCalls1108() > callsBeforeCtrl1108,
+    { error: String(ctrlRef1108.error || '').slice(0, 320), censusCalls: censusCalls1108() });
+  const laneRef1108 = J1108(await call(api1108, '/api/deepamp/dispatch_tts', 'POST',
+    { fn: 'tts', model: MISS1108, text: 'a line for the cast gate', speakers: SPK1108 }));
+  const callsAfterLane1108 = censusCalls1108();
+  ok('T-1108: a lane refusal whose package another endpoint-s census lists gains the one clause — it names that endpoint and the restart fact, answered from the library cache the cold probe already filled',
+    !laneRef1108.ok && /no slot of the tts lane lists model/.test(String(laneRef1108.error || ''))
+      && /endpoint e-297/.test(String(laneRef1108.error || ''))
+      && /sees installs made from other nodes only after its own unit restarts/.test(String(laneRef1108.error || '')),
+    { error: String(laneRef1108.error || '').slice(0, 320), censusCalls: callsAfterLane1108 });
+  const pinRef1108 = J1108(await call(api1108, '/api/deepamp/dispatch_tts', 'POST',
+    { fn: 'tts', model: MISS1108, text: 'a line for the cast gate', speakers: SPK1108, endpoint_id: 'e-298' }));
+  ok('T-1108: the pinned refusal carries the aimed slot-s own sentence plus the clause from the short-TTL cache — and a repeated fn|model probe spends no further census read',
+    !pinRef1108.ok && /does not serve model/.test(String(pinRef1108.error || ''))
+      && /endpoint e-297/.test(String(pinRef1108.error || '')) && censusCalls1108() === callsAfterLane1108,
+    { error: String(pinRef1108.error || '').slice(0, 320), censusCalls: censusCalls1108() });
+  C1108.bag.release();
 
   // ---- T-995 (2026-12-03): a task row rides the lane whose endpoint can serve the model, when the speech lane
   // is KNOWN not to (TODOS 203, design §4.3). Both hold it -> it stays where it was. A pin is never routed.
