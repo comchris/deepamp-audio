@@ -2466,7 +2466,9 @@ let shim_rt = null;
   // T-967 (2026-11-30, from the operator's question: the engine's own webui lists 81 installed while our row showed a
   // handful). The row's number is the engine's census count, never the length of the cut array. The label is a pure
   // function of the answer, so it is run here directly from the source rather than through a wider fixture stub.
-  const a967 = SRC967.slice(SRC967.indexOf('function pkgSummary963(fn, id) {'), SRC967.indexOf('      function packagesBlock961(fn) {'));
+  // T-1110 contract change (operator ruling 2026-12-20): the signature carries the row entry so a switched-off
+  // slot can answer before any read is consulted; the anchor below follows the new signature.
+  const a967 = SRC967.slice(SRC967.indexOf('function pkgSummary963(fn, id, ep963) {'), SRC967.indexOf('      function packagesBlock961(fn) {'));
   const mk967 = function (d) {
     return (0, eval)('(function (pkgView961, pkgKey961, pkOpen961) { ' + a967 + ' return pkgSummary963; })')({ 'tts|primary': d }, function () { return 'tts|primary'; }, {});
   };
@@ -2481,6 +2483,23 @@ let shim_rt = null;
     /^packages: 19$/.test(sumPlain967.text), sumPlain967.text);
   check('T-967, re-cut by TODOS 229 and T-1061 (design §3): an answer that carries no totals falls back to the array it did carry (an older host answer still reads)',
     /^packages: 2$/.test(sumOld967.text), sumOld967.text);
+  // T-1110 (operator ruling 2026-12-20): a switched-off slot offers no read and its control is disabled on the
+  // row; a read that did not answer prints E with the reason, because an unknown count is not zero.
+  const sumOffT1110 = mk967({ ok: true, totals: { packages: 5 } })('tts', 'primary', { enabled: false });
+  check('T-1110: a switched-off slot prints the switched-off label and carries the disabled flag before any read is consulted',
+    /^packages: switched off$/.test(sumOffT1110.text) && sumOffT1110.dis === true, sumOffT1110);
+  const sumErrT1110 = mk967({ ok: false, error: 'engine unreachable' })('tts', 'primary');
+  check('T-1110: a read that did not answer prints E and carries the reason, never a zero count',
+    /^packages: E$/.test(sumErrT1110.text) && /engine unreachable/.test(String(sumErrT1110.err)), sumErrT1110);
+  const sumKeepT1110 = mk967({ ok: true, totals: { packages: 3 } })('tts', 'primary');
+  check('T-1110: an enabled slot with an answered read still prints its count — the new branches touch nothing here',
+    /^packages: 3$/.test(sumKeepT1110.text) && sumKeepT1110.dis === undefined, sumKeepT1110);
+  // T-1111 (item 222, operator ruling 2026-12-20): the voice-modes door names the package whose own engine read
+  // declared no voice parameter while the family answer offers a mode wider than it. Additive field, no mode dropped.
+  check('T-1111 source: the advisory rides only on an affirmative absent param read and drops no mode',
+    /if \(ev\.ok && !ev\.present\) \{/.test(SRC967LIB) && /out\.model_param_absent = \{ model: model, endpoint_id: id,/.test(SRC967LIB)
+    && !/out\.voice_modes = out\.voice_modes\.filter/.test(SRC967LIB),
+    [/if \(ev\.ok && !ev\.present\) \{/.test(SRC967LIB), /out\.model_param_absent = \{ model: model, endpoint_id: id,/.test(SRC967LIB)]);
   check('T-967 source (re-cut by T-1061): the host counts the totals over the whole census and bounds only the array',
     /function countHoldings993/.test(SRC967LIB) && /if \(rows961\.length >= AVAILABILITY_ROWS_MAX993\) \{ dropped961 \+= 1; continue; \}/.test(SRC967LIB)
     && /totals: \{ packages: hold961\.packages, resident: hold961\.resident \}/.test(SRC967LIB),
