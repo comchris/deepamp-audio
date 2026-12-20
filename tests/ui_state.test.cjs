@@ -2468,7 +2468,7 @@ let shim_rt = null;
   // function of the answer, so it is run here directly from the source rather than through a wider fixture stub.
   // T-1110 contract change (operator ruling 2026-12-20): the signature carries the row entry so a switched-off
   // slot can answer before any read is consulted; the anchor below follows the new signature.
-  const a967 = SRC967.slice(SRC967.indexOf('function pkgSummary963(fn, id, ep963) {'), SRC967.indexOf('      function packagesBlock961(fn) {'));
+  const a967 = SRC967.slice(SRC967.indexOf('function pkgSummary963(fn, id, ep963, online963) {'), SRC967.indexOf('      function packagesBlock961(fn) {'));
   const mk967 = function (d) {
     return (0, eval)('(function (pkgView961, pkgKey961, pkOpen961) { ' + a967 + ' return pkgSummary963; })')({ 'tts|primary': d }, function () { return 'tts|primary'; }, {});
   };
@@ -2486,8 +2486,11 @@ let shim_rt = null;
   // T-1110 (operator ruling 2026-12-20): a switched-off slot offers no read and its control is disabled on the
   // row; a read that did not answer prints E with the reason, because an unknown count is not zero.
   const sumOffT1110 = mk967({ ok: true, totals: { packages: 5 } })('tts', 'primary', { enabled: false });
-  check('T-1110: a switched-off slot prints the switched-off label and carries the disabled flag before any read is consulted',
-    /^packages: switched off$/.test(sumOffT1110.text) && sumOffT1110.dis === true, sumOffT1110);
+  check('T-1110, re-cut by T-1112 (operator ruling: "rename switched off to node disabled on the button"): a disabled node prints the node-disabled label and carries the disabled flag before any read is consulted',
+    /^packages: node disabled$/.test(sumOffT1110.text) && sumOffT1110.dis === true, sumOffT1110);
+  const sumOfflT1112 = mk967({ ok: true, totals: { packages: 5 } })('tts', 'primary', { enabled: true }, false);
+  check('T-1112: an offline node prints E whatever the stored read said — a zero census is never claimed on a node that did not answer',
+    /^packages: E$/.test(sumOfflT1112.text) && sumOfflT1112.dis === undefined, sumOfflT1112);
   const sumErrT1110 = mk967({ ok: false, error: 'engine unreachable' })('tts', 'primary');
   check('T-1110: a read that did not answer prints E and carries the reason, never a zero count',
     /^packages: E$/.test(sumErrT1110.text) && /engine unreachable/.test(String(sumErrT1110.err)), sumErrT1110);
