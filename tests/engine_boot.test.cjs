@@ -20,6 +20,12 @@
 // Run against another copy of the host with DEEPAMP_LIB=<path> to show these same
 // assertions failing on a lib/index.js that does not have T-236.
 const path = require('path');
+// T-1113 stage 2: engine reads answer at the fetch seam now (lib netRead); this suite registers
+// every bag it builds with the shared transport shim and leaves the registry on release.
+const netShim = require('./net_shim.cjs');
+// T-1113 stage 2: which bag a registered route handler belongs to, so call() can run it inside that
+// bag's fetch context.
+const BAG_OF = new WeakMap();
   // T-744 (2026-11-07): the suite reads the renamed key first and the name it had before that
   // date after it, so an environment that still exports the old name points this run at the
   // copy it was meant to point at. The plugin itself follows the same order.
@@ -79,7 +85,7 @@ function makeCtx(opts) {
     });
   };
   const ctx = {
-    webServer: { register(spec) { bag.registered.push(spec); return function () {}; } },
+    webServer: { register(spec) { if (spec && typeof spec.handler === 'function') BAG_OF.set(spec.handler, bag); bag.registered.push(spec); return function () {}; } },
     effect(fn) { const d = fn(); return typeof d === 'function' ? d : function () {}; },
     // T-715: the host half declares its service with ctx.provide('audioPlay', ...). Capture it so a
     // suite can drive the same seam the harness wires; the real provide returns a disposer.
@@ -256,6 +262,20 @@ function makeCtx(opts) {
       },
     },
   };
+  // T-1113 stage 2: the /health leg and the catalog reads are fetch reads now. The health adapter
+  // keeps this bag's own fixture shape (healthMode, mutable between calls) and its own record.
+  // Registration is for the PROCESS lifetime: release() lets a held leg finish mid-scenario and
+  // this instance keeps being driven after it, exactly as its shell stub always did.
+  netShim.registerBag(bag, {
+    health: function (opts, info) {
+      bag.healthCalls.push(info.url);
+      if (bag.healthMode === 'down') {
+        return { reject: 'curl: (7) Failed to connect to 10.0.0.10 port 8963: Connection refused' };
+      }
+      // The measured answer (GET http://cpu1.test:8963/health, 2026-10-05).
+      return { status: 200, body: '{"status":"ok","backend":"cpu","models":45,"ui":true,"ui_management":true}' };
+    },
+  });
   return c_fix(bag, ctx);
 }
 function c_fix(bag, ctx) { ctx.bag = bag; return ctx; }
@@ -274,9 +294,13 @@ function call(handler, url, method, bodyObj) {
   return new Promise(function (resolve) {
     const req = fakeReq(url, method, bodyObj);
     let statusCode = 0;
-    handler(req, {
-      writeHead(c) { statusCode = c; },
-      end(body) { resolve({ code: statusCode, body: body }); },
+    // T-1113 stage 2: the handler runs inside ITS bag's fetch context, so every engine read this
+    // call chains answers from this host instance.
+    netShim.runInBag(BAG_OF.get(handler), function () {
+      handler(req, {
+        writeHead(c) { statusCode = c; },
+        end(body) { resolve({ code: statusCode, body: body }); },
+      });
     });
   });
 }
@@ -509,7 +533,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-236 (d): the pre-flight fired at least one /health probe and no more than the bounded budget (today: zero probes)',
       probes >= 1 && probes <= 1 + BOOT_MAX_PROBES, { probes: probes, cap: 1 + BOOT_MAX_PROBES });
     ok('T-236 (d): the pre-flight is the EXISTING /health leg only — same 5 s curl cap, never /status',
-      c.healthCalls.every(function (x) { return x.indexOf("curl -sS -m 5 -w '\\n%{http_code}' ") === 0 && /'https?:\/\/[^']+\/health'$/.test(x); })
+      // (T-1113 contract change 2026-12-20: the operator ruled "yes, drop the curl wrappage if not needed - it looks
+      // like some command injection and spams the console"; the probe is one in-process GET <url>/health now, so the
+      // record is the URL and the cap rides lib's own read deadline, not a command line.)
+      c.healthCalls.every(function (x) { return /^https?:\/\/[^']+\/health$/.test(String(x)); })
       && !c.shellCalls.some(function (x) { return /\/status'/.test(x); }),
       c.healthCalls.slice(0, 2));
     ok('T-236 (d): the drain is a bounded one-shot re-check — at most BOOT_WAIT_MAX_ARMS timers, and ZERO intervals',
@@ -835,7 +862,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-240 host: POST endpoint_health {fn,id} still probes <url>/health under the 5 s cap and answers the probe set',
       h.ok === true && h.endpoints.length === 1 && h.endpoints[0].id === 'primary'
       && h.endpoints[0].online === true && h.endpoints[0].checked_at > 0
-      && c.healthCalls.every(function (x) { return /'https?:\/\/[^']+\/health'$/.test(x); }),
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the probe record is
+      // the fetch URL now; the 5 s cap is lib's own read deadline beside it.)
+      && c.healthCalls.every(function (x) { return /^https?:\/\/[^']+\/health$/.test(String(x)); }),
       h.endpoints && h.endpoints[0]);
     ok('T-240 host: a DELIBERATE probe is still logged — the endpoint_health perf record survives, it is just rare now',
       evCount(c, 'endpoint_health') === 1 && /"ev":"endpoint_health"/.test(evLines(c, 'endpoint_health')[0]),

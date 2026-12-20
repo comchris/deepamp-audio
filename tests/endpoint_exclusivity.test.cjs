@@ -15,6 +15,12 @@
 // assertions can be shown failing on a reverted lib/index.js.
 const { Buffer } = require('buffer');
 const path = require('path');
+// T-1113 stage 2: engine reads answer at the fetch seam now (lib netRead); this suite registers
+// every bag it builds with the shared transport shim and leaves the registry on release.
+const netShim = require('./net_shim.cjs');
+// T-1113 stage 2: which bag a registered route handler belongs to, so call() can run it inside that
+// bag's fetch context.
+const BAG_OF = new WeakMap();
   // T-744 (2026-11-07): the suite reads the renamed key first and the name it had before that
   // date after it, so an environment that still exports the old name points this run at the
   // copy it was meant to point at. The plugin itself follows the same order.
@@ -63,7 +69,7 @@ function makeCtx(opts) {
   };
   bag.release = function () { const h = held.splice(0, held.length); h.forEach(function (f) { f(); }); };
   const ctx = {
-    webServer: { register(spec) { bag.registered.push(spec); return function () {}; } },
+    webServer: { register(spec) { if (spec && typeof spec.handler === 'function') BAG_OF.set(spec.handler, bag); bag.registered.push(spec); return function () {}; } },
     effect(fn) { const d = fn(); return typeof d === 'function' ? d : function () {}; },
     // T-715: the host half declares its service with ctx.provide('audioPlay', ...). Capture it so a
     // suite can drive the same seam the harness wires; the real provide returns a disposer.
@@ -145,6 +151,22 @@ function makeCtx(opts) {
       },
     },
   };
+  // T-1113 stage 2: the /health leg is a fetch read now. A fixture healthAnswer keeps its shell
+  // shape here and is translated to the same HTTP facts at the seam; unset, the shared default
+  // answers what the bare-body fall-through always answered — a probe that reads OFFLINE.
+  // Registration is for the PROCESS lifetime: release() lets a held leg finish mid-scenario and
+  // this instance keeps being driven after it, exactly as its shell stub always did.
+  netShim.registerBag(bag, {
+    health: function () {
+      if (!bag.healthAnswer) return null;
+      const ha = bag.healthAnswer;
+      if (ha.exitCode !== 0) return { reject: String((ha.stderr && ha.stderr.text) || ('curl exit ' + ha.exitCode)) };
+      const txt = String((ha.stdout && ha.stdout.text) || '');
+      const m = /(\d{3})\s*$/.exec(txt);
+      if (!m) return { reject: 'no http status in the answer' };
+      return { status: parseInt(m[1], 10), body: txt.slice(0, txt.length - 3).replace(/\s+$/, '') };
+    },
+  });
   return c_fix(bag, ctx);
 }
 function c_fix(bag, ctx) { ctx.bag = bag; return ctx; }
@@ -163,9 +185,13 @@ function call(handler, url, method, bodyObj) {
   return new Promise(function (resolve) {
     const req = fakeReq(url, method, bodyObj);
     let statusCode = 0;
-    handler(req, {
-      writeHead(c) { statusCode = c; },
-      end(body) { resolve({ code: statusCode, body: body }); },
+    // T-1113 stage 2: the handler runs inside ITS bag's fetch context, so every engine read this
+    // call chains answers from this host instance — release() mid-scenario included.
+    netShim.runInBag(BAG_OF.get(handler), function () {
+      handler(req, {
+        writeHead(c) { statusCode = c; },
+        end(body) { resolve({ code: statusCode, body: body }); },
+      });
     });
   });
 }

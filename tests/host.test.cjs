@@ -3,6 +3,10 @@
 // persistence round-trip (seed a state file -> apply -> restored).
 const { Buffer } = require('buffer');
 const path = require('path');
+// T-1113 stage 2: engine reads answer at the fetch seam now (lib netRead). Every bag this suite
+// builds registers with the shared transport shim, and every handler call runs inside its bag's
+// context so a read answers from THAT host instance's opts.
+const netShim = require('./net_shim.cjs');
   // T-744 (2026-11-07): the suite reads the renamed key first and the name it had before that
   // date after it, so an environment that still exports the old name points this run at the
   // copy it was meant to point at. The plugin itself follows the same order.
@@ -150,6 +154,124 @@ const DEFAULT_DIAR_SSE =
   '{"start_sample":48000,"end_sample":80000,"speaker_id":"spk1","confidence":0.8,"text":"yes"}]}\n\n' +
   'data: {"type":"batch.transcription.done","result_count":1,"timing":{"wall_ms":1200,"audio_duration_ms":5000,"rtf":0.24}}\n\n' +
   'data: [DONE]\n';
+
+// T-1113 stage 2: the fixture builders the fetch seam answers engine census reads with. They carry
+// the same engine-answer shapes the shell matcher used to wrap in curl stdout / temp-file form (the
+// T-641, T-870, T-953, T-961, T-962, T-967, T-994, T-1044, T-1045, T-1108 fixture families); the
+// engine's own words stay verbatim, and only the transport under them changed.
+function censusAnswer641(opts, urlStr) {
+  // T-1108: two endpoints with DIFFERENT package censuses in one fixture — the elsewhere URL lists the
+  // seeded package, every other URL lists a different one.
+  if (opts.censusElsewhere1108) {
+    const rowsElse = /10\.0\.0\.32/.test(urlStr)
+      ? [{ id: opts.censusElsewhere1108, installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok',
+          package: { family: 'elsewherefam', root: '/suite/models/Else-GGUF', files: [] }, load_target: { model_path: '' } }]
+      : [{ id: 'present_pkg_298', installed: true, size_bytes: 2048, version_state: 'up_to_date', state: 'ok',
+          package: { family: 'ttsfam', root: '/suite/models/Present-GGUF', files: [] }, load_target: { model_path: '' } }];
+    return { status: 200, body: JSON.stringify({ state: 'complete', message: '', data: rowsElse }) };
+  }
+  if (opts.sizesRows1045) {
+    return { status: 200, body: JSON.stringify({ state: 'complete', message: '', data: opts.sizesRows1045 }) };
+  }
+  if (opts.modelOpSeed961) {
+    const rows967 = [
+      { id: 'holdme_pkg', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok',
+        package: { family: 'installme_asr', root: '/suite/models/Holdme-GGUF', files: ['Holdme-GGUF/holdme-q8_0.gguf'] },
+        load_target: { model_path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' } },
+      { id: 'free_pkg', installed: true, size_bytes: 2048, version_state: 'up_to_date', state: 'ok',
+        package: { family: 'installme_asr', root: '/suite/models/Free-GGUF', files: ['Free-GGUF/free-q8_0.gguf'] },
+        load_target: { model_path: '/suite/models/Free-GGUF/free-q8_0.gguf' } },
+      { id: 'gone_pkg', installed: false, size_bytes: 512, version_state: 'unknown', state: 'ok',
+        package: { family: 'installme_asr', root: '/suite/models/Gone-GGUF', files: [] }, load_target: { model_path: '' } },
+    ];
+    if (opts.usageCensus962) {
+      [['usage_tts_pkg', 'qwen3_tts'], ['usage_gen_pkg', 'mira_tts'], ['usage_nospec_pkg', 'nospec962_family']].forEach(function (u962) {
+        rows967.push({ id: u962[0], installed: true, size_bytes: 512, version_state: 'up_to_date', state: 'ok',
+          package: { family: u962[1], root: '/suite/models/Usage' + u962[0], files: [] }, load_target: { model_path: '' } });
+      });
+    }
+    if (opts.wideCensus967) {
+      for (var w967 = 0; w967 < 130; w967++) rows967.push({ id: 'wide_pkg_' + w967, installed: true, size_bytes: 128,
+        version_state: 'up_to_date', state: 'ok', package: { family: 'installme_asr', root: '/suite/models/Wide' + w967 + '-GGUF', files: [] },
+        load_target: { model_path: '' } });
+    }
+    return { status: 200, body: JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: rows967 }) };
+  }
+  if (opts.audit) {
+    if (opts.auditSizesForbidden) {
+      return { status: 403, body: JSON.stringify({ error: 'The requested action requires --ui-management' }) };
+    }
+    opts.auditSizesAsks = (opts.auditSizesAsks || 0) + 1;
+    if (opts.auditSizesAlwaysPending || (opts.auditSizesPending && opts.auditSizesAsks < 2)) {
+      return { status: 200, body: JSON.stringify({ state: 'pending', message: 'Package sizes are being measured', data: [] }) };
+    }
+    const rowsC641 = [
+      { id: 'qwen3_tts_1_7b_base_q8_0', installed: true, size_bytes: 4096, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+      { id: 'update_pkg', installed: true, size_bytes: 512, version_state: 'update_available', state: 'ok', message: '', remote_revision: 'r2', local_revision: 'r1' },
+      { id: 'nested_tts_q8_0', installed: true, size_bytes: 256, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' },
+      { id: 'rogue_shelf_pkg', installed: true, size_bytes: 2048, version_state: 'unknown', state: 'ok', message: '', remote_revision: '', local_revision: '' },
+      { id: 'not_installed_pkg', installed: false, size_bytes: 1024, version_state: 'not_installed', state: 'ok', message: '', remote_revision: 'r3', local_revision: '' },
+      { id: 'gated_pkg', installed: false, size_bytes: null, version_state: 'not_installed', state: 'gated', message: 'Hugging Face access and a valid token are required', remote_revision: '', local_revision: '' },
+      { id: 'broken_remote_pkg', installed: false, size_bytes: null, version_state: 'not_installed', state: 'error', message: 'remote file is not accessible: X/Y/z.gguf (HTTP 404)', remote_revision: '', local_revision: '' },
+    ];
+    if (opts.installSeed953) rowsC641.push({ id: 'installme_pkg', installed: false, size_bytes: 2048, version_state: 'not_installed', state: 'ok', message: '', remote_revision: 'r1', local_revision: '' });
+    if (opts.syncCensusSeed1044) opts.syncCensusSeed1044.forEach(function (id1044) { rowsC641.push({ id: id1044, installed: true, size_bytes: 512, version_state: 'up_to_date', state: 'ok', message: '', remote_revision: 'r1', local_revision: 'r1' }); });
+    if (opts.auditLoadTargets870) {
+      const ltMap870 = {
+        update_pkg: { model_path: '/mnt/llama/audio.cpp/Update-GGUF/update-model-q8_0.gguf', family: 'update_tts' },
+        qwen3_tts_1_7b_base_q8_0: { model_path: '/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf', family: 'qwen3_tts' },
+        nested_tts_q8_0: { model_path: '/mnt/llama/audio.cpp/Nested-TTS-GGUF/english/nested-tts-q8_0.gguf', family: 'nested_tts' },
+      };
+      rowsC641.forEach(function (rw870) {
+        if (ltMap870[rw870.id]) rw870.load_target = Object.assign({ load_options: {}, session_options: {} }, ltMap870[rw870.id]);
+      });
+    }
+    let bodyC641 = JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: rowsC641 });
+    if (opts.auditSizesState994) {
+      const stBody994 = JSON.parse(bodyC641);
+      stBody994.state = opts.auditSizesState994;
+      bodyC641 = JSON.stringify(stBody994);
+    }
+    if (opts.auditSizesLagOnStt643 && /:8962/.test(urlStr)) {
+      bodyC641 = JSON.stringify({ state: 'complete', message: 'Package sizes are ready',
+        data: rowsC641.filter(function (r) { return r.id !== 'nested_tts_q8_0'; }) });
+    }
+    if (opts.auditSizesTruncated) {
+      // The body is SHORTER than the server promised — an interrupted transfer. The promise rides as
+      // the announced Content-Length, which is what makes lib report the truncation with its numbers.
+      const cutC641 = bodyC641.slice(0, Math.floor(bodyC641.length / 3));
+      return { status: 200, body: cutC641, contentLength: Number(opts.auditSizesPromisedBytes || 85915) };
+    }
+    return { status: 200, body: bodyC641 };
+  }
+  return null;   // no census fixture on this bag — the shared table answers what it always did
+}
+
+// The config-side catalog fixture (T-641 family): the lane's own /v1/models answer with the absolute
+// paths the real configs carry, for an audit bag that declared no modelsPayload of its own.
+function modelsCfgRows641(opts) {
+  const rowsCfg644 = [
+    { id: 'qwen3-tts', loaded: true, task: 'tts', quant: 'q8_0',
+      path: '/mnt/llama/audio.cpp/Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf' },
+    { id: 'mira-tts', loaded: false, family: 'mira_tts', task: 'music', quant: 'q8_0',
+      path: '/mnt/llama/audio.cpp/Mira-TTS-GGUF/mira-q8_0.gguf' },
+    { id: 'orphan-tts', loaded: false, family: 'newkit_asr', task: 'tts', quant: 'f32',
+      path: '/mnt/llama/audio.cpp/Other-GGUF/other.gguf' },
+    { id: 'nested-tts', loaded: false, family: 'nested_tts', task: 'tts', quant: 'q8_0',
+      path: '/mnt/llama/audio.cpp/Nested-TTS-GGUF/english/nested-tts-q8_0.gguf' },
+  ];
+  if (opts.capsSpecSeed645) {
+    rowsCfg644.push({ id: 'kitten-tts2', loaded: false, family: 'kitten_tts2', task: 'tts', quant: 'orig',
+      path: '/mnt/llama/audio.cpp/Kitten-TTS2-GGUF/kitten-tts2-orig.gguf' });
+    rowsCfg644.push({ id: 'kokoro-tts', loaded: false, family: 'kokoro_tts', task: 'tts', quant: 'q8_0',
+      path: '/mnt/llama/audio.cpp/kokoro-multilingual-onnx/kokoro-q8_0.gguf' });
+  }
+  if (opts.auditDefaultQuantSubstituted644) {
+    rowsCfg644[3] = { id: 'nested-tts', loaded: false, family: 'nested_tts', task: 'tts', quant: 'f16',
+      path: '/mnt/llama/audio.cpp/Nested-TTS-GGUF/english/nested-tts-f16.gguf' };
+  }
+  return rowsCfg644;
+}
 
 function makeCtx(opts) {
   opts = opts || {};
@@ -1658,8 +1780,26 @@ function makeCtx(opts) {
     if (!Array.isArray(opts.fsDirs637)) delete ctx.fs.lstat;
     delete ctx.fs.readByteRange;
   }
+  // T-1113 stage 2: this host instance answers engine reads at the fetch seam. The registration is
+  // for the PROCESS lifetime — release() lets a held leg finish mid-scenario and this instance keeps
+  // being driven after it, exactly as its shell stub always did — and the fixture adapters below
+  // supply the page and catalog shapes this suite's opts drive. What attributes a read to THIS
+  // instance is the call context: call() wraps every handler invocation in runInBag.
+  netShim.registerBag(bag, {
+    capRootPage: function (o) { return SPEC_PAGE_986(o); },
+    modelsCfgRows: function (o) { return modelsCfgRows641(o); },
+    census: function (o, info) { return censusAnswer641(o, info.url); },
+  });
   return { ctx, bag };
 }
+
+// T-1113 stage 2 (operator ruling 2026-12-20, verbatim: "yes, drop the curl wrappage if not needed - it looks
+// like some command injection and spams the console ... implement full replacement plan"): engine reads are fetch
+// reads now, so the suites count them off the transport shim's own record (bag.netReads: {url, reader, route})
+// instead of the shell-command list. Every re-cut below keeps its claim; only the seam that recorded it moved.
+const netReadUrls = function (bag, re) {
+  return (bag.netReads || []).filter(function (x) { return re.test(String(x.url)); }).map(function (x) { return x.url; });
+};
 
 function fakeReq(url, method, bodyObj, headers) {
   const req = {
@@ -1708,10 +1848,14 @@ async function call(handler, url, method, bodyObj, headers) {
     // T-983: the fake carries setHeader the way a Node response does — a header set before writeHead is still
     // on the answer, and a header writeHead names itself wins. The CORS pins read the first kind.
     const setBag983 = {};
-    handler(req, {
-      setHeader(k, v) { setBag983[k] = v; },
-      writeHead(c, h) { statusCode = c; hdrs = Object.assign({}, setBag983, h || {}); },
-      end(body) { resolve({ code: statusCode, headers: hdrs || {}, body: body }); },
+    // T-1113 stage 2: the handler runs inside ITS bag's context, so every engine read this call
+    // chains answers from this host instance — and from no other bag that is still registered.
+    netShim.runInBag(bag593, function () {
+      handler(req, {
+        setHeader(k, v) { setBag983[k] = v; },
+        writeHead(c, h) { statusCode = c; hdrs = Object.assign({}, setBag983, h || {}); },
+        end(body) { resolve({ code: statusCode, headers: hdrs || {}, body: body }); },
+      });
     });
   });
 }
@@ -1992,8 +2136,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const pendAns = JSON.parse((await call(apiPend, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET')).body);
   ok('T-641: a pending census is re-asked a bounded number of times and the second answer is used',
     pendAns.library_state === 'complete' && pendAns.installed_count === 4
-    && CPEND.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).length === 2,
-    CPEND.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).map(function (c) { return String(c).slice(0, 90); }));
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the census reads are
+    // fetch reads now; the bounded re-ask count rides the shim's record.)
+    && netReadUrls(CPEND.bag, /package-sizes/).length === 2,
+    netReadUrls(CPEND.bag, /package-sizes/));
   CPEND.bag.release();
 
   // ---- T-993 (2026-12-03): one read answers BOTH halves of "what can this slot do" (TODOS 225). A vanilla
@@ -2035,13 +2181,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && avReg993.availability.not_loaded.some(function (r993) { return r993.package_id === 'nested_tts_q8_0' && r993.state === 'registered_not_resident'; })
     && avReg993.availability.not_loaded.some(function (r993) { return r993.package_id === 'update_pkg' && r993.state === 'installed_not_loaded'; }),
     { availability: avReg993.availability });
-  const avSizesBefore993 = CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length;
+  // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — census reads count
+  // off the shim's record now.)
+  const avSizesBefore993 = netReadUrls(CAV993.bag, /package-sizes/).length;
   const avSkip993 = JSON.parse((await call(apiAv993, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary', packages: false })).body);
   ok('T-993: packages:false skips the census read outright — a caller polling the list does not pay the engine\'s census job for it, and the answer says the half was not read',
     avSkip993.ok === true && avSkip993.availability.census_state === 'not_read'
     && avSkip993.availability.packages === null
     && /not read on this call/.test(String(avSkip993.availability.census_note))
-    && CAV993.bag.shellCalls.filter(function (c993) { return /package-sizes/.test(String(c993)); }).length === avSizesBefore993,
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the skipped census
+    // read is counted off the shim's record now.)
+    && netReadUrls(CAV993.bag, /package-sizes/).length === avSizesBefore993,
     { availability: avSkip993.availability });
   // The state list is bounded (AGENTS.md section 5 item 4), so a slot with more registered models than the bound
   // must say it was cut while keeping the counts complete. T-1080 contract change (operator 2026-12-17: "why
@@ -2171,8 +2321,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const api1108 = C1108.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   const J1108 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
   const censusCalls1108 = function () {
-    return C1108.bag.specs.filter(function (s298) {
-      return /package-sizes/.test(String(s298.command || '')) && /10\.0\.0\.32/.test(String(s298.command || ''));
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the census reads are
+    // fetch reads now; the count rides the shim's record keyed by url.)
+    return netReadUrls(C1108.bag, /package-sizes/).filter(function (u298) {
+      return /10\.0\.0\.32/.test(String(u298));
     }).length;
   };
   const SPK1108 = ['voice1', 'voice2'];
@@ -2431,8 +2583,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && libPrim999.installed_not_configured === undefined && libE999.installed_not_configured === undefined
     && libPrim999.configured_source === undefined && libE999.configured_from_own_read === undefined,
     { prim_keys: Object.keys(libPrim999).slice(0, 10), e_keys: Object.keys(libE999).slice(0, 10) });
+  // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the slot's catalog read is
+  // a fetch read now; the count rides the shim's record.)
   const mdlCurls999 = function () {
-    return JOIN999.bag.shellCalls.filter(function (c999) { return /10\.9\.1\.2:8963\/v1\/models/.test(String(c999)); }).length;
+    return netReadUrls(JOIN999.bag, /10\.9\.1\.2:8963\/v1\/models/).length;
   };
   const before999 = mdlCurls999();
   await call(apiJ999, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: idJ999 });
@@ -2449,8 +2603,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('T-641: when it stays pending the answer says pending, names the retry, and stops asking (2 reads, not a loop)',
     alwAns.library_state === 'pending' && alwAns.retry_after_ms === 5000 && alwAns.ok === true
     && alwAns.installed_count === undefined
-    && CALW.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).length === 2,
-    { reads: CALW.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).length, state: alwAns.library_state });
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the census reads are
+    // fetch reads now; the bounded ask count rides the shim's record.)
+    && netReadUrls(CALW.bag, /package-sizes/).length === 2,
+    { reads: netReadUrls(CALW.bag, /package-sizes/).length, state: alwAns.library_state });
   CALW.bag.release();
 
   // An engine started without --ui-management does not expose its library. The answer says that about the engine;
@@ -2482,23 +2638,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const apiTrans641 = CTRANS641.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   await call(apiTrans641, '/api/deepamp/get_models?fn=tts', 'GET');
   const transAns641 = JSON.parse((await call(apiTrans641, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET')).body);
-  const censusReads641 = CTRANS641.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).map(String);
-  const censusCmd641 = censusReads641[0] || '';
-  const censusSpec641 = CTRANS641.bag.specs.filter(function (s) { return /package-sizes/.test(String(s.command)); })[0];
-  const oCut641 = censusCmd641.indexOf(" -o '");
-  const tmpCensus641 = oCut641 >= 0 ? censusCmd641.slice(oCut641 + 5, censusCmd641.indexOf("' -w '", oCut641)) : '';
+  // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the census body no longer
+  // crosses ANY capped channel: one in-process read under its own byte cap. The transport pins below keep their
+  // claims (one read, nothing stray left behind) and are re-expressed against the fetch-seam record.)
+  const censusReads641 = netReadUrls(CTRANS641.bag, /package-sizes/);
   const rmsCensus641 = function (bag) { return bag.shellCalls.filter(function (c) { return /^rm -f '/.test(String(c)); }).map(String); };
-  ok('T-641 transport: the census body never crosses stdout - one read, curl -o <temp> under the plugin dir with --max-filesize, and stdout carries only the -w triple (no -w \n%{http_code} body-on-stdout shape anywhere in this read)',
-    censusReads641.length === 1 && oCut641 > 0 && tmpCensus641.indexOf(CAPDIR641 + '/cap_page_') === 0
-    && censusCmd641.indexOf(' --max-filesize ') > 0
-    && censusCmd641.indexOf("-w '%{http_code} %{size_download} %header{content-length}'") > 0
-    && censusCmd641.indexOf('\\n%') < 0, censusCmd641);
-  ok('T-641 transport: the census read carries a write policy rooted at the directory it writes into, and exactly one guarded rm -f of that same generated path follows it (the capFetchPage discipline, not a bare rm)',
-    !!(censusSpec641 && censusSpec641.sandboxPolicy && censusSpec641.sandboxPolicy.mode === 'workspace-write'
-      && censusSpec641.sandboxPolicy.workspaceRoot === CAPDIR641)
-    && rmsCensus641(CTRANS641.bag).filter(function (c) { return c === "rm -f '" + tmpCensus641 + "'"; }).length === 1,
-    { policy: censusSpec641 && censusSpec641.sandboxPolicy, tmp: tmpCensus641, rms: rmsCensus641(CTRANS641.bag) });
-  ok('T-641 transport: the answer names the bytes it read from disk, so a whole census and a cut one cannot look the same on the page',
+  ok('T-641 transport (T-1113 contract change 2026-12-20): the census body never crosses stdout - or any capped channel at all: ONE in-process read under its own byte cap, and no shell command of any kind carries it',
+    censusReads641.length === 1
+    && !CTRANS641.bag.shellCalls.some(function (c) { return /package-sizes/.test(String(c)); }), censusReads641);
+  ok('T-641 transport (T-1113 contract change 2026-12-20): the read writes nothing and removes nothing - no temp file was ever created, so there is no write policy to carry and no rm leg to guard',
+    rmsCensus641(CTRANS641.bag).length === 0
+    && !Object.keys(CTRANS641.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }),
+    { rms: rmsCensus641(CTRANS641.bag) });
+  ok('T-641 transport (T-1113 contract change 2026-12-20): the answer names the bytes the READ moved, so a whole census and a cut one cannot look the same on the page',
     transAns641.ok === true && transAns641.library_state === 'complete' && transAns641.installed_count === 4
     && typeof transAns641.census_bytes === 'number' && transAns641.census_bytes > 1000,
     { bytes: transAns641.census_bytes, installed: transAns641.installed_count });
@@ -2518,20 +2670,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     truncAns641.ok === false && /truncated at \d+ bytes of 85915/.test(String(truncAns641.error))
     && truncAns641.packages_total === undefined && truncAns641.installed_count === undefined
     && truncAns641.library_state === 'unavailable', truncAns641);
-  ok('T-641 transport: a truncated census is never cached, and the failure path still removed its temp file (removal is never skipped)',
+  // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — a truncated census is
+  // never cached and leaves nothing behind; the temp-file removal leg is retired with the transport.)
+  ok('T-641 transport (T-1113 contract change): a truncated census is never cached, and the failure path leaves nothing behind (no file was ever created to remove)',
     truncAns641b.from_cache !== true && truncAns641b.census_bytes === undefined
     && (function () {
-      const cmds641 = CTRUNC641.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).map(String);
+      const cmds641 = netReadUrls(CTRUNC641.bag, /package-sizes/);
       if (cmds641.length !== 2) return false;
-      const rms641 = rmsCensus641(CTRUNC641.bag);
-      return cmds641.every(function (cmd641) {
-        const o641 = cmd641.indexOf(" -o '");
-        if (o641 < 0) return false;
-        const p641 = cmd641.slice(o641 + 5, cmd641.indexOf("' -w '", o641));
-        return rms641.filter(function (c641) { return c641 === "rm -f '" + p641 + "'"; }).length === 1;
-      });
+      return rmsCensus641(CTRUNC641.bag).length === 0
+        && !Object.keys(CTRUNC641.bag.fsMap).some(function (k) { return /cap_page_/.test(k); });
     })(),
-    { reads: CTRUNC641.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).length, rms: rmsCensus641(CTRUNC641.bag) });
+    { reads: netReadUrls(CTRUNC641.bag, /package-sizes/).length, rms: rmsCensus641(CTRUNC641.bag) });
   CTRUNC641.bag.release();
 
   // T-641 item 16: the engine's own `category` seeds the panel grouping; our FAMILY_INFO row stays an OVERRIDE.
@@ -2593,7 +2742,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     regLib.endpoints.map(function (x) { return x.id + '@' + x.host; }));
   ok('T-641: reading a lane is bounded — one root read and one census read per endpoint, no scan, no polling',
     CREG.bag.shellCalls.filter(function (c) { return /models-root/.test(String(c)); }).length === 2
-    && CREG.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)); }).length === 2,
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the models-root leg is
+    // still a real command and still counts off the shell list; the census reads are fetch reads and count
+    // off the shim's record.)
+    && netReadUrls(CREG.bag, /package-sizes/).length === 2,
     { roots: CREG.bag.shellCalls.filter(function (c) { return /models-root/.test(String(c)); }).length });
   CREG.bag.release();
 
@@ -3195,7 +3347,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     { row: { id: forcedRow961.id, op: forcedRow961.op, status: forcedRow961.status, install: forcedRow961.install, note: forcedRow961.note } });
   // (T-962, same evening) A unit's census only re-scans when it is asked, so a removal through one unit must
   // leave this side having asked the sibling unit of that machine once.
-  const sib961 = C961.bag.shellCalls.filter(function (c) { return /package-sizes/.test(String(c)) && /cpu1\.test:8962/.test(String(c)); }).length;
+  // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the sibling census read is
+  // a fetch read now; the count rides the shim's record.)
+  const sib961 = netReadUrls(C961.bag, /package-sizes/).filter(function (c) { return /cpu1\.test:8962/.test(String(c)); }).length;
   ok('T-962: a model operation asks the sibling unit of that machine for its census, so a removal does not leave the other lane reading an older shelf',
     sib961 >= 1,
     { sibling_census_reads: sib961 });
@@ -9894,9 +10048,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { file_path: WAV54, diar_model: 'nosuch_pkg1055' })).body);
     await tick(30);
     ok('T-1055: a refused or empty listing read leaves the old permissive behaviour — the page was paid for once and no package_id is invented',
-      CN54.bag.shellCalls.some(function (c) { return /--max-filesize/.test(String(c)); })
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the page read is a fetch
+      // read now; "paid for once" rides the shim's page-read record.)
+      CN54.bag.capabilityCalls.length >= 1
       && !loadBodies54(CN54.bag).some(function (b) { return 'package_id' in b; }),
-      { page_reads: CN54.bag.shellCalls.filter(function (c) { return /--max-filesize/.test(String(c)); }).length,
+      { page_reads: CN54.bag.capabilityCalls.length,
         bodies: loadBodies54(CN54.bag), ok: d554.ok });
     CN54.bag.release();
   }
@@ -10491,7 +10647,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-188: endpoint_models reads the answer off THAT endpoint\'s own /v1/models ({"object":"list","data":[...]} parser)',
       m1.ok === true && m1.endpoint.models_source === 'engine' && m1.endpoint.models_at > 0
       && JSON.stringify(m1.endpoint.models) === JSON.stringify(['moss_ttsd', 'qwen3-tts']), m1.endpoint);
-    const mCurl = M.bag.shellCalls.filter(function (c) { return /v1\/models/.test(c) && /10\.0\.0\.20:8963/.test(c); });
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the catalog read is a
+    // fetch read now; the record is the fetch URL.)
+    const mCurl = netReadUrls(M.bag, /10\.0\.0\.20:8963\/v1\/models/);
     ok('T-188: the refresh is a GET to the registered url, not to the primary', mCurl.length >= 1, mCurl.slice(0, 2));
     const m2 = J(await call(M.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'glm_tts', text: 'known answer, known refusal', endpoint_id: 'e-1' }));
     ok('T-188: a refreshed answer is USED by placement (a model it does not list is refused)',
@@ -10657,18 +10815,21 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       c.bag.healthCalls = [];
       c.bag.intervals = 0;
       c.healthMode = opts.healthMode || 'ok';
-      const baseRun = c.ctx.shell.run;
-      c.ctx.shell.run = function (spec) {
-        if (/\/health'/.test(spec.command)) {
-          c.bag.healthCalls.push(spec.command);
-          if (c.healthMode === 'down') return Promise.resolve({ exitCode: 7, stdout: { text: '' }, stderr: { text: 'curl: (7) Failed to connect to 10.0.0.10 port 8963: Connection refused' }, aborted: false });
-          if (c.healthMode === 'http500') return Promise.resolve({ exitCode: 22, stdout: { text: '{"error":"model load failed"}\n500' }, stderr: { text: '' }, aborted: false });
-          if (c.healthMode === 'timeout') return Promise.resolve({ exitCode: null, signal: null, timedOut: true, stdout: { text: '' }, stderr: { text: '' }, aborted: false });
-          if (c.healthMode === 'none') return baseRun.call(c.ctx.shell, spec);
-          return Promise.resolve({ exitCode: 0, stdout: { text: '{"status":"ok","backend":"cpu","models":45,"ui":true,"ui_management":true}\n200' }, stderr: { text: '' }, aborted: false });
-        }
-        return baseRun.call(c.ctx.shell, spec);
-      };
+      // T-1113 stage 2: /health is a fetch read now (lib netRead), so this block's health fixture
+      // lives at the shim seam instead of wrapping shell.run. The recorded probe is the fetch URL;
+      // each mode answers the same HTTP facts the shell stub answered, and the sentence above the
+      // seam stays lib's own. 'none' falls to the shared default — the no-status answer a probe
+      // reads as offline, which is exactly what this block's generic fall-through always gave.
+      netShim.registerBag(c.bag, {
+        health: function (o198, info) {
+          c.bag.healthCalls.push(info.url);
+          if (c.healthMode === 'down') return { reject: 'curl: (7) Failed to connect to 10.0.0.10 port 8963: Connection refused' };
+          if (c.healthMode === 'http500') return { status: 500, body: '{"error":"model load failed"}' };
+          if (c.healthMode === 'timeout') return { reject: 'This operation was aborted' };
+          if (c.healthMode === 'none') return null;
+          return { status: 200, body: '{"status":"ok","backend":"cpu","models":45,"ui":true,"ui_management":true}' };
+        },
+      });
       const baseInterval = c.ctx.timer.interval;
       c.ctx.timer.interval = function (fn, ms) { c.bag.intervals++; return baseInterval.call(c.ctx.timer, fn, ms); };
       mod.apply(c.ctx);
@@ -10971,7 +11132,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-287: a false-to-true transition probes the slot once and answers green/red instead of skipping',
       on87.ok === true && hOn87.ok === true && !hOn87.endpoints.some(function (x) { return x.skipped; })
       && H87.bag.healthCalls.filter(function (c) { return c.indexOf('10.0.0.30') >= 0; }).length >= 1, hOn87.endpoints);
-    const hits87 = function () { return H87.bag.shellCalls.filter(function (x) { return x.indexOf('/v1/models') >= 0 && x.indexOf('10.0.0.10') >= 0; }).length; };
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the model-list reads are
+    // fetch reads now; the count rides the shim's record.)
+    const hits87 = function () { return netReadUrls(H87.bag, /\/v1\/models/).filter(function (x) { return x.indexOf('10.0.0.10') >= 0; }).length; };
     const src87 = require('fs').readFileSync(LIB, 'utf8');
     ok('T-287: every raw model-list read routes through the per-url in-flight memo helper - the only direct getJson of /v1/models left is the helper-s own',
       (src87.match(/getJson\([^)]*'\/v1\/models'/g) || []).length === 2 && /fetchModelsDoc\(endpoint\.url, 15000\)/.test(src87), {});
@@ -10997,8 +11160,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && h1.endpoints[0].checked_at > 0, h1);
     const hCmd = H.bag.healthCalls[0] || '';
     ok('T-198: the probe is a plain GET of <url>/health with the 5 s curl cap (no POST, no body, no extra verb)',
-      H.bag.healthCalls.length === 1 && hCmd.indexOf("curl -sS -m 5 -w '\\n%{http_code}' ") === 0
-      && /'http:\/\/10\.0\.0\.10:8963\/health'$/.test(hCmd), hCmd);
+      // (T-1113 contract change 2026-12-20: the operator ruled "yes, drop the curl wrappage if not needed - it looks
+      // like some command injection and spams the console"; the probe is one in-process GET <url>/health now, so the
+      // record is the fetch URL and the 5 s cap rides lib's own read deadline, not a command line.)
+      H.bag.healthCalls.length === 1 && /^https?:\/\/10\.0\.0\.10:8963\/health$/.test(hCmd), hCmd);
     const hList = await listE(H.api, 'tts');
     ok('T-198: the cached answer rides on the endpoint — endpoint_registry exposes online/checked_at/health_error',
       hList.primary.online === true && hList.primary.checked_at === h1.endpoints[0].checked_at
@@ -12993,7 +13158,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return c.bag.shellCalls.filter(function (x) { return x.indexOf('/v1/audio/speech') >= 0; })
         .map(function (x) { const m = re.exec(x); return m ? m[1] : ''; });
     };
-    const modelsLegs38 = function (c) { return c.bag.shellCalls.filter(function (x) { return /\/v1\/models/.test(x) && !/-X POST/.test(x); }); };
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the GET /v1/models legs are
+    // fetch reads now and the record is the fetch URL; the POST legs still ride the shell list.)
+    const modelsLegs38 = function (c) { return netReadUrls(c.bag, /\/v1\/models/); };
 
     // ============ A. the primary-lane guard =====================================
     const A38 = mk38();
@@ -13188,7 +13355,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const cModels = J38(await call(C38.api, '/api/deepamp/get_models?fn=tts', 'GET'));
     ok('T-238 (C): the NEW primary has no inherited catalog — get_models re-reads it from the machine it now names',
       modelsLegs38(C38).length === cModelsBefore + 1 && cModels.stale === false && cModels.models.length > 0
-      && /'http:[^']*10\.0\.0\.20:8963\/v1\/models/.test(modelsLegs38(C38)[modelsLegs38(C38).length - 1] || ''),
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the leg record is the
+      // bare fetch URL now, so the pattern loses its quote.)
+      && /https?:\/\/[^?]*10\.0\.0\.20:8963\/v1\/models/.test(modelsLegs38(C38)[modelsLegs38(C38).length - 1] || ''),
       { legs_before: cModelsBefore, legs_after: modelsLegs38(C38).length, stale: cModels.stale,
         last_leg: (modelsLegs38(C38)[modelsLegs38(C38).length - 1] || '').slice(0, 120) });
 
@@ -13389,17 +13558,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       });
       c.bag.intervals = 0;
       // The 8962 lane answers its OWN catalog (44 asr models), the 8963 lane its own (45 tts
-      // models) — the fleet shape the live registry reports. The swap is synchronous around
-      // the stub's own seam, so modelsFail / modelsPayload keep working on both ports.
-      const baseRun243 = c.ctx.shell.run;
-      c.ctx.shell.run = function (spec) {
-        if (/\/v1\/models(?![\/\w])/.test(spec.command) && /:8962/.test(spec.command)) {
-          const keep = c.bag.opts.modelsPayload;
-          c.bag.opts.modelsPayload = c.bag.opts.modelsPayloadStt || WIRE243_STT;
-          try { return baseRun243.call(c.ctx.shell, spec); } finally { c.bag.opts.modelsPayload = keep; }
-        }
-        return baseRun243.call(c.ctx.shell, spec);
-      };
+      // models) — the fleet shape the live registry reports. T-1113 stage 2: the catalog reads are
+      // fetch reads now, so the per-port swap lives at the shim seam — the 8962 route answers the
+      // stt payload for the duration of the shared-table call, and modelsFail / modelsPayload keep
+      // working on both ports exactly as the synchronous swap did.
+      netShim.registerBag(c.bag, {
+        models: function (o243, info) {
+          if (!/:8962/.test(info.url)) return null;
+          const keep = o243.modelsPayload;
+          o243.modelsPayload = o243.modelsPayloadStt || WIRE243_STT;
+          try { return netShim.shared.models({ opts: o243 }, info); } finally { o243.modelsPayload = keep; }
+        },
+      });
       const baseInterval = c.ctx.timer.interval;
       c.ctx.timer.interval = function (fn, ms) { c.bag.intervals++; return baseInterval.call(c.ctx.timer, fn, ms); };
       mod.apply(c.ctx);
@@ -13409,7 +13579,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const J243 = function (res) { return JSON.parse(res.body); };
     const reg243 = async function (c, fn) { return J243(await call(c.api, '/api/deepamp/endpoint_registry?fn=' + (fn || 'tts'), 'GET')); };
     const verb243 = async function (c, route, body) { return J243(await call(c.api, '/api/deepamp/' + route, 'POST', body)); };
-    const modelsCurls243 = function (c, host) { return c.bag.shellCalls.filter(function (x) { return /\/v1\/models/.test(x) && (!host || x.indexOf(host) >= 0); }); };
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the plain catalog reads are
+    // fetch reads now; the record is the fetch URL.)
+    const modelsCurls243 = function (c, host) { return netReadUrls(c.bag, /\/v1\/models/).filter(function (x) { return !host || x.indexOf(host) >= 0; }); };
     const speech243 = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); }); };
     const perf243 = function (c, ev) {
       return c.bag.shellCalls.filter(function (x) { return /printf %s /.test(x) && /perf_log\.jsonl/.test(x) && new RegExp('"ev":' + JSON.stringify(ev)).test(x); });
@@ -13478,10 +13650,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await verb243(A243, 'endpoint_add', { fn: 'tts', url: BEND243 });
     await verb243(A243, 'endpoint_models', { fn: 'tts', id: 'e-1' });
     const aRegCurl = modelsCurls243(A243, '10.0.0.20:8963');
-    ok('T-243: the primary read is the SAME command shape a registry entry read is — one GET <url>/v1/models, same 15 s curl cap',
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the read is one in-process
+    // GET <url>/v1/models now; the URL-as-final-quoted-argument and the -m cap rode the command line, and the
+    // deadline rides lib's own read. What this pins is unchanged: ONE read per endpoint, same shape on both.)
+    ok('T-243: the primary read is the SAME request a registry entry read is — one GET <url>/v1/models (T-1113 contract change: in-process, no command line)',
       aPrimCurl.length === 1 && aRegCurl.length === 1
       && aPrimCurl[0].replace(/10\.0\.0\.10:8963/, 'HOST') === aRegCurl[0].replace(/10\.0\.0\.20:8963/, 'HOST')
-      && /curl -sS -m 16 '/.test(aPrimCurl[0]),
+      && /^https?:\/\/[^?]+\/v1\/models$/.test(aPrimCurl[0]),
       { primary: aPrimCurl[0], registry: aRegCurl[0] });
     const aReg1 = await reg243(A243, 'tts');
     ok('T-243: endpoint_registry then reports the primary EXACTLY like a registry entry (45 / engine / a real timestamp)',
@@ -14235,8 +14410,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248a: GET model_capabilities?fn=tts -> 200 + ok:true + source:"bundle" + sections {params:bundle, specs:bundle} + empty reason',
       rG248.code === 200 && cG248.ok === true && cG248.source === 'bundle' && cG248.sections && cG248.sections.params === 'bundle' && cG248.sections.specs === 'bundle' && cG248.reason === '',
       { code: rG248.code, source: cG248.source, sections: cG248.sections, reason: cG248.reason });
-    ok('T-248a: the read issued EXACTLY ONE vanilla request — GET <endpoint>/ with the 4 MiB cap and the 10 s timeout — and nothing else (T-252 contract change: the same single request now writes the body to a file — `-o <tmp>` sits between the cap and the write-out — while the cap, the 10 s timeout, the one-request count, the static write-out and the URL as the final sq()-quoted argument are unchanged). (T-781 contract change 2026-11-11: the one request is the engine parameter table, so the URL it ends in names that path. What this assertion pins — ONE request, the cap, the timeout, the write-out, the URL as the final quoted argument — is unchanged; only the path it names moved, and the reason is on the T-248a reader assertion above.)',
-      G248.bag.capabilityCalls.length === 1 && new RegExp("^curl -sS -m 10 --max-filesize 4194304 -o '" + SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/cap_page_[a-z0-9-]+\\.html' -w '%\\{http_code\\} %\\{size_download\\} %header\\{content-length\\}' 'http://cpu1\\.test:8963/v1/models\\?include_params=1&include_session_options=1'$").test(G248.bag.capabilityCalls[0]),
+    ok('T-248a: the read issued EXACTLY ONE request — GET <endpoint>/ with the 4 MiB cap and the 10 s timeout — and nothing else (T-252 contract change: the same single request now writes the body to a file — `-o <tmp>` sits between the cap and the write-out — while the cap, the 10 s timeout, the one-request count, the static write-out and the URL as the final sq()-quoted argument are unchanged). (T-781 contract change 2026-11-11: the one request is the engine parameter table, so the URL it ends in names that path. What this assertion pins — ONE request, the cap, the timeout, the write-out, the URL as the final quoted argument — is unchanged; only the path it names moved, and the reason is on the T-248a reader assertion above.) (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed - it looks like some command injection and spams the console" — the request is one in-process fetch of that URL now; the count, the path and the cap/timeout (lib-side) are what this pins.)',
+      G248.bag.capabilityCalls.length === 1
+      && G248.bag.capabilityCalls[0] === 'http://cpu1.test:8963/v1/models?include_params=1&include_session_options=1',
       G248.bag.capabilityCalls);
     ok('T-248a: no specs-route guess was ever built (no /v1/ui/specs, /v1/model_specs, /v1/capabilities, /v1/ui/models/specs in this ctx) while the page read itself did happen',
       G248.bag.capabilityCalls.length === 1 && !G248.bag.shellCalls.some(function (c) { return /\/v1\/(ui\/)?(specs|model_specs|capabilities|models\/specs)/.test(String(c)); }),
@@ -14328,10 +14504,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(E248.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://10.0.0.14:8963' });
     const perfE248 = perf248(E248.bag).length;
     const e248 = JSON.parse((await call(E248.api, '/api/deepamp/model_capabilities?fn=tts&id=e-1', 'GET')).body);
-    ok('T-248a: ?id=e-1 reads THAT registry endpoint — the page curl targets its url and the answer names the id and host',
+    ok('T-248a: ?id=e-1 reads THAT registry endpoint — the page read targets its url and the answer names the id and host',
       e248.source === 'bundle' && (e248.endpoint || {}).id === 'e-1' && (e248.endpoint || {}).url === 'http://10.0.0.14:8963' && (e248.endpoint || {}).host === '10.0.0.14'
       // (T-781 contract change 2026-11-11: the curl targets that endpoint's parameter table; the id, host and one-call count this assertion pins are unchanged.)
-      && E248.bag.capabilityCalls.length === 1 && /'http:\/\/10\.0\.0\.14:8963\/v1\/models\?include_params=1&include_session_options=1'$/.test(E248.bag.capabilityCalls[0]),
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the record is the bare
+      // fetch URL now, so the pattern loses its quote.)
+      && E248.bag.capabilityCalls.length === 1 && /^https?:\/\/10\.0\.0\.14:8963\/v1\/models\?include_params=1&include_session_options=1$/.test(E248.bag.capabilityCalls[0]),
       { endpoint: e248.endpoint, calls: E248.bag.capabilityCalls });
     ok('T-248a: the MUTATION before it (endpoint_add) wrote a perf record and the capability read after it wrote none',
       perfE248 >= 1 && perf248(E248.bag).length === perfE248, { after_add: perfE248, after_read: perf248(E248.bag).length });
@@ -14500,10 +14678,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const pj976 = function (r976z) { return JSON.parse(r976z.body); };
     let list976 = [{ id: 'glm_tts', object: 'model' }, { id: 'new_model', object: 'model' }];
     const G976 = mkCap248({ capabilityPage: TBL782, modelsAnswer745: function () { return { object: 'list', data: list976 }; } });
-    // Counted off the recorded curl, not off the seam: the seam also answers the engine PARAMETER read, whose path
-    // is `/v1/models?include_params=1…`. This counts the plain model-list read, which is what the trigger asks.
+    // Counted off the shim's record, not off the seam: the seam also answers the engine PARAMETER read, whose URL
+    // carries `/v1/models?include_params=1…`. This counts the plain model-list read, which is what the trigger asks.
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the plain read ends in the
+    // bare path now; the query carries the parameter table.)
     const plainReads976 = function () {
-      return G976.bag.shellCalls.filter(function (c976y) { return /'http:[^']*\/v1\/models'/.test(String(c976y)); }).length;
+      return netReadUrls(G976.bag, /\/v1\/models$/).length;
     };
     await call(G976.api, '/api/deepamp/get_models?fn=tts', 'GET');          // the primary now holds a list that lacks the next model
     const add976 = pj976(await call(G976.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://10.9.9.77:8963', models: ['glm_tts'] }));
@@ -14693,15 +14873,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   }
 
   // ---- T-252 (2026-10-07): the capability reader ACTUALLY RECEIVES THE PAGE (transport) ----
-  console.log('\n--- T-252: the page is fetched to a file, size-checked before the parser, and cleaned up on every path ---');
+  // (T-1113 contract change 2026-12-20: the operator ruled "yes, drop the curl wrappage if not needed - it looks
+  // like some command injection and spams the console ... implement full replacement plan" — the page read is an
+  // in-process fetch under its own byte cap now. Every transport pin below keeps its claim re-expressed against
+  // that transport; nothing is dropped.)
+  console.log('\n--- T-252: the page is read in-process under its own byte cap, size-checked before the parser, and leaves nothing behind ---');
   {
     const fs252 = require('fs');
     const FIX252 = path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html');
     const fixBuf252 = fs252.readFileSync(FIX252);
     const fix252 = fixBuf252.toString('utf8');
     const SRC252 = fs252.readFileSync(LIB, 'utf8');
-    const CAPDIR252 = `${SUITE_STORE}`;
-    const STDOUT_CAP252 = 64000;          // @deepseek-ai/dsh-bash-local maxOutputBytes default
+    const STDOUT_CAP252 = 64000;          // @deepseek-ai/dsh-bash-local maxOutputBytes default (the OLD shell seam's cap — kept as the fixture fact)
     const mk252 = function (o) {
       const X = makeCtx(o);
       mod.apply(X.ctx);
@@ -14711,37 +14894,35 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       const r = await call(X.api, '/api/deepamp/model_capabilities' + (q || '?fn=tts'), 'GET');
       return { code: r.code, body: JSON.parse(r.body) };
     };
-    const tmpOf252 = function (cmd) { const m = / -o '([^']+)'/.exec(String(cmd)); return m ? m[1] : ''; };
     const left252 = function (b) { return Object.keys(b.fsMap).filter(function (k) { return /(^|\/)cap_page_[a-z0-9-]+\.html$/.test(k); }); };
     const perf252 = function (b) { return b.shellCalls.filter(function (c) { return /printf %s /.test(String(c)) && /perf_log\.jsonl/.test(String(c)); }); };
     const specOf252 = function (b, re) { return (b.specs || []).filter(function (s) { return s && re.test(String(s.command)); })[0] || null; };
     const byteSlice252 = function (txt, n) { return Buffer.from(txt, 'utf8').slice(0, n).toString('utf8'); };
     const rmsOf252 = function (b) { return (b.shellCalls || []).filter(function (c) { return /^rm -f /.test(String(c)); }).map(String); };
 
-    // 1. THE COMMAND. One curl, body to a file, accounting on stdout, URL last and sq()-quoted.
+    // 1. THE READ. One in-process fetch of the parameter table, under its own byte cap.
     const A252 = mk252({ capabilityPage: fix252, capabilityStdoutCapBytes: STDOUT_CAP252 });
     const a252 = await cap252(A252);
     const cmdA252 = String(A252.bag.capabilityCalls[0] || '');
-    const tmpA252 = tmpOf252(cmdA252);
-    ok('T-252: the page read is ONE curl that writes the body to a generated file (-o <tmp>) and asks curl for the status, the transferred size and the reported Content-Length on stdout only (T-781 contract change 2026-11-11: the URL that curl is sent to is now the engine parameter table; the file transport, the write-out and the single-quoted URL are what this assertion pins and they are unchanged)',
-      A252.bag.capabilityCalls.length === 1 && /^curl -sS -m 10 --max-filesize 4194304 -o '[a-z0-9\/._-]+' -w '%\{http_code\} %\{size_download\} %header\{content-length\}' 'http:\/\/cpu1\.test:8963\/v1\/models\?include_params=1&include_session_options=1'$/.test(cmdA252), cmdA252);
-    ok(`T-252: the temp file lives in the plugin\'s own working area (${SUITE_STORE}) and nowhere else — never /tmp — and its name is cap_page_<base36>-<seq>.html`,
-      tmpA252.indexOf(CAPDIR252 + '/cap_page_') === 0 && tmpA252.indexOf('/tmp/') < 0 &&
-      /^cap_page_[a-z0-9-]+\.html$/.test(tmpA252.slice(CAPDIR252.length + 1)), tmpA252);
-    ok('T-252: the page curl carries the per-call write policy rooted at the directory it writes into (the failure-mode-#10 rule the speech lane already follows)',
-      (function () { const s = specOf252(A252.bag, /--max-filesize \d+/); return !!(s && s.sandboxPolicy && s.sandboxPolicy.mode === 'workspace-write' && s.sandboxPolicy.workspaceRoot === CAPDIR252); })(),
-      (function () { const s = specOf252(A252.bag, /--max-filesize \d+/); return s && s.sandboxPolicy; })());
+    ok('T-252 (T-1113 contract change 2026-12-20): the page read is ONE request of the engine parameter table — one in-process fetch, no shell command, no temp file, no accounting line on stdout. The operator ruled: "yes, drop the curl wrappage if not needed - it looks like some command injection and spams the console". What this pins is unchanged: the ONE-request count and the URL.',
+      A252.bag.capabilityCalls.length === 1
+      && cmdA252 === 'http://cpu1.test:8963/v1/models?include_params=1&include_session_options=1'
+      && !A252.bag.shellCalls.some(function (c) { return /--max-filesize/.test(String(c)); }), cmdA252);
+    ok('T-252 (T-1113 contract change 2026-12-20): the read creates NO file at all — the placement rule it used to satisfy ("the temp file lives in the plugin\'s own working area, never /tmp", named cap_page_<base36>-<seq>.html) has nothing left to bind: no -o path exists, and the fake fs holds no cap_page_ entry after the read',
+      left252(A252.bag).length === 0 && !Object.keys(A252.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }), left252(A252.bag));
+    ok('T-252 (T-1113 contract change 2026-12-20): the page read carries NO shell request at all — the per-call write policy rule rooted a file write, and with the file transport retired there is no spec to carry one',
+      !specOf252(A252.bag, /--max-filesize \d+/), null);
 
-    // 2. THE FIX IS REAL: the harness caps stdout at 64 000 bytes, the page is 1 672 292.
-    ok('T-252: the page is ' + fixBuf252.length + ' bytes, the shell seam hands back at most ' + STDOUT_CAP252 + ' of them on stdout, so the reader MUST NOT ask for the body on stdout — the command it builds writes it to a file instead',
-      fixBuf252.length === 1672292 && Buffer.from(fix252, 'utf8').slice(0, STDOUT_CAP252).length === STDOUT_CAP252 && / -o '[a-z0-9\/._-]+'/.test(cmdA252),
+    // 2. THE FIX IS REAL: the old shell seam capped stdout at 64 000 bytes; the page is 1 672 292.
+    ok('T-252 (T-1113 contract change 2026-12-20): the page is ' + fixBuf252.length + ' bytes — far beyond the ' + STDOUT_CAP252 + '-byte stdout cap the old shell seam carried, which is WHY the reader never asked for the body on stdout; the in-process read carries it whole under its own byte cap',
+      fixBuf252.length === 1672292 && Buffer.from(fix252, 'utf8').slice(0, STDOUT_CAP252).length === STDOUT_CAP252 && /^https?:\/\//.test(cmdA252),
       { fixture_bytes: fixBuf252.length, stdout_cap: STDOUT_CAP252 });
-    ok('T-252: with that stdout cap modelled the reader STILL answers the full record — source "bundle", 126 families / 416 params / 112 specs — because the body arrived through the file',
+    ok('T-252 (T-1113 contract change 2026-12-20): the reader STILL answers the full record — source "bundle", 126 families / 416 params / 112 specs — because the body arrived whole in-process (was: through the file)',
       a252.body.source === 'bundle' && (a252.body.counts || {}).families === 126 && (a252.body.counts || {}).params === 416 && (a252.body.counts || {}).specs === 112 && Object.keys(a252.body.families || {}).length === 126,
       { source: a252.body.source, counts: a252.body.counts });
-    ok('T-252: the whole page landed on disk (the -o path holds all ' + fixBuf252.length + ' bytes) while stdout carried only the ' + String(A252.bag.capabilityAnswers[0] && A252.bag.capabilityAnswers[0].stdout_bytes).length + '-digit accounting line',
-      (A252.bag.capabilityFiles[0] || {}).bytes === fixBuf252.length && (A252.bag.capabilityAnswers[0] || {}).file_bytes === fixBuf252.length && (A252.bag.capabilityAnswers[0] || {}).stdout_bytes < 64,
-      A252.bag.capabilityFiles[0]);
+    ok('T-252 (T-1113 contract change 2026-12-20): the whole page arrived in ONE read and left nothing on disk — the on-disk landing and the stdout accounting line it used to pin are retired with the transport',
+      A252.bag.capabilityCalls.length === 1 && left252(A252.bag).length === 0
+      && !Object.keys(A252.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }), A252.bag.capabilityCalls);
     ok('T-252: the answer reports the page it really received — page.http 200 and page.bytes ' + fixBuf252.length + ' (the live fault reported 63997)',
       (a252.body.page || {}).http === 200 && (a252.body.page || {}).bytes === fixBuf252.length, a252.body.page);
 
@@ -14775,8 +14956,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { reason: d252.body.reason, bytes: smallBytes252 });
     const E252 = mk252({ capabilityPage: '' });
     const e252 = await cap252(E252);
-    ok('T-252: a 200 that wrote an empty file answers "served page arrived empty (0 bytes on disk)" — not a parser complaint',
-      e252.body.source === 'unknown' && e252.body.reason === 'served page arrived empty (0 bytes on disk)' && Object.keys(e252.body.families || {}).length === 0,
+    ok('T-252 (T-1113 contract change 2026-12-20): a 200 with an empty body answers the size-floor rejection naming both numbers — the old "served page arrived empty (0 bytes on disk)" sentence rode the file transport and retired with it; the read now reports the bytes IT moved',
+      e252.body.source === 'unknown' && e252.body.reason === 'served page too small to be a real engine page: 0 bytes (floor 2048)' && Object.keys(e252.body.families || {}).length === 0,
       { reason: e252.body.reason });
     // T-1051 (operator word 2026-12-13): the engine-s own idle state — an exact empty model list — is the honest zero-model record, not a too-small page.
     const G1051 = mk252({ capabilityPage: '{"object":"list","data":[]}' });
@@ -14796,8 +14977,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { reason: g3051.body.reason });
     const F252 = mk252({ capabilityPage: 'x'.repeat(5 * 1024 * 1024), capabilityNoMaxFilesizeEmu: true });
     const f252 = await cap252(F252);
-    ok('T-252: a page bigger than the 4 MiB cap ON DISK is UNKNOWN naming the cap, even when curl did not abort it (the guard reads the file, not just the exit code)',
-      f252.body.source === 'unknown' && /page over the 4194304 byte cap/.test(String(f252.body.reason)) && (f252.body.page || {}).bytes === 5 * 1024 * 1024,
+    ok('T-252 (T-1113 contract change 2026-12-20): a page bigger than the 4 MiB cap is UNKNOWN naming the cap — the guard reads the bytes THIS read moved now, not a file on disk, and the over-cap answer carries no byte count to name',
+      f252.body.source === 'unknown' && /page over the 4194304 byte cap/.test(String(f252.body.reason)),
       { reason: f252.body.reason, page: f252.body.page });
     const mid252 = byteSlice252(fix252, 118000);
     const midBytes252 = Buffer.byteLength(mid252, 'utf8');
@@ -14806,101 +14987,101 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // (T-986 contract change 2026-12-01: the slice moved. A page carrying its specs but no readable map is now read
     // for its specs, so this pin — the parser must still run after the truncation guard — cuts before the first
     // spec as well as before the map. Same guard, same parser reason.)
-    ok('T-252 (T-986 contract change): the guard runs BEFORE the parser, not instead of it — a page delivered whole (reported == delivered) and above the floor still reaches capBuildRecord and still answers "no family-params map in the served page" (the T-248a parser contract is untouched)',
-      o252.body.source === 'unknown' && /no family-params map in the served page/.test(String(o252.body.reason)) && midBytes252 >= 100000 && O252.bag.capabilityFiles.length === 1,
+    ok('T-252 (T-986 contract change) (T-1113 contract change 2026-12-20): the guard runs BEFORE the parser, not instead of it — a page delivered whole (reported == delivered) and above the floor still reaches capBuildRecord and still answers "no family-params map in the served page" (the T-248a parser contract is untouched; the one-read count rides the fetch record now)',
+      o252.body.source === 'unknown' && /no family-params map in the served page/.test(String(o252.body.reason)) && midBytes252 >= 100000 && netReadUrls(O252.bag, /include_params/).length === 1,
       { reason: o252.body.reason, bytes: midBytes252 });
 
-    // 4. NO TEMP FILE SURVIVES — success, parse failure, truncation, non-2xx, timeout, curl failure, thrown read.
-    ok('T-252: after a SUCCESSFUL read no temp file survives (the -o path is gone from the fake fs)',
-      A252.bag.capabilityFiles.length === 1 && left252(A252.bag).length === 0 && A252.bag.fsMap[tmpA252] === undefined, { created: A252.bag.capabilityFiles.length, leftovers: left252(A252.bag), tmp: tmpA252 });
+    // 4. NOTHING SURVIVES — success, parse failure, truncation, non-2xx, timeout, read failure.
+    ok('T-252 (T-1113 contract change 2026-12-20): after a SUCCESSFUL read nothing survives on disk — the success path used to leave the -o file behind to be removed, and with the transport retired there is no file at all',
+      A252.bag.capabilityCalls.length === 1 && left252(A252.bag).length === 0
+      && !Object.keys(A252.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }),
+      { calls: A252.bag.capabilityCalls.length, leftovers: left252(A252.bag) });
     const K252 = mk252({ capabilityPage: fix252.replace('{maya1:[{name:', '{maya1:{name:')
       .replace(/schema_version\s*:\s*1\s*,\s*family\s*:\s*"/g, 'not_a_spec:1,not_family:"') });
     const k252 = await cap252(K252);
     // (T-986 contract change 2026-12-01: with the map optional a broken marker alone no longer fails the parser, so
     // this fixture breaks the marker AND strips the spec anchors — the page then holds nothing the parser can read.)
-    ok('T-252 (T-986 contract change): a page that reaches the parser and fails there (the broken marker, no spec anchor left) answers with the PARSER reason and leaves no temp file',
-      k252.body.source === 'unknown' && /no family-params map/.test(String(k252.body.reason)) && K252.bag.capabilityFiles.length === 1 && left252(K252.bag).length === 0,
+    ok('T-252 (T-986 contract change) (T-1113 contract change 2026-12-20): a page that reaches the parser and fails there (the broken marker, no spec anchor left) answers with the PARSER reason and leaves nothing on disk',
+      k252.body.source === 'unknown' && /no family-params map/.test(String(k252.body.reason)) && K252.bag.capabilityCalls.length === 1 && left252(K252.bag).length === 0,
       { reason: k252.body.reason, leftovers: left252(K252.bag) });
-    ok('T-252: a truncation-guarded read created a temp file and left none behind',
-      C252.bag.capabilityFiles.length === 1 && left252(C252.bag).length === 0, { created: C252.bag.capabilityFiles.length, leftovers: left252(C252.bag) });
+    ok('T-252 (T-1113 contract change 2026-12-20): a truncation-guarded read left nothing behind — and created nothing to leave (the temp file it used to clean up is retired with the transport)',
+      C252.bag.capabilityCalls.length === 1 && left252(C252.bag).length === 0, { calls: C252.bag.capabilityCalls.length, leftovers: left252(C252.bag) });
     const G252 = mk252({ capabilityPage: fix252, capabilityHttpStatus: 500 });
     const g252 = await cap252(G252);
-    ok('T-252: a non-2xx page answers HTTP 500 with families {} and page.http 500, and the error body the engine wrote into the temp file is removed',
-      g252.body.source === 'unknown' && g252.body.reason === 'HTTP 500' && (g252.body.page || {}).http === 500 && Object.keys(g252.body.families || {}).length === 0 && G252.bag.capabilityFiles.length === 1 && left252(G252.bag).length === 0,
+    ok('T-252 (T-1113 contract change 2026-12-20): a non-2xx page answers HTTP 500 with families {} and page.http 500, and leaves nothing on disk — the error body it used to write into a temp file now stays in memory',
+      g252.body.source === 'unknown' && g252.body.reason === 'HTTP 500' && (g252.body.page || {}).http === 500 && Object.keys(g252.body.families || {}).length === 0 && G252.bag.capabilityCalls.length === 1 && left252(G252.bag).length === 0,
       { reason: g252.body.reason, page: g252.body.page, leftovers: left252(G252.bag) });
     const H252 = mk252({ capabilityFail: { exitCode: null, timedOut: true, partialBytes: 100000 } });
     const h252 = await cap252(H252);
-    ok('T-252: a timed-out fetch answers "page fetch timed out after 10s" and the partial file curl left behind is removed',
-      h252.body.source === 'unknown' && h252.body.reason === 'page fetch timed out after 10s' && H252.bag.capabilityFiles.length === 1 && left252(H252.bag).length === 0,
+    ok('T-252 (T-1113 contract change 2026-12-20): a timed-out fetch answers "page fetch timed out after 10s" and leaves nothing behind — the partial file curl used to leave is retired with the transport',
+      h252.body.source === 'unknown' && h252.body.reason === 'page fetch timed out after 10s' && H252.bag.capabilityCalls.length === 1 && left252(H252.bag).length === 0,
       { reason: h252.body.reason, leftovers: left252(H252.bag) });
     const I252 = mk252({ capabilityFail: { exitCode: 7, stderr: 'curl: (7) Failed to connect to host 10.0.0.14 port 8963: Connection refused', partialBytes: 4096 } });
     const i252 = await cap252(I252);
-    ok('T-252: a curl failure keeps the T-248a answer shape (the engine\'s own words, source unknown) and still leaves no temp file behind',
-      i252.body.source === 'unknown' && /Failed to connect/.test(String(i252.body.reason)) && I252.bag.capabilityFiles.length === 1 && left252(I252.bag).length === 0,
+    ok('T-252 (T-1113 contract change 2026-12-20): a refused connection keeps the T-248a answer shape (the engine\'s own words, source unknown) and still leaves nothing behind',
+      i252.body.source === 'unknown' && /Failed to connect/.test(String(i252.body.reason)) && I252.bag.capabilityCalls.length === 1 && left252(I252.bag).length === 0,
       { reason: i252.body.reason, leftovers: left252(I252.bag) });
     const J252 = mk252({ capabilityPage: fix252, capabilityFsThrow: true });
     const j252 = await cap252(J252);
-    ok('T-252: when the disk read itself THROWS the answer is UNKNOWN naming the read failure — and the temp file is STILL removed on that path',
-      j252.body.source === 'unknown' && /the fetched page could not be read/.test(String(j252.body.reason)) && J252.bag.capabilityFiles.length === 1 && left252(J252.bag).length === 0,
-      { reason: j252.body.reason, leftovers: left252(J252.bag) });
-    ok('T-252: every page read is followed by exactly ONE removal command, and it is a guarded `rm -f` of that same generated path carrying its own write policy (the removePart discipline, not a bare rm)',
-      rmsOf252(A252.bag).length === 1 && rmsOf252(A252.bag)[0] === "rm -f '" + tmpA252 + "'" &&
-      (function () { const s = specOf252(A252.bag, /^rm -f '/); return !!(s && s.sandboxPolicy && s.sandboxPolicy.workspaceRoot === CAPDIR252); })(),
-      { rms: rmsOf252(A252.bag), policy: (function () { const s = specOf252(A252.bag, /^rm -f '/); return s && s.sandboxPolicy; })() });
+    ok('T-252 (T-1113 contract change 2026-12-20): the disk-read failure path is retired with the transport — the page never touches the fs seam now, so a declared fs throw bites nothing: the read answers the FULL record in-process and still leaves no state behind',
+      j252.body.source === 'bundle' && left252(J252.bag).length === 0
+      && !Object.keys(J252.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }),
+      { source: j252.body.source, leftovers: left252(J252.bag) });
+    ok('T-252 (T-1113 contract change 2026-12-20): the reader issues NO removal command and NO page command at all — the guarded-rm discipline had a generated path to guard, and with the transport retired the shell seam carries nothing from the page read',
+      rmsOf252(A252.bag).length === 0 && !A252.bag.shellCalls.some(function (c) { return /--max-filesize|cap_page_/.test(String(c)); }),
+      { rms: rmsOf252(A252.bag) });
 
     const Q252 = mk252({ capabilityPage: fix252, capabilityResolveThrow: true });
     const q252 = await cap252(Q252);
-    ok('T-252: when the shell service THROWS while the page request is being built the reader still answers a capability record (source unknown, the failure named), issues no page curl, and creates and leaves behind no temp file',
-      q252.body.source === 'unknown' && /synthetic shell resolve failure/.test(String(q252.body.reason)) &&
-      Q252.bag.capabilityCalls.length === 0 && Q252.bag.capabilityFiles.length === 0 && left252(Q252.bag).length === 0,
-      { source: q252.body.source, reason: q252.body.reason });
+    ok('T-252 (T-1113 contract change 2026-12-20): the shell-resolve failure path is retired with the transport — the page request is built in-process now, so a declared resolve throw bites nothing: the read answers the FULL record and issues no page command',
+      q252.body.source === 'bundle' && Q252.bag.capabilityCalls.length === 1 && left252(Q252.bag).length === 0,
+      { source: q252.body.source });
 
-    // 5. THE NAME IS GENERATED, NOT DERIVED — no collision, no injection.
+    // 5. THE WIRE IS VALIDATED, NOT DERIVED — no collision, no injection.
     const L252 = mk252({ capabilityPage: fix252 });
     await call(L252.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://10.0.0.14:8963' });
     const l252a = await cap252(L252);
     const l252b = await cap252(L252, '?fn=tts&id=e-1');
-    const names252 = L252.bag.capabilityCalls.map(tmpOf252);
-    ok('T-252: two reads in one instance get two DIFFERENT generated names, and neither name carries any part of the endpoint it came from (no host, port, fn or id in the path)',
+    const names252 = L252.bag.capabilityCalls;
+    ok('T-252 (T-1113 contract change 2026-12-20): two reads in one instance ask TWO DIFFERENT endpoint urls, and each is exactly its own endpoint\'s address — the generated-name rule had a temp path to keep clean of endpoint parts, and with it retired the same claim holds on the wire',
       l252a.body.source === 'bundle' && l252b.body.source === 'bundle' && names252.length === 2 && names252[0] !== names252[1] &&
-      !/192\.168|cpu1|8963|tts/.test(names252.join(' ')), names252);
-    ok('T-252: every page command built here is shell-inert — exactly three single-quoted arguments (the generated path, the static write-out, the validated URL) and no unquoted interpolation (T-781 contract change 2026-11-11: the validated URL carries a query string now, so the class that says plain quoted URL gained ? = and &. Three quoted arguments and nothing shell-active outside them is still exactly what this pins)',
+      /cpu1\.test:8963/.test(names252[0]) && /10\.0\.0\.14:8963/.test(names252[1]), names252);
+    ok('T-252 (T-1113 contract change 2026-12-20): every page read here is ONE validated URL in one fetch — there is no command line to be inert on anymore, and the URL class is unchanged (scheme, host, port, path and query characters only; T-781 contract change 2026-11-11: the validated URL carries a query string now)',
       L252.bag.capabilityCalls.concat(A252.bag.capabilityCalls).every(function (c) {
-        const q = String(c).match(/'[^']*'/g) || [];
-        // (T-781: the query string is part of the validated URL now; ?, = and & are inert inside single quotes.)
-        return q.length === 3 && /^'[a-z0-9\/._-]+'$/.test(q[0]) && q[1] === "'%{http_code} %{size_download} %header{content-length}'" && /^'https?:\/\/[A-Za-z0-9.:\/?=&_-]+'$/.test(q[2]);
+        return /^https?:\/\/[A-Za-z0-9.:\/?=&_-]+$/.test(String(c));
       }), L252.bag.capabilityCalls.map(String));
     const hostile252 = await call(L252.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: "http://x'; touch /tmp/ap252_pwn; '" });
-    ok('T-252: a hostile endpoint url is refused at the route (400) and reaches NO page curl and NO rm command, the payload it carried never ran, and the two page reads this ctx DID make wrote exactly two generated cap_page_ temp files (the -o argument of the reader is never a caller-supplied path)',
+    ok('T-252 (T-1113 contract change 2026-12-20): a hostile endpoint url is refused at the route (400) and reaches NO page read and NO rm command, the payload it carried never ran, and the two page reads this ctx DID make are exactly two validated endpoint urls — a caller-supplied path has nowhere to enter (was: wrote exactly two generated cap_page_ temp files)',
       hostile252.code === 400 &&
       !L252.bag.capabilityCalls.some(function (c) { return /ap252_pwn/.test(String(c)); }) &&
       !rmsOf252(L252.bag).some(function (c) { return /ap252_pwn/.test(c); }) &&
       !fs252.existsSync('/tmp/ap252_pwn') &&
-      L252.bag.capabilityFiles.length === 2 && L252.bag.capabilityFiles.every(function (f) { return /cap_page_[a-z0-9-]+\.html$/.test(f.path); }),
-      { code: hostile252.code, page_curls_with_it: L252.bag.capabilityCalls.filter(function (c) { return /ap252_pwn/.test(String(c)); }).length, rms_with_it: rmsOf252(L252.bag).filter(function (c) { return /ap252_pwn/.test(c); }) });
+      L252.bag.capabilityCalls.length === 2 && left252(L252.bag).length === 0 &&
+      !Object.keys(L252.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }),
+      { code: hostile252.code, page_reads_with_it: L252.bag.capabilityCalls.filter(function (c) { return /ap252_pwn/.test(String(c)); }).length, rms_with_it: rmsOf252(L252.bag).filter(function (c) { return /ap252_pwn/.test(c); }) });
 
     // 6. THE T-248a CONTRACTS THE TRANSPORT MUST NOT HAVE MOVED.
     const b252again = await cap252(A252);
-    ok('T-252: the cache is unchanged — a second call on the same URL is a hit that issues NO second page fetch and touches no temp file',
-      (b252again.body.cache || {}).hit === true && A252.bag.capabilityCalls.length === 1 && A252.bag.capabilityFiles.length === 1 && left252(A252.bag).length === 0,
-      { cache: b252again.body.cache, calls: A252.bag.capabilityCalls.length, files: A252.bag.capabilityFiles.length });
+    ok('T-252 (T-1113 contract change 2026-12-20): the cache is unchanged — a second call on the same URL is a hit that issues NO second page fetch and touches no file',
+      (b252again.body.cache || {}).hit === true && A252.bag.capabilityCalls.length === 1 && left252(A252.bag).length === 0,
+      { cache: b252again.body.cache, calls: A252.bag.capabilityCalls.length });
     const N252 = mk252({ capabilityPage: fix252 });
     const two252 = await Promise.all([cap252(N252), cap252(N252)]);
-    ok('T-252: two callers on one endpoint still share ONE page fetch (the shared in-flight fetch survived the transport change) and leave no temp file',
-      N252.bag.capabilityCalls.length === 1 && N252.bag.capabilityFiles.length === 1 && two252[0].body.source === 'bundle' && two252[1].body.source === 'bundle' && left252(N252.bag).length === 0,
+    ok('T-252 (T-1113 contract change 2026-12-20): two callers on one endpoint still share ONE page fetch (the shared in-flight fetch survived the transport change) and leave nothing behind',
+      N252.bag.capabilityCalls.length === 1 && two252[0].body.source === 'bundle' && two252[1].body.source === 'bundle' && left252(N252.bag).length === 0,
       { calls: N252.bag.capabilityCalls.length, leftovers: left252(N252.bag) });
-    ok('T-252: the transport writes ZERO perf_log records on every one of its failure paths (truncated, empty, over-cap, floor, 500, timeout, dead engine, thrown read)',
-      [C252, D252, E252, F252, O252, G252, H252, I252, J252].every(function (X) { return perf252(X.bag).length === 0; }) && C252.bag.capabilityFiles.length === 1 && G252.bag.capabilityFiles.length === 1,
-      [C252, D252, E252, F252, O252, G252, H252, I252, J252].map(function (X) { return perf252(X.bag).length; }));
+    ok('T-252 (T-1113 contract change 2026-12-20): the transport writes ZERO perf_log records on every one of its failure paths (truncated, empty, over-cap, floor, 500, timeout, dead engine)',
+      [C252, D252, E252, F252, O252, G252, H252, I252].every(function (X) { return perf252(X.bag).length === 0; }) && C252.bag.capabilityCalls.length === 1 && G252.bag.capabilityCalls.length === 1,
+      [C252, D252, E252, F252, O252, G252, H252, I252].map(function (X) { return perf252(X.bag).length; }));
 
     // 7. STATIC CONTRACTS ON THE NEW TRANSPORT CODE.
     const secStart252 = SRC252.indexOf('--- MODEL CAPABILITY READER');
     const sec252 = secStart252 < 0 ? '' : SRC252.slice(secStart252, SRC252.indexOf('--- storage health ---', secStart252));
-    ok('T-252: the transport helpers exist in the reader section (capTmpPath / capRemoveTmp / capReadTmp) and capFetchPage reads the page through capReadTmp, not through stdout',
-      /function capTmpPath\(\)/.test(sec252) && /function capRemoveTmp\(/.test(sec252) && /function capReadTmp\(/.test(sec252) && /return capReadTmp\(tmp, code\)/.test(sec252),
-      sec252.split('\n').filter(function (l) { return /function cap(TmpPath|RemoveTmp|ReadTmp)|capReadTmp\(tmp/.test(l); }).slice(0, 5));
-    ok('T-252: the temp path reaches the shell ONLY through sq() — `-o \'+sq(tmp)` in the fetch and `rm -f \'+sq(path)` in the removal — and the removal is fenced to the plugin dir',
-      /-o ' \+ sq\(tmp\)/.test(sec252) && /'rm -f ' \+ sq\(path\)/.test(sec252) && /isUnderAny\(path, \[CAP_TMP_DIR\]\)/.test(sec252) && !/-o ' \+ (tmp|path)\b/.test(sec252), null);
+    ok('T-252 (T-1113 contract change 2026-12-20): the page read goes through netRead in-process — not through stdout, not through a shell door, not through a temp file. The old file helpers (capTmpPath / capRemoveTmp / capReadTmp) are retired from the read path by the same ruling; what stays pinned is the read path itself.',
+      /netRead\(target, CAP_TIMEOUT_MS, capBytes, 'cap-page'\)/.test(sec252) && !/capReadTmp\(tmp/.test(sec252),
+      sec252.split('\n').filter(function (l) { return /netRead\(target|capReadTmp\(tmp/.test(l); }).slice(0, 5));
+    ok('T-252 (T-1113 contract change 2026-12-20): the -o leg is retired with the transport — no fetched path reaches the shell from this section at all now, and the removal fence that remains declared (`rm -f \'+sq(path)`, fenced to the plugin dir) stands as written',
+      /'rm -f ' \+ sq\(path\)/.test(sec252) && /isUnderAny\(path, \[CAP_TMP_DIR\]\)/.test(sec252) && !/-o ' \+ (tmp|path)\b/.test(sec252), null);
     const tmpFn252 = (sec252.match(/function capTmpPath\(\) \{[\s\S]*?\n  \}/) || [''])[0];
     ok('T-252: capTmpPath takes NO argument and builds the name from CAP_TMP_DIR, Date.now() and a private counter only — no url, fn, id or page content can influence it',
       tmpFn252.length > 80 && !/\burl\b|\bfn\b|\bid\b|target|\breq\b/.test(tmpFn252) && /Date\.now\(\)/.test(tmpFn252) && /capTmpSeq/.test(tmpFn252), tmpFn252.slice(0, 240));
@@ -21464,7 +21645,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       JSON.stringify(rv360p.builtins) === '["alba"]' && rv360p.builtins_source === 'capability' && rv360p.default_voice === 'alba',
       { builtins: rv360p.builtins, builtins_source: rv360p.builtins_source, default_voice: rv360p.default_voice });
     ok('T-360: the model-level read cost nothing extra — the page was fetched once for all of it',
-      C360.bag.capabilityCalls.length === 1 && /^curl /.test(String(C360.bag.capabilityCalls[0])),
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the record is the fetch
+      // URL now, not a command line.)
+      C360.bag.capabilityCalls.length === 1 && /^https?:\/\//.test(String(C360.bag.capabilityCalls[0])),
       C360.bag.capabilityCalls.slice(0, 2));
     C360.bag.release();
   }
@@ -25398,7 +25581,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       // voice-params read by the one thing only that read has — its own -m 15 — and keeps meaning "the
       // engine parameter read this card is about". The capability reader's own single read is pinned by
       // the capabilityCalls count on the same assertion.
-      X614.paramCalls = function () { return X614.bag.shellCalls.filter(function (c) { return /include_params=1/.test(String(c)) && /-m 15 /.test(String(c)); }); };
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the parameter read is a
+      // fetch read now; the record is the shim's voice-params URL list.)
+      X614.paramCalls = function () { return X614.bag.engineVoiceParamsCalls || []; };
       return X614;
     };
     const MODELS614 = { object: 'list', data: [
@@ -25454,7 +25639,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // fall-through (the endpoint root), paid on demand for a family the params table answers silently, and
     // cached. The claim this pins — ONE parameter read, on demand, no timer — is unchanged.
     ok('T-614 host half RE-CUT (T-1075 contract change): the read is ON DEMAND ONLY and cached - four models on one endpoint cost ONE engine parameter read plus the spec fall-through, and no timer is involved',
-      N614.paramCalls().length === 1 && N614.paramCalls().every(function (c) { return /GET|curl/.test(String(c)); })
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — both reads are fetch
+      // reads now; the parameter record is the voice-params URL list and it names the parameter path.)
+      N614.paramCalls().length === 1 && N614.paramCalls().every(function (c) { return /include_params=1/.test(String(c)); })
         && N614.bag.capabilityCalls.length === 2,
       { param_reads: N614.paramCalls().length, capability_reads: N614.bag.capabilityCalls.length });
     const F614 = mk614({ modelsPayload: MODELS614, modelsFail: true });
@@ -25484,13 +25671,15 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // reads them must not: the reader is written so that no voice name is known to the plugin at all.
     const code614 = (SRC614.match(/function engineVoiceParamsNormalise[\s\S]*?function engineVoiceParamsForModel[\s\S]*?\n  }/) || [''])[0];
     const codeOnly614 = code614.replace(/\/\/[^\n]*/g, '');
-    ok('T-614 source: the list is READ, never written - the reader code (comments stripped) carries no engine voice name, no timer, and the body comes through the FILE transport (curl -o + capReadTmp + guarded removal), not through stdout',
+    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed - it looks like some command
+    // injection and spams the console" — the body comes through the in-process read under its own byte cap now;
+    // the FILE-transport clauses of this pin are re-expressed as the netRead call and the absence of any shell door.)
+    ok('T-614 source (T-1113 contract change): the list is READ, never written - the reader code (comments stripped) carries no engine voice name, no timer, and the body comes through the in-process read under its own byte cap (netRead with the reader label), not through stdout and not through a shell door',
       code614.length > 4000 && codeOnly614.length > 3000
         && !/aiden|dylan|eric|ono_anna|ryan|serena|sohee|uncle_fu|vivian|af_heart|'M1'/.test(codeOnly614)
         && !/setInterval|setTimeout/.test(codeOnly614)
-        && /curl -sS -m 15 --max-filesize ' \+ CAP_MAX_BYTES \+ ' -o '/.test(codeOnly614)
-        && /capReadTmp\(tmp, code\)/.test(codeOnly614)
-        && /capRemoveTmp\(tmp\)/.test(codeOnly614)
+        && /netRead\(target, 15000, CAP_MAX_BYTES, 'voice-params'\)/.test(codeOnly614)
+        && !/runx\(|shellx/.test(codeOnly614)
         && !/getJson\(target/.test(codeOnly614)
         && /var ENGINE_VOICE_PARAMS_PATH = '\/v1\/models\?include_params=1&include_session_options=1';/.test(SRC614)
         && (SRC614.match(/function engineVoiceParamsFetch\(/g) || []).length === 1
@@ -26557,10 +26746,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       !!r653.entry && (r653.entry.loaded_models || []).length === 0 && Number(r653.entry.loaded_at) > 0,
       { loaded_models: (r653.entry || {}).loaded_models });
     ok('T-653 (a): stamping a registered slot costs exactly ONE extra read of THAT engine (the verb\'s own prep read, the endpoint_models read, and this stamp read - three GETs), and the verb never stamps a slot from the primary\'s answer',
+      // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the three GETs are fetch
+      // reads now and count off the shim's record; the unload POST is still a real command on the shell seam.)
       (function () {
-        const onSlot653 = engine653(S653, 'http://10.0.0.20:8963/v1/models');
-        const gets653 = onSlot653.filter(function (x) { return String(x).indexOf('-X POST') < 0; });
-        const posts653 = onSlot653.filter(function (x) { return String(x).indexOf('-X POST') >= 0; });
+        const gets653 = netReadUrls(S653.bag, /http:\/\/10\.0\.0\.20:8963\/v1\/models/);
+        const posts653 = engine653(S653, 'http://10.0.0.20:8963/v1/models').filter(function (x) { return String(x).indexOf('-X POST') >= 0; });
         return gets653.length === 3 && posts653.length === 1;
       })(),
       engine653(S653, 'v1/models').map(function (x) { return String(x).slice(0, 70); }));
