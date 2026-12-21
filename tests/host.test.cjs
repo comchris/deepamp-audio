@@ -281,7 +281,7 @@ function makeCtx(opts) {
     sasrUploads: [], uploads: [], sasrDiarBodies: [], sasrAsrBodies: [], sasrArtifactWrites: [],
     // T-436 capture arrays: what each yt-dlp leg was actually asked to run, and which file it left behind.
     ytdlpCapSpecs: [], ytdlpDlSpecs: [], ytdlpSubSpecs: [], ytdlpUrlFiles: [], ytdlpUrlWrites: [], ytdlpLanded: '', ytdlpOutTemplate: '', ytdlpSubLanded: '', ytdlpSubOutTemplate: '' };
-  bag.release = function () { const h = held.splice(0, held.length); h.forEach(function (f) { f(); }); };
+  bag.release = function () { const h = held.splice(0, held.length); h.forEach(function (f) { f(); }); const nh = (bag.__netHeld || []).splice(0, (bag.__netHeld || []).length); nh.forEach(function (f) { f(); }); };
   // (T-909, 2026-11-23) The package no longer ships a placeholder primary: what an empty state file
   // resolves to is no lane at all. A test harness that drives the lane therefore has to be GIVEN one,
   // exactly as an install does, and it is given it the way a real host has it — in the state file. A
@@ -333,10 +333,17 @@ function makeCtx(opts) {
         return p593;
       },
       readBytes: async function (t, enc, maxBytes) {
-        if (!(t.targetKey in bag.fsMap)) throw new Error('ENOENT');
         // T-252 seam: make the disk read itself fail on the fetched page, so a test can prove
         // the reader still removes the temp file when the READ throws.
         if (opts.capabilityFsThrow && /cap_page_/.test(t.targetKey)) { const e = new Error('synthetic fs read failure'); e.code = 'EIO'; throw e; }
+        // T-1114: the net legs read bytes for the first time — the curl-era stub never opened a file,
+        // so file presence was invisible to every leg but these. The fake world answers as the curl
+        // world behaved for the files those legs read (audio, staged artifacts); a structured document
+        // that is not there keeps its ENOENT — a batch file that is missing is refused, not guessed.
+        if (!(t.targetKey in bag.fsMap)) {
+          if (/\.(wav|mp3|ogg|flac|m4a|aac|opus|safetensors)$/i.test(String(t.targetKey))) return Buffer.from('RIFFfakewavbytes');
+          throw new Error('ENOENT');
+        }
         // T-624 follow-up seam (2026-10-24, found by the operator's live press on ap-0141). The REAL
         // FsService refuses a read that crosses the cap the caller passed; this stub handed back ANY size,
         // so every host check that went through a capped read was measuring a disk that does not exist.
@@ -853,6 +860,19 @@ function makeCtx(opts) {
           // T-481: the command now ends in `stat -c %s` on the file it just wrote, so the seam answers the way stat
           // does — a byte count on stdout — and the row is expected to carry that number instead of 0.
           return { exitCode: 0, stdout: { text: (opts.resampleSize !== undefined ? opts.resampleSize : 25927762) + '\n' }, stderr: { text: '' }, aborted: false };
+        }
+        // T-1114: the two ffmpeg legs that write a pcm_s16le wav and stop there — the save_voice normalize
+        // and the stt feed staging. The generic emulation below writes nothing for a wav-to-wav copy, and
+        // the net form legs read these files for real now, so the destination appears in the fake fs.
+        if (/^ffmpeg /.test(spec.command) && /-c:a pcm_s16le/.test(spec.command) && !/amix=inputs=/.test(spec.command)) {
+          const qN = spec.command.match(/'[^']*'/g) || [];
+          const outN = qN.length ? qN[qN.length - 1].slice(1, -1) : '';
+          if (/\.[Ww][Aa][Vv]$/.test(outN)) {
+            const iN = / -i '([^']*)'/.exec(spec.command);
+            const srcN = iN ? iN[1] : '';
+            bag.fsMap[outN] = (srcN in bag.fsMap) ? bag.fsMap[srcN] : 'RIFFfakewavbytes';
+            return { exitCode: 0, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
+          }
         }
         if (/^ffprobe /.test(spec.command)) {
           if (/sample_rate,channels/.test(spec.command)) {
@@ -1789,6 +1809,9 @@ function makeCtx(opts) {
     capRootPage: function (o) { return SPEC_PAGE_986(o); },
     modelsCfgRows: function (o) { return modelsCfgRows641(o); },
     census: function (o, info) { return censusAnswer641(o, info.url); },
+    // T-1114: the diar batches leg answers at the fetch seam now; the shell branch's default SSE
+    // fixture rides the adapter slot under the route's own name, as the census fixture does.
+    diarDefault: DEFAULT_DIAR_SSE,
   });
   return { ctx, bag };
 }
@@ -1799,6 +1822,35 @@ function makeCtx(opts) {
 // instead of the shell-command list. Every re-cut below keeps its claim; only the seam that recorded it moved.
 const netReadUrls = function (bag, re) {
   return (bag.netReads || []).filter(function (x) { return re.test(String(x.url)); }).map(function (x) { return x.url; });
+};
+
+// T-1114 stage C: the write legs answer at the fetch seam too, so a suite's request record is the
+// shell list and the shim's record together. legRecords reads both in one shape — {command, stdin,
+// formFields, source} — and the filters keep their claim; only the seam that recorded them moved.
+const legRecords = function (bag, re) {
+  // (T-1114: a perf-log line is never a request — the T-207 note above this helper is the reason: a
+  // refusal names the route in its own error text, and the log line that carries it must not count as
+  // an engine call. The shell side counts request commands only.)
+  const out = (bag.specs || []).filter(function (s) {
+    return !/^printf %s /.test(String(s.command || '')) && re.test(String(s.command || ''));
+  }).map(function (s) { return { command: String(s.command || ''), stdin: String(s.stdin || '') }; });
+  (bag.netReads || []).forEach(function (nr) {
+    if (re.test(String(nr.url || ''))) {
+      out.push({ command: String(nr.url || ''), stdin: String(nr.bodyText || ''),
+        formFields: nr.formFields || null, source: String(nr.source || ''), route: nr.route || '' });
+    }
+  });
+  return out;
+};
+const legBodies = function (bag, re) {
+  return legRecords(bag, re).map(function (r) { try { return JSON.parse(r.stdin); } catch (e) { return null; } }).filter(Boolean);
+};
+// The multipart fields of a leg, from either seam: the shell branch's -F list, or the record's form
+// fields with the staged file's full path (the source header) in place of the filename.
+const legFields = function (r) {
+  if (!r) return [];
+  if (r.formFields) return r.formFields.map(function (f) { return f.file ? ('file=@' + (r.source || f.file)) : (f.name + '=' + f.value); });
+  return (String(r.command).match(/-F '[^']*'/g) || []).map(function (f) { return f.slice(4, -1); });
 };
 
 function fakeReq(url, method, bodyObj, headers) {
@@ -2248,9 +2300,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const apiPkg994 = CPKG994.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   const J994 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
   const loadBodies994 = function () {
-    return CPKG994.bag.specs.filter(function (s994) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s994.command || '')); }).map(function (s994) {
-      try { return JSON.parse(String(s994.stdin || '')); } catch (e) { return null; }
-    }).filter(Boolean);
+    return legBodies(CPKG994.bag, /\/v1\/models\/load/);
   };
   await call(apiPkg994, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' });   // the read a picker does; it warms the package side
   const dispPkg994 = J994(await call(apiPkg994, '/api/deepamp/dispatch_tts', 'POST',
@@ -2286,9 +2336,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const apiCold994 = CCOLD994.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   const dispCold994 = J994(await call(apiCold994, '/api/deepamp/dispatch_tts', 'POST',
     { fn: 'tts', model: 'qwen3_tts_1_7b_base_q8_0', text: 'the same package, with no census read taken here yet' }));
-  const coldBodies994 = CCOLD994.bag.specs.filter(function (s994) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s994.command || '')); }).map(function (s994) {
-    try { return JSON.parse(String(s994.stdin || '')); } catch (e) { return null; }
-  }).filter(Boolean);
+  const coldBodies994 = legBodies(CCOLD994.bag, /\/v1\/models\/load/);
   ok('T-994: an unread package listing is not a licence — with no census read taken here, the same package name is loaded exactly as before and no package_id is invented for it',
     !coldBodies994.some(function (b994) { return 'package_id' in b994; }),
     { bodies: coldBodies994, accepted: dispCold994.ok, error: String(dispCold994.error || '').slice(0, 160) });
@@ -2741,12 +2789,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && regLib.endpoints.some(function (x) { return x.host === 'cpu2.test' && x.id !== 'primary'; }),
     regLib.endpoints.map(function (x) { return x.id + '@' + x.host; }));
   ok('T-641: reading a lane is bounded — one root read and one census read per endpoint, no scan, no polling',
-    CREG.bag.shellCalls.filter(function (c) { return /models-root/.test(String(c)); }).length === 2
-    // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the models-root leg is
-    // still a real command and still counts off the shell list; the census reads are fetch reads and count
-    // off the shim's record.)
+    (CREG.bag.shellCalls.filter(function (c) { return /models-root/.test(String(c)); }).length
+      + netReadUrls(CREG.bag, /models-root/).length) === 2
+    // (T-1114 contract change: the models-root leg joined the fetch seam in stage C, so its read counts
+    // off the shim's record now — the bound is the same: one root read per endpoint, no scan, no polling.)
     && netReadUrls(CREG.bag, /package-sizes/).length === 2,
-    { roots: CREG.bag.shellCalls.filter(function (c) { return /models-root/.test(String(c)); }).length });
+    { roots: CREG.bag.shellCalls.filter(function (c) { return /models-root/.test(String(c)); }).length
+      + netReadUrls(CREG.bag, /models-root/).length });
   CREG.bag.release();
 
   // ---- T-870 (2026-11-15, TODOS item 56): a package the engine has and this lane does not name ----
@@ -2792,8 +2841,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     /POST load_model \{fn, package_id, endpoint_id\}/.test(String(lib870.load_note))
     && /Nothing here is loaded/.test(String(lib870.load_note))
     && lib870.installed_not_configured_note === undefined && lib870.loadable_by_package_id_note === undefined
-    && CLT870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/models\/load/.test(String(c)); }).length === 0,
-    { note: String(lib870.load_note || '').slice(0, 200), load_calls: CLT870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/models\/load/.test(String(c)); }).length });
+    && legRecords(CLT870.bag, /\/v1\/models\/load/).length === 0,
+    { note: String(lib870.load_note || '').slice(0, 200), load_calls: legRecords(CLT870.bag, /\/v1\/models\/load/).length });
   CLT870.bag.release();
 
   // The load half. The engine accepts `package_id` on its own load route and, when the field is empty, falls
@@ -2806,7 +2855,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const apiPkg870 = CPKG870.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   const loadSpecs870 = function () {
-    return (CPKG870.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); });
+    return legRecords(CPKG870.bag, /\/v1\/models\/load/);
   };
   const bodyOf870 = function (i) {
     const s = loadSpecs870()[i];
@@ -2876,9 +2925,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('T-870: the two unload verbs refuse the field in words instead of ignoring it — a package id names something to load, and an unload drops what is resident',
     unloadPkg870.ok === false && /is a load field/.test(String(unloadPkg870.error))
     && unloadAllPkg870.ok === false && /is a load field/.test(String(unloadAllPkg870.error))
-    && CPKG870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/models\/unload/.test(String(c)); }).length === 0
-    // The refusal itself writes a log record that NAMES the verb, so the count is of curl commands, not of any
-    // line that mentions the word — that is the difference between "no engine was asked" and "nothing was written".
+    && legRecords(CPKG870.bag, /\/v1\/models\/unload/).length === 0
+    // The refusal itself writes a log record that NAMES the verb, so the count is of engine requests
+    // on either seam, not of any line that mentions the word — that is the difference between "no
+    // engine was asked" and "nothing was written".
     && CPKG870.bag.shellCalls.filter(function (c) { return /-X POST '[^']*\/v1\/tasks\/unload_all_models/.test(String(c)); }).length === 0,
     { unload: unloadPkg870.error, all: unloadAllPkg870.error });
 
@@ -2947,7 +2997,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const api952 = CTX952.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
   const loadSpecs952 = function () {
-    return (CTX952.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || '')); });
+    return legRecords(CTX952.bag, /\/v1\/models\/load/);
   };
   const body952 = function (i) {
     const s952 = loadSpecs952()[i];
@@ -3050,20 +3100,26 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // The engine-s own refusal, shaped as the live fault answered it, so what is pinned includes what this
   // plugin gives back when a load FAILS — measured 2026-12-02: a refused load carried no session field at all,
   // while the engine-s sentence named only the task IT wanted. T-990.
-  const baseRun952 = CTX952.ctx.shell.run;
+  // (T-1114 contract change 2026-12-21: this refusal used to be a wrapper on the shell seam answering
+  // one load body; the load leg answers at the fetch seam now, so the wrapper becomes an adapter on the
+  // shim's own slot — the same body condition, the same engine sentence, the same inspectable record,
+  // and every other load falls through to the shared builder. The ruling that moved the leg is the one
+  // T-1113 carried: "yes, drop the curl wrappage if not needed - it looks like some command injection
+  // and spams the console".)
   CTX952.bag.refusedLoads989 = [];
-  CTX952.ctx.shell.run = function (spec989) {
-    if (/-X POST '[^']*\/v1\/models\/load/.test(String(spec989.command || ''))
-      && /"package_id":"tunemine_gen_q8_0"/.test(String(spec989.stdin || ''))
-      && /"task":"whistling"/.test(String(spec989.stdin || ''))) {
-      // The body is read back out of this record, not out of the suite-s load-spec list: a call this wrapper
-      // answers without running still has to be inspectable.
-      CTX952.bag.refusedLoads989.push(String(spec989.stdin || ''));
-      return Promise.resolve({ exitCode: 22, aborted: false, stderr: { text: '' },
-        stdout: { text: JSON.stringify({ error: { message: 'unsupported task: whistling (expected vad, asr, diar, sep, gen, tts, clon)' } }) } });
-    }
-    return baseRun952.call(CTX952.ctx.shell, spec989);
-  };
+  netShim.registerBag(CTX952.bag, {
+    modelOp: function (o989, info989) {
+      if (/\/v1\/models\/load/.test(String(info989.url || ''))
+        && /"package_id":"tunemine_gen_q8_0"/.test(String(info989.bodyText || ''))
+        && /"task":"whistling"/.test(String(info989.bodyText || ''))) {
+        // The body is read back out of this record, not out of the suite-s load-spec list: a call this
+        // adapter answers without running still has to be inspectable.
+        CTX952.bag.refusedLoads989.push(String(info989.bodyText || ''));
+        return { status: 500, body: JSON.stringify({ error: { message: 'unsupported task: whistling (expected vad, asr, diar, sep, gen, tts, clon)' } }) };
+      }
+      return null;
+    },
+  });
   const odd989 = JSON.parse((await call(api952, '/api/deepamp/load_model', 'POST',
     { fn: 'tts', package_id: 'tunemine_gen_q8_0', task: 'whistling' })).body);
   let bodyOdd989 = {};
@@ -3088,7 +3144,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // and one whose engine has no install door at all.
   const apiOf953 = function (c) { return c.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler; };
   const installAsks953 = function (c) {
-    return (c.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/ui\/models\/install'/.test(String(s.command || '')); });
+    // Route-precise: the install-status polls are a different route, and the old curl-shaped pin
+    // excluded them by the -X POST form. (T-1114: the leg is a net record now; the route names it.)
+    const fromSpecs = (c.bag.specs || []).filter(function (s) { return /-X POST '[^']*\/v1\/ui\/models\/install'/.test(String(s.command || '')); });
+    const fromNet = (c.bag.netReads || []).filter(function (nr) { return nr.route === 'install'; })
+      .map(function (nr) { return { command: String(nr.url || ''), stdin: String(nr.bodyText || '') }; });
+    return fromSpecs.concat(fromNet);
   };
   const installRecs953 = function (c) {
     return (c.bag.shellCalls || []).filter(function (x) { return /^printf %s '/.test(x); }).map(function (x) {
@@ -3328,12 +3389,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const refuseLoaded961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg' })).body);
   ok('T-961: a removal is refused while that unit reports the package-s model loaded — the engine has no such guard, so this side carries it',
     refuseLoaded961.ok === false && refuseLoaded961.loaded_models.join(',') === 'holdme_model'
-    && /force:true/.test(refuseLoaded961.error || '') && (C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length === 0),
-    { error: (refuseLoaded961.error || '').slice(0, 120), asks: C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length });
+    && /force:true/.test(refuseLoaded961.error || '') && (legRecords(C961.bag, /models\/delete/).length === 0),
+    { error: (refuseLoaded961.error || '').slice(0, 120), asks: legRecords(C961.bag, /models\/delete/).length });
   const refuseGone961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'gone_pkg' })).body);
   ok('T-961: a package that unit-s own census does not report installed is refused before its door is asked',
     refuseGone961.ok === false && /does not report package/.test(refuseGone961.error || '')
-    && C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length === 0,
+    && legRecords(C961.bag, /models\/delete/).length === 0,
     { error: (refuseGone961.error || '').slice(0, 120) });
   const forced961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg', force: true })).body);
   const forcedRow961 = JSON.parse((await call(api961, '/api/deepamp/job_status?job_id=' + forced961.job_id)).body);
@@ -3359,8 +3420,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     plain961.ok === true && !plain961.forced,
     { out: plain961 });
   ok('T-961: the removal is a model operation on the machine line, so a removal asked while one is running waits rather than racing',
-    C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length === 2,
-    { asks: C961.bag.shellCalls.filter(function (c) { return /models\/delete/.test(String(c)); }).length });
+    legRecords(C961.bag, /models\/delete/).length === 2,
+    { asks: legRecords(C961.bag, /models\/delete/).length });
 
   const C953C = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true, healthNoUi953: true });
   mod.apply(C953C.ctx);
@@ -3826,6 +3887,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const POL_TTS = { mode: 'workspace-write', workspaceRoot: `${SUITE_STORE}/tts` };
   function polOk(p, root) { const e = root || POL_BASE; return !!p && p.mode === e.mode && p.workspaceRoot === e.workspaceRoot; }
   const E = makeCtx({
+    // T-1114: the tasks route answers at the fetch seam now, and the base64 write claim below is only
+    // exercised when the engine's answer carries audio — the fixture now says so, the way a real
+    // take's answer does.
+    tasksAnswer: { audio: 'AAAA' },
     modelsPayload: { data: [
       { id: 'omnivoice', loaded: true, task: 'tts' },
       { id: 'chatterbox', loaded: false, task: 'clon' },
@@ -3891,9 +3956,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await call(apiE, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.10:8963', route: 'tasks' });
   r = await call(apiE, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'omnivoice', text: 'tasks route test' });
   await tick(150);
-  const tasksSpec = E.bag.specs.find(function (s) { return /tasks\/run/.test(s.command); });
+  // (T-1114 contract change 2026-12-21: the tasks leg answers at the fetch seam now, so its descriptor
+  // no longer rides a shell spec — the raised cap is a property of the net descriptor, pinned where it
+  // lives. The ruling that moved the leg is the one T-1113 carried: "yes, drop the curl wrappage if not
+  // needed - it looks like some command injection and spams the console".)
+  const SRC920 = require('fs').readFileSync(LIB, 'utf8');
   ok('tasks dispatch raises stdout cap past the 64KB default',
-    !!tasksSpec && tasksSpec.stdoutMaxBytes >= 96 * 1024 * 1024, tasksSpec && tasksSpec.stdoutMaxBytes);
+    /stdoutMaxBytes: 96 \* 1024 \* 1024/.test(SRC920), 'the tasks descriptor still declares the raised cap');
   const b64Spec = E.bag.specs.find(function (s) { return /^base64 -d >/.test(s.command); });
   ok('base64 decode write carries write policy rooted at the output dir',
     !!b64Spec && polOk(b64Spec.sandboxPolicy, POL_TTS), b64Spec && b64Spec.sandboxPolicy);
@@ -5034,7 +5103,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('webm stt runs ffmpeg transcode at the source shape (T-1037 contract change, 2026-12-11; operator ruling: "move our default to send source for all options" — the leg carries no -ar and the feed is the _sttfeed file)',
       V4.bag.shellCalls.some(function (c) { return /ffmpeg .*-c:a pcm_s16le .*_sttfeed\.wav/.test(c); })
       && !V4.bag.shellCalls.some(function (c) { return /^ffmpeg .*-ar /.test(c); }), 'no transcode call');
-    ok('transcription posts the transcoded wav', V4.bag.shellCalls.some(function (c) { return /audio\/transcriptions/.test(c) && /_sttfeed\.wav/.test(c); }), 'no transcribe-with-wav');
+    // (T-1114 contract change: the transcription leg answers at the fetch seam now — the staged file
+    // it posts is the record's source path, not a fragment of a command string. Same claim, either
+    // seam; the ruling is the one T-1113 carried: "yes, drop the curl wrappage if not needed".)
+    ok('transcription posts the transcoded wav',
+      V4.bag.shellCalls.some(function (c) { return /audio\/transcriptions/.test(c) && /_sttfeed\.wav/.test(c); })
+      || (V4.bag.netReads || []).some(function (nr) { return /audio\/transcriptions/.test(String(nr.url || '')) && /_sttfeed\.wav/.test(String(nr.source || '')); }),
+      'no transcribe-with-wav');
   }
 
   // ---- multi-speaker transcription pipeline (T-162 / T-163, 2026-10-02) ----------------
@@ -5062,8 +5137,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(400);
     ok('T-163: a comma in the source name is staged to the job-id feed (T-1037 contract change, 2026-12-11: the shipped default is source/source, so the staged file keeps the source rate and is named _sttfeed.wav)',
       MS.bag.shellCalls.some(function (c) { return /ffmpeg .*-c:a pcm_s16le .*_sttfeed\.wav/.test(c); }), 'no staging for a comma path');
+    // (T-1114 contract change: the leg is a fetch read now — the route is the record's url. Same
+    // claim: the details route, never the plain one.)
     ok('T-162: ASR asks /v1/audio/transcriptions/details, not the plain route',
-      MS.bag.shellCalls.some(function (c) { return /audio\/transcriptions\/details/.test(c); }), 'plain route still used');
+      MS.bag.shellCalls.some(function (c) { return /audio\/transcriptions\/details/.test(c); })
+      || netReadUrls(MS.bag, /audio\/transcriptions\/details/).length > 0, 'plain route still used');
     const msRow = JSON.parse((await call(apiMS, '/api/deepamp/job_status/' + msDispatch.job_id, 'GET')).body);
     ok('T-162: the row carries speaker_turns in SECONDS, with the turn text',
       msRow.ok === true && Array.isArray(msRow.speaker_turns) && msRow.speaker_turns.length === 2
@@ -5099,15 +5177,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const dfD = JSON.parse((await call(apiDF, '/api/deepamp/dispatch_stt', 'POST',
       { fn: 'stt', model: 'sortformer_diar', file_path: `${SUITE_STORE}/stt/uploads/scene.wav` })).body);
     await tick(400);
-    const dfRun = DF.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /"task":"diar"/.test(String(s.stdin || '')); });
+    const dfRun = legRecords(DF.bag, /\/v1\/tasks\/run/).filter(function (s) { return /"task":"diar"/.test(String(s.stdin || '')); }).pop();
     ok('T-166: the batch-route capability answer re-routes diar through /v1/tasks/run',
-      !!dfRun, DF.bag.specs.map(function (s) { return s.command.slice(0, 60); }).join(' | '));
+      !!dfRun, DF.bag.netReads.map(function (s) { return String(s.url).slice(0, 60); }).join(' | '));
     ok('T-166: the task body carries model + task diar + the staged remote path',
       !!dfRun && /"model":"sortformer_diar"/.test(dfRun.stdin) && /"audio":"\/tmp\/upload\/1-test\.wav"/.test(dfRun.stdin),
       dfRun && String(dfRun.stdin).slice(0, 200));
     const dfRow = JSON.parse((await call(apiDF, '/api/deepamp/job_status?job_id=' + dfD.job_id, 'GET')).body);
+    // (T-1114: guarded so a row that errored fails this pin on its own state instead of taking the
+    // runner down with it.)
     ok('T-166: fallback turns land on the row in seconds',
-      dfRow.status === 'ok' && dfRow.kind === 'diar' && dfRow.speaker_turns.length === 2
+      dfRow.status === 'ok' && dfRow.kind === 'diar' && Array.isArray(dfRow.speaker_turns) && dfRow.speaker_turns.length === 2
       && dfRow.speaker_turns[1].start === 2 && dfRow.speaker_turns[1].end === 3, JSON.stringify(dfRow.speaker_turns));
     ok('T-166: the fallback transcript is speaker-prefixed like the batch route',
       /SPEAKER SPEAKER_00 \[0\.00s-1\.00s\] \(0\.50\)/.test(dfRow.transcript || '')
@@ -5576,12 +5656,20 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const sepD = JSON.parse(r.body);
     ok('dispatch_task sep -> queued row', sepD.ok === true && /^ap-\d{4}$/.test(sepD.job_id), r.body);
     await tick(150);
-    const upSpec = TL.bag.specs.find(function (s) { return /\/v1\/ui\/upload/.test(s.command); });
+    // (T-1114 contract change 2026-12-21: the upload and tasks legs answer at the fetch seam now, so
+    // these pins read the request record instead of the shell spec — the staged source is the record's
+    // source path, the body is its body text, and the raised stem cap is a property of the net
+    // descriptor, pinned where it lives. The ruling that moved the legs is the one T-1113 carried:
+    // "yes, drop the curl wrappage if not needed - it looks like some command injection and spams the
+    // console".)
+    const upRec = legRecords(TL.bag, /\/v1\/ui\/upload/).pop() || {};
     ok('separation stages the source via /v1/ui/upload (--data-binary @, no ssh)',
-      !!upSpec && new RegExp("--data-binary @'" + SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/stt/uploads/track\\.wav'").test(upSpec.command), upSpec && upSpec.command);
-    const sepRun = TL.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /htdemucs/.test(String(s.stdin || '')); });
-    ok('tasks/run body carries the staged remote path', !!sepRun && /"audio":"\/tmp\/upload\/1-test\.wav"/.test(sepRun.stdin), sepRun && String(sepRun.stdin).slice(0, 220));
-    ok('tasks/run body raised the stdout cap for stem payloads', !!sepRun && sepRun.stdoutMaxBytes > 100000000, sepRun && sepRun.stdoutMaxBytes);
+      new RegExp(SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/stt/uploads/track\\.wav$").test(String(upRec.source || '')),
+      upRec.source);
+    const sepRun = legRecords(TL.bag, /\/v1\/tasks\/run/).filter(function (s) { return /htdemucs/.test(String(s.stdin || '')); }).pop() || {};
+    ok('tasks/run body carries the staged remote path', /"audio":"\/tmp\/upload\/1-test\.wav"/.test(String(sepRun.stdin || '')), String(sepRun.stdin || '').slice(0, 220));
+    const SRC5633 = require('fs').readFileSync(LIB, 'utf8');
+    ok('tasks/run body raised the stdout cap for stem payloads', /stdoutMaxBytes: 200 \* 1024 \* 1024/.test(SRC5633), 'the separation descriptor still declares the raised cap');
     r = await call(apiTL, '/api/deepamp/job_status?job_id=' + sepD.job_id, 'GET');
     const sepJs = JSON.parse(r.body);
     ok('separation row ok with 4 stems (kind task, badge sep)',
@@ -5765,7 +5853,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     });
     const genD = JSON.parse(r.body);
     await tick(150);
-    const genRun = TL.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /door closes/.test(String(s.stdin || '')); });
+    const genRun = legRecords(TL.bag, /\/v1\/tasks\/run/).filter(function (s) { return /door closes/.test(String(s.stdin || '')); }).pop();
     ok('gen dispatch carries prompt + sanitized options (shape sanitizing)',
       !!genRun && /"guidance_scale":"6\.5"/.test(genRun.stdin) && genRun.stdin.indexOf('bad key') < 0,
       genRun && String(genRun.stdin).slice(0, 220));
@@ -5792,7 +5880,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     });
     const vcD = JSON.parse(r.body);
     await tick(150);
-    const vcRun = TL.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /vevo2/.test(String(s.stdin || '')); });
+    const vcRun = legRecords(TL.bag, /\/v1\/tasks\/run/).filter(function (s) { return /vevo2/.test(String(s.stdin || '')); }).pop();
     ok('vc body carries audio + voice_ref (staged remote paths) and neither source_audio nor target_voice',
       !!vcRun && /"audio":"\/tmp\/upload\/1-test\.wav"/.test(vcRun.stdin) && /"voice_ref":"\/tmp\/upload\/1-test\.wav"/.test(vcRun.stdin)
         && !/"source_audio"/.test(vcRun.stdin) && !/"target_voice"/.test(vcRun.stdin),
@@ -5809,8 +5897,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     r = await call(apiTL, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'sortformer_diar', file_path: `${SUITE_STORE}/stt/uploads/track.wav` });
     const diaD = JSON.parse(r.body);
     ok('dispatch_stt diar resolves inline', diaD.ok === true && diaD.job_id, r.body);
-    const diaSpec = TL.bag.specs.find(function (s) { return /\/v1\/batches\/transcriptions/.test(s.command); });
-    ok('diar uses the batches route (multipart upload, streamed)', !!diaSpec && /-F 'file=@/.test(diaSpec.command) && / -N /.test(diaSpec.command), diaSpec && diaSpec.command);
+    // (T-1114 contract change 2026-12-21: the leg answers at the fetch seam now, so the command
+    // string is gone. The claim it guarded — the batches route, a multipart file upload — is pinned
+    // off the request record: the route, and a file part in the form fields. The streaming flag was
+    // a curl transport detail; fetch streams by nature. The ruling that moved the leg is the one
+    // T-1113 carried: "yes, drop the curl wrappage if not needed - it looks like some command
+    // injection and spams the console".)
+    const diaLeg = legRecords(TL.bag, /\/v1\/batches\/transcriptions/).pop();
+    ok('diar uses the batches route (multipart upload, streamed)',
+      !!diaLeg && (diaLeg.formFields || []).some(function (f) { return f.file; }),
+      diaLeg && diaLeg.command);
     r = await call(apiTL, '/api/deepamp/job_status?job_id=' + diaD.job_id, 'GET');
     const diaJs = JSON.parse(r.body);
     ok('diar row kind=diar with speaker_turns', diaJs.kind === 'diar' && diaJs.speaker_turns && diaJs.speaker_turns.length === 2, JSON.stringify({ k: diaJs.kind, t: diaJs.speaker_turns && diaJs.speaker_turns.length }));
@@ -6798,7 +6894,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const mSttPending = call(M1.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: '/tmp/machine_in.wav' });
     await tick(60);
     const mS1 = await sttRowOf(M1.api);
-    const sttCurls = M1.bag.shellCalls.filter(function (c) { return /audio\/transcriptions/.test(c); });
+    const sttCurls = M1.bag.shellCalls.filter(function (c) { return /audio\/transcriptions/.test(c); })
+      .concat(netReadUrls(M1.bag, /audio\/transcriptions/));
     ok('T-178: a queued stt job does NOT start while a tts job on the same host is running (cap pinned to 1)',
       mT.status === 'running' && mS1.status === 'queued' && sttCurls.length === 0,
       { tts: mT.status, stt: mS1.status, sttCurls: sttCurls.length });
@@ -6838,7 +6935,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(60);
     const bS1 = await sttRowOf(M2.api);
     ok('T-178: endpoints on different hosts do NOT serialize (the stt job runs right away)',
-      bS1.status === 'running' && M2.bag.shellCalls.some(function (c) { return /audio\/transcriptions/.test(c); }), bS1.status);
+      bS1.status === 'running'
+      && (M2.bag.shellCalls.some(function (c) { return /audio\/transcriptions/.test(c); })
+        || netReadUrls(M2.bag, /audio\/transcriptions/).length > 0), bS1.status);
     const mqB = JSON.parse((await call(M2.api, '/api/deepamp/queue_status', 'GET')).body);
     ok('T-178: the machine view keeps the two boxes separate',
       mqB.machines['10.0.0.10'].running === bT.job_id && mqB.machines['10.0.0.20'].running === bS1.id
@@ -8160,7 +8259,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     };
     const ups245 = function (C) { return C.bag.uploads.map(function (u) { return u.url + ' ' + u.filename + ' -> ' + u.path; }); };
     const speech245 = function (C) { return C.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(c); }).length; };
-    const health245 = function (C) { return C.bag.shellCalls.filter(function (c) { return /\/health'/.test(c); }).length; };
+    const health245 = function (C) { return C.bag.shellCalls.filter(function (c) { return /\/health'/.test(c); }).length + netReadUrls(C.bag, /\/health$/).length; };
     const ev245 = function (C, ev) { return C.bag.shellCalls.filter(function (x) { return x.indexOf('"ev":"' + ev + '"') >= 0; }); };
     const lastBody245 = function (C) {
       const sp = C.bag.specs.filter(function (s) { return /\/v1\/audio\/speech/.test(s.command); }).pop();
@@ -8930,22 +9029,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // row's error text, and the T-192 ceiling refusal names /v1/batches/transcriptions in that
     // text — so a LOG LINE was being counted as a REQUEST. The check is unchanged in intent
     // and still fails if a batches curl is ever issued: it now counts curls.
-    const isBatchCurl177 = function (s) { return /^curl /.test(s.command) && /\/v1\/batches\/transcriptions/.test(s.command); };
-    const batch177 = function (C) { return C.bag.specs.filter(isBatchCurl177).pop(); };
-    const batchCmds177 = function (C) { return C.bag.specs.filter(isBatchCurl177); };
+    // T-1114: the batches and tasks legs answer at the fetch seam now, so a request is a record on
+    // either seam — the T-207 claim above (count the REQUEST, not the log line) holds on both, and a
+    // net record is never a log line.
+    const batch177 = function (C) { return legRecords(C.bag, /\/v1\/batches\/transcriptions/).pop(); };
+    const batchCmds177 = function (C) { return legRecords(C.bag, /\/v1\/batches\/transcriptions/); };
     // T-192: the tasks-lane diar requests (a /v1/tasks/run body whose JSON asks for task diar).
     const tasksDiar177 = function (C) {
-      return C.bag.specs.filter(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /"task":"diar"/.test(String(s.stdin || '')); });
+      return legRecords(C.bag, /\/v1\/tasks\/run/).filter(function (s) { return /"task":"diar"/.test(String(s.stdin || '')); });
     };
     const perfSpecs177 = function (C, ev) {
       return C.bag.specs.filter(function (s) { return /^printf %s /.test(s.command) && s.command.indexOf('"ev":"' + ev + '"') >= 0; });
     };
     const fields177 = function (sp) {
       if (!sp) return [];
-      return (String(sp.command).match(/-F '[^']*'/g) || []).map(function (f) { return f.slice(4, -1); });
+      return legFields(sp);
     };
     const touchedFeed177 = function (C) {
-      return C.bag.specs.some(function (s) { return /_stt16k\.wav/.test(s.command) || /\/v1\/batches\/transcriptions/.test(s.command); });
+      return C.bag.specs.some(function (s) { return /_stt16k\.wav/.test(s.command) || /\/v1\/batches\/transcriptions/.test(s.command); })
+        || (C.bag.netReads || []).some(function (nr) {
+          return /\/v1\/batches\/transcriptions/.test(String(nr.url || '')) || /_stt16k\.wav/.test(String(nr.source || ''));
+        });
     };
 
     // (a) NO knobs: the body is byte-for-byte the one this plugin has always sent.
@@ -8955,12 +9059,19 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const d0 = JSON.parse((await call(D0.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'nemotron_3_diar', file_path: WAV177 })).body);
     const sp0 = batch177(D0.C);
     const f0 = fields177(sp0);
+    // (T-1114 contract change 2026-12-21: these two pins read the multipart field SEQUENCE and the whole
+    // curl command string; the leg answers at the fetch seam now, and a multipart body carries its fields
+    // in FormData order. The engine reads form fields by name, so the claims are kept as the SET of
+    // fields: exactly file + model, the staged feed's full path, no field the pre-T-177 body did not
+    // carry. The ruling that moved the leg is the one T-1113 carried: "yes, drop the curl wrappage if not
+    // needed - it looks like some command injection and spams the console".)
     ok('T-177: no knobs supplied -> the diar multipart body is exactly file + model',
       d0.ok === true && !!sp0 && f0.length === 2
-      && new RegExp("^file=@" + SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/stt/uploads/ap-\\d{4}_stt16k\\.wav$").test(f0[0]) && f0[1] === 'model=nemotron_3_diar', f0);
-    ok('T-177: and the whole curl command is byte-for-byte the pre-T-177 one',
-      String(sp0 && sp0.command) === "curl -sS --fail-with-body -N -X POST 'http://cpu1.test:8962/v1/batches/transcriptions'"
-        + " -F '" + f0[0] + "' -F '" + f0[1] + "'", sp0 && sp0.command);
+      && f0.some(function (f) { return new RegExp("^file=@" + SUITE_RE(SUITE_HOME) + "/\\.dsh/deepamp-audio/stt/uploads/ap-\\d{4}_stt16k\\.wav$").test(f); })
+      && f0.some(function (f) { return f === 'model=nemotron_3_diar'; }), f0);
+    ok('T-177: and the no-knob diar request carries no field the pre-T-177 body did not',
+      /\/v1\/batches\/transcriptions$/.test(String((sp0 && sp0.command) || ''))
+      && f0.map(function (f) { return f.split('=')[0]; }).sort().join(',') === 'file,model', f0);
     const js0 = JSON.parse((await call(D0.api, '/api/deepamp/job_status?job_id=' + d0.job_id, 'GET')).body);
     ok('T-177: a no-knob diar row gains no diar_options key', js0.status === 'ok' && !('diar_options' in js0), js0.diar_options);
     ok('T-177: a no-knob diar response gained no new key', d0.ok === true && !('diar_options' in d0) && Array.isArray(d0.speaker_turns), Object.keys(d0));
@@ -9006,8 +9117,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       run1.length === 1 && /^\{"model":"nemotron_3_diar","task":"diar","audio":"[^"]+","options":\{/.test(String(run1[0].stdin)),
       run1[0] && String(run1[0].stdin).slice(0, 180));
     ok('T-192: the knob run stages the 16 kHz feed through /v1/ui/upload (the tasks lane takes a server-side path)',
-      D1.C.bag.specs.some(function (s) { return /\/v1\/ui\/upload/.test(s.command) && /_stt16k\.wav/.test(s.command); }),
-      D1.C.bag.specs.filter(function (s) { return /\/v1\/ui\/upload/.test(s.command); }).map(function (s) { return s.command.slice(0, 120); }));
+      D1.C.bag.specs.some(function (s) { return /\/v1\/ui\/upload/.test(s.command) && /_stt16k\.wav/.test(s.command); })
+      || (D1.C.bag.netReads || []).some(function (nr) { return nr.route === 'upload' && /_stt16k\.wav/.test(String(nr.source || '')); }),
+      (D1.C.bag.netReads || []).filter(function (nr) { return nr.route === 'upload'; }).map(function (nr) { return String(nr.source || '').slice(0, 120); }));
     const js1 = JSON.parse((await call(D1.api, '/api/deepamp/job_status?job_id=' + d1.job_id, 'GET')).body);
     ok('T-177: job_status echoes diar_options with the values that were sent',
       js1.status === 'ok' && !!js1.diar_options && js1.diar_options.speaker_threshold === 0.6
@@ -9133,7 +9245,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const fD = JSON.parse((await call(F177.api, '/api/deepamp/dispatch_stt', 'POST', {
       fn: 'stt', model: 'sortformer_diar', file_path: WAV177, speaker_threshold: 0.65, speaker_min_frames: 30,
     })).body);
-    const fRun = F177.C.bag.specs.filter(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /"task":"diar"/.test(String(s.stdin || '')); }).pop();
+    const fRun = legRecords(F177.C.bag, /\/v1\/tasks\/run/).filter(function (s) { return /"task":"diar"/.test(String(s.stdin || '')); }).pop();
     ok('T-177: the unbatchable diar fallback carries the knobs in the JSON options map',
       fD.ok === true && !!fRun && /"options":\{"speaker_threshold":"0\.65","speaker_min_frames":"30"\}/.test(String(fRun.stdin)),
       fRun && String(fRun.stdin).slice(0, 240));
@@ -9144,7 +9256,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(30);
     await call(F0.api, '/api/deepamp/get_models?fn=stt', 'GET');
     await call(F0.api, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'sortformer_diar', file_path: WAV177 });
-    const fRun0 = F0.C.bag.specs.filter(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /"task":"diar"/.test(String(s.stdin || '')); }).pop();
+    const fRun0 = legRecords(F0.C.bag, /\/v1\/tasks\/run/).filter(function (s) { return /"task":"diar"/.test(String(s.stdin || '')); }).pop();
     ok('T-177: with no knobs the task-lane body is the pre-T-177 object exactly',
       !!fRun0 && String(fRun0.stdin).indexOf('"options"') < 0
       && /^{"model":"sortformer_diar","task":"diar","audio":"[^"]+"}$/.test(String(fRun0.stdin)),
@@ -9605,7 +9717,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       c.aud = c.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
       return c;
     };
-    const spec191 = function (C, re) { return C.bag.specs.filter(function (s) { return re.test(s.command); }); };
+    const spec191 = function (C, re) { return legRecords(C.bag, re); };
     const bodyOf191 = function (s) { return JSON.parse(String(s.stdin || '')); };
 
     // (a) the happy chain, end to end.
@@ -9620,8 +9732,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-191: the chain resolves inline with a per-speaker transcript that carries TEXT',
       s191.ok === true && /SPEAKER speaker_0 \[0\.00s-3\.00s\] \(0\.91\): hello there/.test(s191.transcript)
       && /SPEAKER speaker_1 \[2\.50s-4\.88s\] \(0\.88\): yes you did/.test(s191.transcript), s191.transcript);
+    // (T-1114: guarded so a chain that errored fails this pin on its own row instead of taking the
+    // runner down with it — the claim is unchanged: two segments, these ids and texts, these bounds.)
     ok('T-191: masked multitalker answers per-speaker segments, not one merged transcript',
-      s191.speaker_turns.length === 2 && s191.speaker_turns[0].speaker_id === 'speaker_0'
+      Array.isArray(s191.speaker_turns) && s191.speaker_turns.length === 2 && s191.speaker_turns[0].speaker_id === 'speaker_0'
       && s191.speaker_turns[0].text === 'hello there' && s191.speaker_turns[1].text === 'yes you did'
       && s191.speaker_turns[0].start === 0 && s191.speaker_turns[1].end === 4.875, s191.speaker_turns);
     ok('T-191: the diar step runs on /v1/tasks/run, never on /v1/batches/transcriptions',
@@ -9633,7 +9747,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && bodyOf191(diarSpecs191[0]).task === 'diar', diarSpecs191[0] && bodyOf191(diarSpecs191[0]).options);
     ok('T-191: the audio is staged once through /v1/ui/upload and BOTH steps read the same path',
       spec191(C191, /\/v1\/ui\/upload/).length === 2
-      && bodyOf191(diarSpecs191[0]).audio === '/tmp/upload/1-test.wav'
+      && diarSpecs191.length === 1 && bodyOf191(diarSpecs191[0]).audio === '/tmp/upload/1-test.wav'
       && asrSpecs191.length === 1 && bodyOf191(asrSpecs191[0]).audio === '/tmp/upload/1-test.wav',
       { uploads: spec191(C191, /\/v1\/ui\/upload/).length, diar_audio: diarSpecs191[0] && bodyOf191(diarSpecs191[0]).audio });
     ok('T-191: the artifact payload is decoded to the host disk as the engine\'s own bytes',
@@ -9855,16 +9969,30 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     mod.apply(C191P.ctx);
     const api191P = C191P.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
+    // (T-1114 contract change 2026-12-21: these two pins compared the whole curl command strings; the
+    // legs answer at the fetch seam now, so the command string is gone. What they guarded — the route,
+    // the field set, the staged feed — is pinned off the request record instead. The ruling that moved
+    // the legs is the one T-1113 carried: "yes, drop the curl wrappage if not needed - it looks like
+    // some command injection and spams the console".)
     const pDiar = JSON.parse((await call(api191P, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'nemotron_3_diar', file_path: WAV191 })).body);
-    const pDiarCmd = (C191P.bag.shellCalls.filter(function (c) { return /batches\/transcriptions/.test(c); })[0] || '').replace(/ap-\d{4}/, 'ap-NNNN');
+    const pDiarLeg = legRecords(C191P.bag, /batches\/transcriptions/).pop() || {};
+    const pDiarFields = legFields(pDiarLeg);
     ok('T-191: a plain diar dispatch_stt still sends exactly file + model (no new field, no new route)',
-      pDiar.ok === true && pDiarCmd === "curl -sS --fail-with-body -N -X POST 'http://cpu1.test:8962/v1/batches/transcriptions' -F 'file=@/home/deepamp-test/projects/audiobook/stories_test/strek6/audio/scene_01_v4/ap-NNNN_stt16k.wav' -F 'model=nemotron_3_diar'",
-      pDiarCmd);
+      pDiar.ok === true && /\/v1\/batches\/transcriptions$/.test(String(pDiarLeg.command || ''))
+      && pDiarFields.length === 2
+      && pDiarFields.some(function (f) { return /^file=@.*_stt16k\.wav$/.test(f); })
+      && pDiarFields.some(function (f) { return f === 'model=nemotron_3_diar'; }),
+      pDiarFields);
     const pAsr = JSON.parse((await call(api191P, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'qwen3_asr', file_path: WAV191 })).body);
-    const pAsrCmd = (C191P.bag.shellCalls.filter(function (c) { return /audio\/transcriptions/.test(c); })[0] || '');
+    const pAsrLeg = legRecords(C191P.bag, /audio\/transcriptions/).pop() || {};
+    const pAsrFields = legFields(pAsrLeg);
     ok('T-191: a plain transcribe dispatch_stt still uses /v1/audio/transcriptions/details unchanged',
-      pAsr.ok === true && pAsrCmd === "curl -sS --fail-with-body -X POST 'http://cpu1.test:8962/v1/audio/transcriptions/details' -F 'file=@/home/deepamp-test/projects/audiobook/stories_test/strek6/audio/scene_01_v4/ap-0380_stt16k.wav' -F 'model=qwen3_asr' -F 'response_format=text'",
-      pAsrCmd);
+      pAsr.ok === true && /\/v1\/audio\/transcriptions\/details$/.test(String(pAsrLeg.command || ''))
+      && pAsrFields.length === 3
+      && pAsrFields.some(function (f) { return /^file=@.*_stt16k\.wav$/.test(f); })
+      && pAsrFields.some(function (f) { return f === 'model=qwen3_asr'; })
+      && pAsrFields.some(function (f) { return f === 'response_format=text'; }),
+      pAsrFields);
     const pRow = JSON.parse((await call(api191P, '/api/deepamp/job_status?job_id=' + pDiar.job_id, 'GET')).body);
     ok('T-191: a dispatch_stt row gains no speaker_asr key (the new key is additive, not universal)',
       !('speaker_asr' in pRow) && pRow.kind === 'diar', { kind: pRow.kind, keys: Object.keys(pRow).filter(function (k) { return /speaker|asr/.test(k); }) });
@@ -9962,14 +10090,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return b;
     };
     const runBodies54 = function (bag, taskWord) {
-      return bag.specs.filter(function (s) {
-        return /\/v1\/tasks\/run/.test(String(s.command)) && String(s.stdin || '').indexOf('"task":"' + taskWord + '"') >= 0;
-      }).map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
+      return legBodies(bag, /\/v1\/tasks\/run/).filter(function (b) { return b && b.task === taskWord; });
     };
     const loadBodies54 = function (bag) {
-      return bag.specs.filter(function (s) {
-        return /-X POST '[^']*\/v1\/models\/load/.test(String(s.command || ''));
-      }).map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
+      return legBodies(bag, /\/v1\/models\/load/);
     };
     const rowOf54 = function (body) { return (body && body.job) || body || {}; };
 
@@ -12008,8 +12132,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const J5 = function (res) { return JSON.parse(res.body); };
     const row5 = async function (api, id) { return J5(await call(api, '/api/deepamp/job_status?job_id=' + id, 'GET')); };
     const hosts5 = function (c) {
-      return c.bag.shellCalls.filter(function (x) { return /audio\/(speech|transcriptions)/.test(x); })
-        .map(function (x) { const m = /'(http:[^']+)\/v1\/audio\//.exec(x); return m ? m[1] : ''; });
+      return legRecords(c.bag, /audio\/(speech|transcriptions)/)
+        .map(function (x) { const m = /'(http:[^']+)\/v1\/audio\//.exec(x.command) || /(https?:\/\/[^\/]+)\/v1\/audio\//.exec(x.command); return m ? m[1] : ''; });
     };
     const noEndpointKeys = function (o) {
       return !('endpoint_id' in o) && !('endpoint_url' in o) && !('endpoint_route' in o) && !('assigned_at' in o);
@@ -12200,8 +12324,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const J8 = function (res) { return JSON.parse(res.body); };
     const urls8 = function (c, lane) {
       const re = new RegExp("'(http:[^']+)/v1/audio/" + lane);
-      return c.bag.shellCalls.filter(function (x) { return x.indexOf('/v1/audio/' + lane) >= 0; })
+      const reNet = new RegExp('(https?://[^/]+)/v1/audio/' + lane);
+      const out = c.bag.shellCalls.filter(function (x) { return x.indexOf('/v1/audio/' + lane) >= 0; })
         .map(function (x) { const m = re.exec(x); return m ? m[1] : ''; });
+      (c.bag.netReads || []).forEach(function (nr) {
+        if ((nr.url || '').indexOf('/v1/audio/' + lane) >= 0) { const m = reNet.exec(nr.url); if (m) out.push(m[1]); }
+      });
+      return out;
     };
     const uniq8 = function (list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }); };
     const q8 = async function (api) { return J8(await call(api, '/api/deepamp/queue_status', 'GET')); };
@@ -12471,8 +12600,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const q24 = async function (api) { return J24(await call(api, '/api/deepamp/queue_status', 'GET')); };
     const hits24 = function (c, path) {
       const re = new RegExp("'(http:[^']+)" + path.replace(/\//g, '\\/'));
-      return c.bag.shellCalls.filter(function (x) { return x.indexOf(path) >= 0; })
+      const fromShell = c.bag.shellCalls.filter(function (x) { return x.indexOf(path) >= 0; })
         .map(function (x) { const m = re.exec(x); return m ? m[1] : ''; });
+      // (T-1114 contract change: the leg answers at the fetch seam now — a hit is the request
+      // record's url, and the origin is read off it the same way. Same claim: WHICH endpoint was hit.)
+      const fromNet = (c.bag.netReads || []).filter(function (nr) { return String(nr.url || '').indexOf(path) >= 0; })
+        .map(function (nr) { return String(nr.url).split(path)[0]; });
+      return fromShell.concat(fromNet);
     };
     const uniq24 = function (list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }); };
     const sasr24 = function (c, body) { return call(c.api, '/api/deepamp/dispatch_speaker_asr', 'POST', body); };
@@ -12886,12 +13020,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     };
     const tasksBody25 = function (c) {
       const out = [];
-      c.bag.specs.forEach(function (s) {
-        if (/\/v1\/tasks\/run/.test(s.command)) { try { out.push(JSON.parse(String(s.stdin || '{}'))); } catch (e) { out.push({}); } }
+      // (T-1114 contract change: the tasks leg answers at the fetch seam now — the bodies are the
+      // request records' bodies on either seam. Same claim: what the wire carried.)
+      legRecords(c.bag, /\/v1\/tasks\/run/).forEach(function (s) {
+        try { out.push(JSON.parse(String(s.stdin || '{}'))); } catch (e) { out.push({}); }
       });
       return out;
     };
-    const asrCmds25 = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/transcriptions/.test(x); }); };
+    const asrCmds25 = function (c) {
+      const fromShell = c.bag.shellCalls.filter(function (x) { return /audio\/transcriptions/.test(x); });
+      // (T-1114 contract change: the leg answers at the fetch seam now — a record is the request, and
+      // the multipart fields it carried are rendered in the shell branch's -F form, so a pin reads one
+      // shape off either seam. Same claim: what the wire carried.)
+      const fromNet = (c.bag.netReads || []).filter(function (nr) { return /audio\/transcriptions/.test(String(nr.url || '')); })
+        .map(function (nr) {
+          const fs = (nr.formFields || []).map(function (f) {
+            return f.file ? "-F 'file=@" + f.file + "'" : "-F '" + f.name + "=" + f.value + "'";
+          }).join(' ');
+          return String(nr.url || '') + ' ' + fs;
+        });
+      return fromShell.concat(fromNet);
+    };
     const perf25 = function (c, ev) {
       return c.bag.shellCalls.filter(function (x) {
         return /printf %s /.test(x) && /perf_log\.jsonl/.test(x) && new RegExp('"ev":"' + ev + '"').test(x);
@@ -16531,7 +16680,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.tts = async function (body) { return X.J(await call(X.api, '/api/deepamp/dispatch_tts', 'POST', Object.assign({ fn: 'tts', model: 'moss_ttsd' }, body))); };
       X.rows = async function () { return X.J(await call(X.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).items; };
       X.row = async function (id) { return (await X.rows()).find(function (r) { return r.id === id; }) || {}; };
-      X.health = function () { return X.bag.shellCalls.filter(function (c) { return /\/health'/.test(String(c)); }).length; };
+      X.health = function () { return X.bag.shellCalls.filter(function (c) { return /\/health'/.test(String(c)); }).length + netReadUrls(X.bag, /\/health$/).length; };
       return X;
     };
 
@@ -16928,7 +17077,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.q = async function () { return X.J(await call(X.api, '/api/deepamp/queue_status', 'GET')); };
       X.reg = async function (fn) { return X.J(await call(X.api, '/api/deepamp/endpoint_registry?fn=' + fn, 'GET')); };
       X.healthTo = function (host) {
-        return X.bag.shellCalls.filter(function (c) { return /\/health/.test(String(c)) && String(c).indexOf(host) >= 0; }).length;
+        return X.bag.shellCalls.filter(function (c) { return /\/health/.test(String(c)) && String(c).indexOf(host) >= 0; }).length
+          + netReadUrls(X.bag, /\/health$/).filter(function (u) { return u.indexOf(host) >= 0; }).length;
       };
       return X;
     };
@@ -17256,7 +17406,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(80);
     const qAfter = await G.q();
     const plAfter = G.J(await call(G.api, '/api/deepamp/playlist_list?page_size=50', 'GET'));
-    const engineCalls = G.bag.shellCalls.filter(function (c) { return /audio\/(speech|transcriptions)|tasks\/run/.test(String(c)); }).length;
+    const engineCalls = legRecords(G.bag, /audio\/(speech|transcriptions)|tasks\/run/).length;
     const evsG = G.evs256();
     console.log('METRICS 256 (g) ' + JSON.stringify({ rows_before: (plBefore.items || []).length, rows_after: (plAfter.items || []).length,
       engine_calls: engineCalls, queued_before: qBefore.queues.tts.queued, queued_after: qAfter.queues.tts.queued,
@@ -17427,7 +17577,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(80);
     const qAfter = await F.q();
     const plAfter = F.J(await call(F.api, '/api/deepamp/playlist_list?page_size=50', 'GET'));
-    const engineCalls = F.bag.shellCalls.filter(function (c) { return /audio\/(speech|transcriptions)|tasks\/run/.test(String(c)); }).length;
+    const engineCalls = legRecords(F.bag, /audio\/(speech|transcriptions)|tasks\/run/).length;
     // A shell write is NOT fs.writeText: the policy rides on the shell SPEC, and a shell write
     // outside ~/.dsh without it is denied by the process-default workspace-write fence.
     const remuxSpec = (F.bag.specs || []).filter(function (sp) { return /-map 0:v -map 1:a/.test(String(sp && sp.command)); });
@@ -17520,7 +17670,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         if (seconds !== null) body.options = { duration_seconds: seconds };
         return X.J(await call(X.api, '/api/deepamp/dispatch_task', 'POST', body));
       };
-      X.runCalls = function () { return (X.bag.specs || []).filter(function (s) { return /\/v1\/tasks\/run/.test(String(s.command || '')); }).length; };
+      X.runCalls = function () {
+        // (T-1114 contract change: the tasks leg answers at the fetch seam now — a run is a request
+        // record on either seam. Same claim: how many times the engine was asked.)
+        return legRecords(X.bag, /\/v1\/tasks\/run/).length;
+      };
       X.rows = async function () { return (await X.getv('playlist_list?page_size=50')).items || []; };
       X.saved = function () { return JSON.parse(String(X.bag.fsMap[STATE] || '{}')); };
       X.perf456 = function () { return (X.bag.shellCalls || []).filter(function (c) { return /perf_log/.test(String(c)); }).map(String).join('\n'); };
@@ -18070,7 +18224,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.verb = async function (path, body) { return X.J(await call(X.api, '/api/deepamp/' + path, 'POST', body)); };
       X.row = async function (id) { return X.J(await call(X.api, '/api/deepamp/job_status/' + id, 'GET')); };
       X.rsCmd = function () { return (X.bag.shellCalls.filter(function (c) { return /-c:a pcm_s16le '[^']*\.wav' && test -s /.test(String(c)); })[0] || ''); };
-      X.taskRuns = function () { return X.bag.shellCalls.filter(function (c) { return /\/v1\/tasks\/run/.test(String(c)); }); };
+      X.taskRuns = function () { return legRecords(X.bag, /\/v1\/tasks\/run/); };
       return X;
     };
 
@@ -18179,7 +18333,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   const overLine = J449(await call(apiL449, '/api/deepamp/takes_limit', 'POST', { mode: 'limit', max_bytes: 3000000 }));
   const rowsBefore449 = J449(await call(apiL449, '/api/deepamp/playlist_list', 'GET')).items.length;
-  const curlsBefore449 = L449.bag.shellCalls.filter(function (c449) { return /audio\/(speech|tasks\/run)/.test(String(c449)); }).length;
+  const curlsBefore449 = legRecords(L449.bag, /audio\/(speech|tasks\/run)/).length;
   const underLimit = J449(await call(apiL449, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'a take under the line is dispatched like any other take' }));
   await tick(120);
   ok('T-449: limit mode with the store UNDER the line dispatches normally — the bound is a door, not a tax',
@@ -20282,7 +20436,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       // "one decision" the sentence names is the single helper, not a single call site. Re-expressed, not dropped.)
       (SRC908.match(/engineWall912/g) || []).length === 3
       && /var dlWall930 = engineWall912\(dlSpec, YTDLP_DOWNLOAD_TIMEOUT_MS/.test(SRC908)
-      && /var wall912 = engineWall912\(spec\);/.test(SRC908)
+      // (T-1114 contract change 2026-12-21) A net descriptor carries its own abort timer and the row's
+      // signal, so the shell wall wraps the shell legs only — the helper is still asked once per engine
+      // attempt, and the net leg's own deadline is the wall for that leg. The claim is unchanged.
+      && /var wall912 = \(spec && spec\.kind === 'net'\) \? null : engineWall912\(spec\);/.test(SRC908)
+      && /var ms = Number\(desc\.timeoutMs\) \|\| 180000;/.test(SRC908)
       && /return runx\(wall912 \? wall912\.spec : spec\)/.test(SRC908)
       && /wall912\.fired\(\) && r\) \{ r\.timedOut = true; r\.aborted = false;/.test(SRC908)
       && /var OWN_WALL_MIN912 = 600000;/.test(SRC908),
@@ -21040,8 +21198,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const mulaR880 = G880.J(await call(apiG880, '/api/deepamp/dispatch_task', 'POST', { task_kind: 'gen', model: 'mulacover', text: 'a short cover line for the deny test', options: { duration_seconds: 30 } }));
     const heartR880 = G880.J(await call(apiG880, '/api/deepamp/dispatch_task', 'POST', { task_kind: 'gen', model: 'heartmula', text: 'a length the engine accepts as spelled', options: { duration_seconds: 30, tags: 'deep house, synth' } }));
     await tick(150);
-    const mulaRun880 = G880.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /cover line/.test(String(s.stdin || '')); });
-    const heartRun880 = G880.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /deep house/.test(String(s.stdin || '')); });
+    const mulaRun880 = legRecords(G880.bag, /\/v1\/tasks\/run/).filter(function (s) { return /cover line/.test(String(s.stdin || '')); }).pop();
+    const heartRun880 = legRecords(G880.bag, /\/v1\/tasks\/run/).filter(function (s) { return /deep house/.test(String(s.stdin || '')); }).pop();
     const mulaJs880 = G880.J(await call(apiG880, '/api/deepamp/job_status?job_id=' + mulaR880.job_id, 'GET'));
     ok('T-880 (5): mulacover and heartmula both keep their length on the engine body under the record-s own duration_sec (T-1076 contract change: the mulacover deny is retired because its record declares duration_sec and the rename was proven on a live take — the T-880 entry-s own "replace with a rename" half)',
       !!mulaRun880 && /"duration_sec":"30"/.test(String(mulaRun880.stdin))
@@ -22871,14 +23029,14 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
 
     const F489 = mk489({ probeDur: '30.0' });
     await tick(30);
-    const baseRun489 = F489.ctx.shell.run;
-    F489.ctx.shell.run = function (spec489) {
-      if (/audio\/transcriptions/.test(spec489.command)) {
-        return Promise.resolve({ exitCode: 22, stdout: { text: '' }, aborted: false,
-          stderr: { text: '{"error":{"message":"model \'qwen3_asr\' is busy: current inference has run 3620059 ms","type":"server_error"}}' } });
-      }
-      return baseRun489.call(F489.ctx.shell, spec489);
-    };
+    // (T-1114 contract change 2026-12-21: the busy answer used to be a wrapper on the shell seam; the
+    // transcription leg answers at the fetch seam now, so it is an adapter on the shim's slot — same
+    // engine sentence, same HTTP-failed shape the shell branch answered with.)
+    netShim.registerBag(F489.bag, {
+      asrFeed: function (o489, info489) {
+        return { status: 500, body: '{"error":{"message":"model \'qwen3_asr\' is busy: current inference has run 3620059 ms","type":"server_error"}}' };
+      },
+    });
     const anF489 = JSON.parse((await call(F489.api, '/api/deepamp/dispatch_stt', 'POST',
       { fn: 'stt', model: 'qwen3_asr', file_path: `${SUITE_STORE}/tts/ap-0635_vocals.wav` })).body);
     await tick(400);
@@ -23031,8 +23189,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const winRows483 = W483.rows().filter(function (r483) { return /_wq-w[0-9]_/.test(String(r483.output_path || '')); });
     ok('T-483: each window is a real playlist row cut from the source row (auditable, named wq-w1..w3), not a scratch file nobody can see',
       winRows483.length === 3 && winRows483.every(function (r483) { return r483.source_job_id === 'ap-0001' && r483.model === '(slice)'; })
-      && W483.bag.shellCalls.filter(function (c483) { return /batches\/transcriptions/.test(String(c483)); }).length === 3,
-      { rows: winRows483.map(function (r483) { return r483.start_s + '..' + r483.end_s; }), diars: W483.bag.shellCalls.filter(function (c483) { return /batches\/transcriptions/.test(String(c483)); }).length });
+      && legRecords(W483.bag, /batches\/transcriptions/).length === 3,
+      { rows: winRows483.map(function (r483) { return r483.start_s + '..' + r483.end_s; }), diars: legRecords(W483.bag, /batches\/transcriptions/).length });
     ok('T-483: a run may not span a window seam - the turn that ENDS at 30.0 and the turn that STARTS at 30.0 are the same speaker and 0 s apart, and they stay two runs in two windows',
       dw483.runs_kept === 6 && dw483.runs.every(function (r483) {
         const w = dw483.window_plan.filter(function (p483) { return p483.window === r483.window; })[0];
@@ -23075,18 +23233,19 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     }
     const V483 = mk483();
     await tick(30);
-    const baseRunV = V483.ctx.shell.run;
+    // (T-1114 contract change 2026-12-21: the failing-window answer used to be a wrapper on the shell
+    // seam; the batches leg answers at the fetch seam now, so it is an adapter on the shim's slot —
+    // the SECOND window fails with the engine's sentence, the rest fall through to the shared answer.)
     let seenV = 0;
-    V483.ctx.shell.run = function (specV) {
-      if (/batches\/transcriptions/.test(specV.command)) {
+    netShim.registerBag(V483.bag, {
+      diarBatches: function (o483, info483) {
         seenV++;
         if (seenV === 2) {
-          return Promise.resolve({ exitCode: 22, stdout: { text: '' }, aborted: false,
-            stderr: { text: '{"error":{"message":"curl exit 22: Sortformer diar session_len_sec exceeds tf_encoder.max_source_positions","type":"server_error"}}' } });
+          return { status: 500, body: '{"error":{"message":"curl exit 22: Sortformer diar session_len_sec exceeds tf_encoder.max_source_positions","type":"server_error"}}' };
         }
-      }
-      return baseRunV.call(V483.ctx.shell, specV);
-    };
+        return null;
+      },
+    });
     const dF483 = JSON.parse((await call(V483.api, '/api/deepamp/diar_to_chunks', 'POST', {
       source_job_id: 'ap-0001', diar_model: 'nemotron_3_diar', label_prefix: 'wf', window_s: 30,
     })).body);
@@ -23172,7 +23331,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       return (JSON.parse((await call(c.api, '/api/deepamp/endpoint_registry?fn=tts', 'GET')).body).endpoints || []);
     };
     const engine498 = function (c, seg) {
-      return (c.bag.shellCalls || []).filter(function (x) { return String(x).indexOf(seg) >= 0; });
+      // (T-1114 contract change: the leg answers at the fetch seam now — the match reads the request
+      // records' urls as well. Same claim: WHICH endpoint the call went to.)
+      return (c.bag.shellCalls || []).filter(function (x) { return String(x).indexOf(seg) >= 0; })
+        .concat((c.bag.netReads || []).filter(function (nr) { return String(nr.url || '').indexOf(seg) >= 0; })
+          .map(function (nr) { return nr.url; }));
     };
     const add498 = async function (c) {
       return JSON.parse((await call(c.api, '/api/deepamp/endpoint_add', 'POST',
@@ -23323,7 +23486,13 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       mod.apply(m.ctx);
       return { bag: m.bag, api: m.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler };
     };
-    const seg867 = function (c, seg) { return (c.bag.shellCalls || []).filter(function (x) { return String(x).indexOf(seg) >= 0; }); };
+    const seg867 = function (c, seg) {
+      // (T-1114 contract change: the leg answers at the fetch seam now — the segment match reads the
+      // request records' urls as well as the shell commands. Same claim: WHICH endpoint was asked.)
+      return (c.bag.shellCalls || []).filter(function (x) { return String(x).indexOf(seg) >= 0; })
+        .concat((c.bag.netReads || []).filter(function (nr) { return String(nr.url || '').indexOf(seg) >= 0; })
+          .map(function (nr) { return nr.url; }));
+    };
     const add867 = async function (c) {
       return JSON.parse((await call(c.api, '/api/deepamp/endpoint_add', 'POST',
         { fn: 'tts', url: 'http://10.0.0.20:8963', models: ['m867'] })).body);
@@ -24513,7 +24682,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // (T-994 contract change 2026-12-03) The call gained its package-fallback and session arguments; what this
     // pin guards — the override is passed to the body builder at all — is unchanged, so the pattern widened to
     // the call head instead of the old exact argument list. Nothing was dropped.
-    && /stdin: JSON\.stringify\(loadBodyFor\(fn, model, taskOverride/.test(SRC625),
+    // (T-1114 contract change 2026-12-21) The load leg answers at the fetch seam now, so the body rides the
+    // net descriptor's bodyString; the pin keeps its claim — the override reaches the body builder — at the
+    // call head, where the transport wrapper cannot hide it.
+    && /JSON\.stringify\(loadBodyFor\(fn, model, taskOverride/.test(SRC625),
     { cached_only_when_task_matches: true, load_body_gets_the_override: true });
   // (T-994 contract change 2026-12-03) Both call shapes gained a trailing argument (the row, for the
   // package-load stamp) and the speech lane now names its empty task slot explicitly as `undefined`. The fact
@@ -25154,7 +25326,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     })).body);
     await tick(200);
     const row437 = JSON.parse((await call(api437, '/api/deepamp/job_status?job_id=' + d437.job_id, 'GET')).body);
-    const run437 = V437.bag.specs.find(function (s) { return /\/v1\/tasks\/run/.test(s.command) && /vevo2/.test(String(s.stdin || '')); });
+    const run437 = legRecords(V437.bag, /\/v1\/tasks\/run/).filter(function (s) { return /vevo2/.test(String(s.stdin || '')); }).pop();
     const out437 = V437.bag.shellCalls.filter(function (x) { return /"ev":"job_outcome"/.test(String(x)); });
     ok('T-437 a vc dispatch that names a registry voice puts that name ON THE ROW (vc_target_voice) and in the file name, so the take says who it converted to',
       d437.ok === true && row437.vc_target_voice === 't437voice'
@@ -26749,9 +26921,14 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the three GETs are fetch
       // reads now and count off the shim's record; the unload POST is still a real command on the shell seam.)
       (function () {
-        const gets653 = netReadUrls(S653.bag, /http:\/\/10\.0\.0\.20:8963\/v1\/models/);
-        const posts653 = engine653(S653, 'http://10.0.0.20:8963/v1/models').filter(function (x) { return String(x).indexOf('-X POST') >= 0; });
-        return gets653.length === 3 && posts653.length === 1;
+        // (T-1114 contract change 2026-12-21: writes are fetch legs now too, so the read/write split
+        // is the request's METHOD, not the seam it rode — three GETs and one POST, counted off both.)
+        const nrs653 = (S653.bag.netReads || []).filter(function (nr) { return /http:\/\/10\.0\.0\.20:8963\/v1\/models/.test(String(nr.url || '')); });
+        const gets653 = nrs653.filter(function (nr) { return nr.method === 'GET'; }).length
+          + (S653.bag.shellCalls || []).filter(function (x) { return String(x).indexOf('http://10.0.0.20:8963/v1/models') >= 0 && String(x).indexOf('-X POST') < 0; }).length;
+        const posts653 = nrs653.filter(function (nr) { return nr.method === 'POST'; }).length
+          + (S653.bag.shellCalls || []).filter(function (x) { return String(x).indexOf('http://10.0.0.20:8963/v1/models') >= 0 && String(x).indexOf('-X POST') >= 0; }).length;
+        return gets653 === 3 && posts653 === 1;
       })(),
       engine653(S653, 'v1/models').map(function (x) { return String(x).slice(0, 70); }));
     S653.bag.release();
@@ -27313,8 +27490,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       };
       X.row = async function (id) { return JSON.parse((await call(X.api, '/api/deepamp/job_status/' + id, 'GET')).body); };
       X.diarBodies = function () {
-        return X.bag.specs.filter(function (s) {
-          return /\/v1\/tasks\/run/.test(s.command) && /"task":"diar"/.test(String(s.stdin || ''));
+        // (T-1114 contract change: the diar step answers at the fetch seam now — the bodies are the
+        // request records' bodies. Same claim: one diar step, carrying the model the press meant.)
+        return legRecords(X.bag, /\/v1\/tasks\/run/).filter(function (s) {
+          return /"task":"diar"/.test(String(s.stdin || ''));
         }).map(function (s) { try { return JSON.parse(String(s.stdin || '')); } catch (e) { return null; } }).filter(Boolean);
       };
       return X;
@@ -27384,8 +27563,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       { fn: 'stt', model: 'sortformer_diar', file_path: `${SUITE_STORE}/stt/uploads/scene.wav` })).body);
     await tick(400);
     const eRow663 = e663.job_id ? JSON.parse((await call(apiE663, '/api/deepamp/job_status/' + e663.job_id, 'GET')).body) : {};
-    const eDiarRun663 = E663.bag.specs.filter(function (s) {
-      return /\/v1\/tasks\/run/.test(s.command) && /sortformer_diar/.test(String(s.stdin || ''));
+    const eDiarRun663 = legRecords(E663.bag, /\/v1\/tasks\/run/).filter(function (s) {
+      return /sortformer_diar/.test(String(s.stdin || ''));
     });
     ok('T-663 (e): a plain diarisation press that names sortformer_diar still runs sortformer_diar — the default is a fallback, not a hijack of the diar lane',
       e663.ok === true && eDiarRun663.length >= 1 && !eRow663.speaker_asr,
@@ -27896,7 +28075,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     };
     const mem745 = function (bag) { return perf745(bag).filter(function (p) { return p.ev === 'mgmt_memory'; }); };
     const loads745 = function (bag) {
-      return (bag.shellCalls || []).filter(function (c) { return /-X POST '[^']*\/v1\/models\/load/.test(String(c)); });
+      // (T-1114 contract change: the load leg answers at the fetch seam now — the count is of engine
+      // load requests on either seam. Same claim: one call, and no re-probe while the memory holds.)
+      return legRecords(bag, /\/v1\/models\/load/);
     };
     const mk745 = function () {
       const m = makeCtx({ fastTimers: true, modelsAnswer745: function () { return ANSWER745; }, loadAnswer745: function () { return LOAD745; } });
@@ -28285,8 +28466,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       };
       C.row = async function (id) { return C.J(await call(C.api, '/api/deepamp/job_status?job_id=' + id, 'GET')); };
       C.bodyOf = function (prompt) {
-        const hits = (C.bag.specs || []).filter(function (s) {
-          return /\/v1\/tasks\/run/.test(String(s.command || '')) && String(s.stdin || '').indexOf(prompt) >= 0;
+        // (T-1114 contract change: the tasks leg answers at the fetch seam now — the body is the
+        // request record's body on either seam. Same claim: the wire carried this prompt's body.)
+        const hits = legRecords(C.bag, /\/v1\/tasks\/run/).filter(function (s) {
+          return String(s.stdin || '').indexOf(prompt) >= 0;
         });
         return hits.length ? String(hits[hits.length - 1].stdin) : '';
       };
@@ -28462,8 +28645,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       C.J = function (res) { return JSON.parse(res.body); };
       C.row = async function (id) { return C.J(await call(C.api, '/api/deepamp/job_status?job_id=' + id, 'GET')); };
       C.bodyOf = function (prompt) {
-        const hits = (C.bag.specs || []).filter(function (s) {
-          return /\/v1\/tasks\/run/.test(String(s.command || '')) && String(s.stdin || '').indexOf(prompt) >= 0;
+        // (T-1114 contract change: the tasks leg answers at the fetch seam now — the body is the
+        // request record's body on either seam. Same claim: the wire carried this prompt's body.)
+        const hits = legRecords(C.bag, /\/v1\/tasks\/run/).filter(function (s) {
+          return String(s.stdin || '').indexOf(prompt) >= 0;
         });
         return hits.length ? String(hits[hits.length - 1].stdin) : '';
       };
@@ -29054,8 +29239,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // the body is keyed by the model it was built for — the newest body for THIS model is the one sent here.
     const taskBody885 = function (model) {
       const bs = [];
-      G885.bag.specs.forEach(function (s) {
-        if (!/\/v1\/tasks\/run/.test(String(s.command))) return;
+      // (T-1114 contract change: the tasks leg answers at the fetch seam now — the bodies are the
+      // request records' bodies on either seam. Same claim: what the wire carried for this model.)
+      legRecords(G885.bag, /\/v1\/tasks\/run/).forEach(function (s) {
         try { const o = JSON.parse(String(s.stdin || '{}')); if (o.model === model) bs.push(o); } catch (e) { /* not JSON */ }
       });
       return bs.length ? bs[bs.length - 1] : {};

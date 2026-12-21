@@ -75,7 +75,8 @@ function makeCtx(opts) {
     bootReplies: 0, slowEmptyMs: 0, connFail: false, failBody: null, uploads: [],
     engineCalls: 0, opts: opts,
   };
-  bag.release = function () { const h = held.splice(0, held.length); h.forEach(function (f) { f(); }); };
+  // T-1114: a held engine leg can now park at the fetch seam too (bag.__netHeld); release drains both.
+  bag.release = function () { const h = held.splice(0, held.length); h.forEach(function (f) { f(); }); const nh = (bag.__netHeld || []).splice(0, (bag.__netHeld || []).length); nh.forEach(function (f) { f(); }); };
   const emptyReply = function (sleepMs) {
     const wait = (sleepMs > 0)
       ? new Promise(function (r) { setTimeout(r, sleepMs); })
@@ -102,7 +103,14 @@ function makeCtx(opts) {
         return bag.fsMap[t.targetKey];
       },
       readBytes: async function (t) {
-        if (!(t.targetKey in bag.fsMap)) throw new Error('ENOENT');
+        // T-1114: the net legs read bytes for the first time — the curl-era stub never opened a file,
+        // so file presence was invisible to every leg but these. The fake world answers as the curl
+        // world behaved for the files those legs read (audio, staged artifacts); anything else keeps
+        // its ENOENT.
+        if (!(t.targetKey in bag.fsMap)) {
+          if (/\.(wav|mp3|ogg|flac|m4a|aac|opus|safetensors)$/i.test(String(t.targetKey))) return Buffer.from('RIFFfakewavbytes');
+          throw new Error('ENOENT');
+        }
         return Buffer.from(bag.fsMap[t.targetKey]);
       },
       writeText: async function (t, content) {
@@ -353,9 +361,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const stt = async function (c, body) { return J(await call(c.api, '/api/deepamp/dispatch_stt', 'POST', Object.assign({ fn: 'stt', model: 'qwen3_asr', file_path: WAV236 }, body))); };
   const row = async function (c, id) { return J(await call(c.api, '/api/deepamp/job_status?job_id=' + encodeURIComponent(id), 'GET')); };
   const qs = async function (c) { return J(await call(c.api, '/api/deepamp/queue_status', 'GET')); };
+  // T-1114: the transcription leg answers at the fetch seam now, so the engine-request record is
+  // shellCalls and netReads together — the same urls, whichever seam carried the request.
   const engineUrls = function (c) {
-    return c.shellCalls.filter(function (x) { return /\/v1\/audio\/(speech|transcriptions)/.test(x); })
+    const out = c.shellCalls.filter(function (x) { return /\/v1\/audio\/(speech|transcriptions)/.test(x); })
       .map(function (x) { return (/'(https?:\/\/[^']+)\/v1\/audio/.exec(x) || [])[1] || ''; });
+    (c.netReads || []).forEach(function (nr) {
+      if (/\/v1\/audio\/(speech|transcriptions)/.test(nr.url || '')) {
+        const m = /(https?:\/\/[^/]+)\/v1\/audio/.exec(nr.url);
+        if (m) out.push(m[1]);
+      }
+    });
+    return out;
   };
   const evCount = function (c, ev) {
     return c.shellCalls.filter(function (x) { return x.indexOf('"ev":"' + ev + '"') >= 0; }).length;

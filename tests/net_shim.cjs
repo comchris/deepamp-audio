@@ -22,6 +22,14 @@ const als = new AsyncLocalStorage();
 var active = [];        // registration stack, newest last
 var patchedFetch = null; // this process's original fetch, once patched
 
+function sourceOf(init) {
+  try {
+    var h = init && init.headers;
+    if (!h) return '';
+    if (typeof h.get === 'function') return String(h.get('x-deepamp-source') || '');
+    return String(h['x-deepamp-source'] || '');
+  } catch (e) { return ''; }
+}
 function readerOf(init) {
   try {
     var h = init && init.headers;
@@ -64,7 +72,21 @@ function toPromise(ans) {
 
 // Route by path suffix + query + reader label. Suffix matching keeps a lane url that carries a
 // base path working exactly as the old command-string matchers did.
-function routeOf(path, query, reader) {
+function routeOf(path, query, reader, method) {
+  // T-1114 stage C: the write legs answer at this seam too. POST routes are told apart by path; the
+  // chain seams inside tasks/run are told apart by the body, which the dispatcher carries along.
+  if (method !== 'GET') {
+    if (/\/v1\/tasks\/run$/.test(path)) return 'tasksRun';
+    if (/\/v1\/batches\/transcriptions$/.test(path)) return 'diarBatches';
+    if (/audio\/transcriptions/.test(path)) return 'asrFeed';
+    if (/\/v1\/ui\/upload$/.test(path)) return 'upload';
+    if (/\/v1\/models\/(load|unload)$/.test(path)) return 'modelOp';
+    if (/\/v1\/ui\/models\/install$/.test(path)) return 'install';
+    if (/\/v1\/ui\/models\/delete$/.test(path)) return 'modelDelete';
+    if (/\/v1\/tasks\/unload_all_models$/.test(path)) return 'unloadAll';
+    return null;
+  }
+  if (/\/v1\/ui\/models-root$/.test(path)) return 'modelsRoot';
   if (/\/health$/.test(path)) return 'health';
   if (/\/v1\/models$/.test(path)) {
     if (reader === 'voice-params') return 'voiceParams';
@@ -191,6 +213,189 @@ function installStatusAnswer(bag) {
 
 // ---- dispatch ----------------------------------------------------------------------------------
 
+function headerOf(init, name) {
+  try {
+    var h = init && init.headers;
+    if (!h) return '';
+    if (typeof h.get === 'function') return String(h.get(name) || '');
+    return String(h[name] || '');
+  } catch (e) { return ''; }
+}
+// T-1114 stage C builders: mirrors of the shell branches these routes replace, opts-driven with the
+// same keys and the same side-effect records (sasrDiarBodies / sasrAsrBodies / uploads).
+function heldAnswer(bag, ans) {
+  // holdDiar parks the answer until bag.release() drains it, exactly as the shell branch's held.push did.
+  var list = bag.__netHeld || (bag.__netHeld = []);
+  return new Promise(function (res) { list.push(function () { res(ans); }); });
+}
+function tasksRunAnswer(bag, info) {
+  var opts = bag.opts || {};
+  // T-1114 stage C: the speechHoldMs seam held the first speech OR tasks/run leg once per bag — the
+  // tasks leg is a net leg now, so the hold rides here, on the bag's own flag (the shell seam and this
+  // one share it: whichever leg fires first holds, the other does not, exactly as before).
+  if (opts.speechHoldMs && !bag.speechHeldOnce) {
+    bag.speechHeldOnce = true;
+    var msHold = Number(opts.speechHoldMs) || 0;
+    return new Promise(function (res) { setTimeout(function () { res(tasksRunAnswerInner(bag, info)); }, msHold); });
+  }
+  return tasksRunAnswerInner(bag, info);
+}
+function tasksRunAnswerInner(bag, info) {
+  var opts = bag.opts || {};
+  var body = String(info.bodyText || '');
+  if (opts.sasrDiarPayload !== undefined && /"return_frame_probabilities":"true"/.test(body)) {
+    bag.sasrDiarBodies.push(JSON.parse(body));
+    if (opts.holdDiar) return heldAnswer(bag, { status: 200, body: JSON.stringify(opts.sasrDiarPayload) });
+    if (opts.sasrDiarErr) return { status: 500, body: opts.sasrDiarErr };
+    return { status: 200, body: JSON.stringify(opts.sasrDiarPayload) };
+  }
+  if (opts.sasrAsrPayload !== undefined && /"speaker_probabilities":/.test(body)) {
+    bag.sasrAsrBodies.push(JSON.parse(body));
+    if (opts.sasrAsrErr) return { status: 500, body: opts.sasrAsrErr };
+    return { status: 200, body: JSON.stringify(opts.sasrAsrPayload) };
+  }
+  // T-1114 stage C: the T-192 task-lane diar seams, in the shell branch's order — the failure seam
+  // first, so a fixture can set both and still get the failure.
+  if (opts.diarTaskErr && /"task":"diar"/.test(body)) return { status: 500, body: String(opts.diarTaskErr) };
+  if (opts.diarTaskPayload && /"task":"diar"/.test(body)) return { status: 200, body: JSON.stringify(opts.diarTaskPayload) };
+  if (opts.sepRateErr && new RegExp(opts.namedModel || 'sep').test(body)) {
+    if (!bag.sepRateErrSeen) {
+      bag.sepRateErrSeen = true;
+      return { status: 500, body: JSON.stringify({ error: { message: opts.sepRateErr, type: 'server_error' } }) };
+    }
+    return { status: 200, body: JSON.stringify({ named_audio_outputs: opts.namedOutputs }) };
+  }
+  if (opts.namedOutputs && new RegExp(opts.namedModel || 'sep').test(body)) {
+    return { status: 200, body: JSON.stringify({ named_audio_outputs: opts.namedOutputs }) };
+  }
+  // T-1114 stage C: the generic tasks/run answer, in the shell branch's own shape — a bare take's
+  // audio. The knob branches above answer the chains; this is what an unknobbed leg always got.
+  return { status: 200, body: JSON.stringify(opts.tasksAnswer || { audio: 'AAAA' }) };
+}
+function diarBatchesAnswer(bag, info) {
+  var opts = bag.opts || {};
+  // T-1114 stage C: the batches-leg failure seam (T-166's capability answer that re-routes the diar
+  // through the task lane), in the shell branch's own shape — the engine's body, HTTP-failed.
+  if (opts.diarBatchErr) return { status: 500, body: String(opts.diarBatchErr) };
+  var ad = (bag.__netShimEntry && bag.__netShimEntry.adapters) || {};
+  var body = opts.diarPayload !== undefined ? String(opts.diarPayload) : String(ad.diarDefault || '');
+  return { status: 200, body: body };
+}
+function asrFeedAnswer(bag) {
+  // T-1114 stage C: the transcription leg answers at this seam now, so the bag knobs the shell branch
+  // of this leg consumed (conn fail, empty replies, a 500 body, hold) are consumed here, in its order.
+  var opts = bag.opts || {};
+  var okAns = { status: 200, body: JSON.stringify(opts.asrPayload || { text: 'hello transcript' }) };
+  if (bag.connFail) return { reject: 'curl: (7) Failed to connect' };
+  if (bag.slowEmptyMs > 0) {
+    var ms = bag.slowEmptyMs; bag.slowEmptyMs = 0;
+    return new Promise(function (res) {
+      setTimeout(function () { res({ reject: 'fetch failed: other side closed' }); }, ms);
+    });
+  }
+  if (bag.bootReplies > 0) { bag.bootReplies -= 1; return { reject: 'fetch failed: other side closed' }; }
+  if (bag.failBody) return { status: 500, body: String(bag.failBody) };
+  // T-1114 stage C: the holdShell knob parked the speech AND transcription curls until release — the
+  // transcription leg is a net leg now, so it parks here, with the released answer in the shell
+  // branch's own shape. The speech half stays on the shell seam and keeps parking there.
+  if (opts.holdShell) {
+    return heldAnswer(bag, { status: 200, body: JSON.stringify(Object.assign({ text: 'released take transcript words' }, opts.asrPayload || {})) });
+  }
+  if (bag.holdNext > 0) { bag.holdNext -= 1; return heldAnswer(bag, okAns); }
+  if (bag.hold) return heldAnswer(bag, okAns);
+  return okAns;
+}
+function uploadAnswer(bag, info) {
+  var opts = bag.opts || {};
+  var fname = headerOf(info.init, 'X-Audiocpp-Filename');
+  // T-1114 stage C: the T-191 artifact seam — the diar timeline staged back onto the engine as a
+  // .safetensors names the remote path the fixture gives, and the record the suite reads.
+  if (opts.sasrArtifactRemotePath && /\.safetensors$/.test(String(fname || ''))) {
+    bag.sasrUploads = bag.sasrUploads || [];
+    bag.sasrUploads.push({ command: '', filename: fname, local: info.source || '' });
+    return { status: 200, body: JSON.stringify({ path: opts.sasrArtifactRemotePath, bytes: 16000 }) };
+  }
+  var esS = (opts.engineSessionAt && info.origin) ? opts.engineSessionAt(info.origin, true) : opts.engineSession;
+  if (esS) {
+    if (opts.engineSessionAt && info.origin) {
+      // T-1114 stage C: when the fixture owns the session (engineSessionAt), IT counts the upload and
+      // applies its own restarts — the shim only walks the slot counter and builds the path. Counting
+      // twice here would skip the restart's own `at` number.
+      esS.n = (esS.n || 0) + 1;
+    } else {
+      // T-1114 stage C: the T-245 session-identity seam in the shell branch's own order — the upload
+      // counter is what opts.restarts counts, and a restart between two legs of ONE take swaps the root.
+      esS.total = (esS.total || 0) + 1;
+      var rs253 = (opts.restarts || []).filter(function (x) { return !x.done && x.at === esS.total; })[0];
+      if (rs253) { rs253.done = true; esS.dir = rs253.to; esS.n = 0; }
+      esS.n = (esS.n || 0) + 1;
+    }
+    var esPath = esS.dir + '/' + esS.n + '-' + (fname || 'input.wav');
+    bag.uploads.push({ command: '', url: info.origin, filename: fname, local: info.source || '', path: esPath, root: esS.dir });
+    return { status: 200, body: JSON.stringify({ path: esPath, bytes: 4096 }) };
+  }
+  if (opts.uploadFail) {
+    // T-1114 stage C: the record is of every upload the plugin BUILT — the failure is the answer, not
+    // a missing record (the T-217(c) claim: the failed upload is still the one upload that happened).
+    // The failure shape is the shell branch's own: an HTTP 500 the engine refused with, NOT a dead
+    // connection — a refused upload is a definite answer, and a connection-shaped failure would read
+    // as transient and buy retries the shell branch never spent.
+    bag.uploads.push({ command: '', url: info.origin, filename: fname, local: info.source || '', path: '', root: '' });
+    return { status: 500, body: opts.uploadErr ? String(opts.uploadErr) : '{"error":"The requested URL returned error: 500"}' };
+  }
+  bag.uploads.push({ command: '', url: info.origin, filename: fname, local: info.source || '', path: '/tmp/upload/1-test.wav', root: '' });
+  return { status: 200, body: JSON.stringify({ path: '/tmp/upload/1-test.wav', bytes: 4096 }) };
+}
+function modelOpAnswer(bag) {
+  var opts = bag.opts || {};
+  if (opts.loadAnswer745) {
+    var a = opts.loadAnswer745();
+    if (a === 'forbid745') return { status: 403, body: JSON.stringify({ error: 'Dynamic model management is disabled on this server' }) };
+    if (a && typeof a === 'object') return { status: 200, body: JSON.stringify(a) };
+  }
+  return { status: 200, body: '{}' };
+}
+function unloadAllAnswer867(bag) {
+  var opts = bag.opts || {};
+  if (opts.unloadAllAnswer867) {
+    var a = opts.unloadAllAnswer867();
+    if (a === 'fail867') return { reject: 'Connection refused' };
+    return { status: 200, body: JSON.stringify(a) };
+  }
+  return { status: 200, body: '{}' };
+}
+function installAnswer953(bag) {
+  // T-1114 stage C: the T-953 install-door fixture, in the shell branch's own shape — the engine's
+  // install-job words carried as they are, and the ask counter the suite reads.
+  var opts = bag.opts || {};
+  if (!opts.installSeed953) return { status: 200, body: '{}' };
+  opts.installAsks953 = (opts.installAsks953 || 0) + 1;
+  return { status: 200, body: JSON.stringify({
+    id: 'installme_pkg', state: 'queued', message: 'Waiting for model preparation worker',
+    downloaded_bytes: 0, total_bytes: 2048, progress_percent: 0, started_at_ms: 0, finished_at_ms: 0,
+  }) };
+}
+function modelDeleteAnswer961(bag) {
+  // T-1114 stage C: the T-961 removal-door fixture, in the shell branch's own shape.
+  var opts = bag.opts || {};
+  if (!opts.modelOpSeed961) return { status: 200, body: '{}' };
+  opts.removeAsks961 = (opts.removeAsks961 || 0) + 1;
+  return { status: 200, body: JSON.stringify({
+    id: 'holdme_pkg', removed: true, message: 'Removed holdme_pkg -> /suite/models/Holdme-GGUF',
+  }) };
+}
+function modelsRootAnswer(bag) {
+  // T-1114 stage C: the shell branch this route replaced, opts-for-opts — the audit fixture's root,
+  // its default and the 403 variant — so the audit reads the same facts it always did.
+  var opts = bag.opts || {};
+  if (!opts.audit) return null;
+  if (opts.auditRootForbidden) return { status: 403, body: '' };
+  return { status: 200, body: JSON.stringify({
+    models_root: '/mnt/llama/audio.cpp',
+    default_models_root: require('os').homedir() + '/gits/audio-cpp/build/linux-cpu-release/bin/models',
+    is_default: false,
+  }) };
+}
 function tryAnswer(entry, info) {
   var adapters = entry.adapters || {};
   var fn = adapters[info.route];
@@ -207,13 +412,43 @@ function tryAnswer(entry, info) {
     case 'models': return modelsAnswer(entry.bag, info);
     case 'census': return censusAnswer(entry.bag, info);
     case 'installStatus': return installStatusAnswer(entry.bag);
+    case 'tasksRun': return tasksRunAnswer(entry.bag, info);
+    case 'diarBatches': return diarBatchesAnswer(entry.bag, info);
+    case 'asrFeed': return asrFeedAnswer(entry.bag);
+    case 'upload': return uploadAnswer(entry.bag, info);
+    case 'modelOp': return modelOpAnswer(entry.bag);
+    case 'install': return installAnswer953(entry.bag);
+    case 'modelDelete': return modelDeleteAnswer961(entry.bag);
+    case 'unloadAll': return unloadAllAnswer867(entry.bag);
+    case 'modelsRoot': return modelsRootAnswer(entry.bag);
     default: return null;
   }
 }
 
+// T-1114 stage C: a multipart leg hides its fields inside the body, so the record carries them beside
+// the body text — a file part by its filename (the full local path rides the source header), a plain
+// field by name and value. The suites' request records read this shape.
+function formFieldsOf(init) {
+  try {
+    var b = init && init.body;
+    if (!b || typeof b.append !== 'function' || typeof b.forEach !== 'function') return null;
+    var out = [];
+    b.forEach(function (value, name) {
+      if (value && typeof value === 'object' && typeof value.arrayBuffer === 'function') {
+        out.push({ name: name, file: String(value.name || '') });
+      } else {
+        out.push({ name: name, value: String(value) });
+      }
+    });
+    return out.length ? out : null;
+  } catch (e) { return null; }
+}
+
 function record(bag, info) {
   if (!bag.netReads) bag.netReads = [];
-  bag.netReads.push({ url: info.url, reader: info.reader, route: info.route });
+  bag.netReads.push({ url: info.url, reader: info.reader, route: info.route,
+    method: info.method || 'GET', bodyText: info.bodyText || '', source: info.source || '',
+    formFields: formFieldsOf(info.init) });
   if ((info.route === 'capPage' || info.route === 'capRoot')) {
     if (!bag.capabilityCalls) bag.capabilityCalls = [];
     bag.capabilityCalls.push(info.url);
@@ -240,16 +475,25 @@ function installNetShim() {
     }
     var reader = readerOf(init);
     var pi = parseUrl(target);
-    var route = routeOf(pi.path, pi.query, reader);
+    var method = (init && init.method) || 'GET';
+    var bodyText = typeof (init && init.body) === 'string' ? init.body : '';
+    var route = routeOf(pi.path, pi.query, reader, method);
     if (!route) {
       return Promise.reject(new Error('deepamp net_shim: no route answers ' + pi.url));
     }
     var info = { url: pi.url, origin: pi.origin, path: pi.path, query: pi.query, reader: reader, route: route, entry: entry };
+    // T-1114: the answer builders read the body and the headers — they are filled BEFORE the answer is
+    // asked for, or a builder that discriminates on the body answers blind.
+    info.method = method;
+    info.bodyText = bodyText;
+    info.source = sourceOf(init);
+    info.init = init;
     var ans = tryAnswer(entry, info);
     if (ans === null || ans === undefined) {
       return Promise.reject(new Error('deepamp net_shim: bag context answers nothing for ' + pi.url));
     }
     record(entry.bag, info);
+    if (ans && typeof ans.then === 'function') return ans.then(toPromise);
     return toPromise(ans);
   };
 }
