@@ -233,8 +233,12 @@ function makeToolCtx(lane, agents) {
   // T-1098 contract change (2026-12-19, operator's "job control should be 'defaults' not 'debug'" + "do the
   // unify"): the ceiling rises from 16 000 to 17 500 for the seven row controls on audio_control - counted
   // here and not assumed; measured at the re-cut: 16 519 bytes.
-  ok('T-715 d6 (ceiling re-raised by T-1098, counted here): the model-facing text stays under the ceiling this card set for itself',
-    bytes715 + sectionBytes715 < 17500, { bytes: bytes715 + sectionBytes715 });
+  // T-1116 contract change (2026-12-21, operator's "the agent should have all functions exposed needed to control
+  // the job flow by default" + "maybe in a token friendly way ... make it flexible"): one flexible lane action on
+  // audio_control (what=lane, action=pause|resume, riding the existing pause_fn/resume_fn verbs) raises the ceiling
+  // from 17 500 to 17 800 - counted here and not assumed; measured at the re-cut: 17 719 bytes.
+  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116, counted here): the model-facing text stays under the ceiling this card set for itself',
+    bytes715 + sectionBytes715 < 17800, { bytes: bytes715 + sectionBytes715 });
 
   // ---- 5. every call goes to the verb the panel would use, marked as an agent call ----------
   console.log('--- T-715 e: the verbs a tool actually asks for ---');
@@ -752,8 +756,11 @@ function makeToolCtx(lane, agents) {
     // T-1098 contract change (2026-12-19): the ceiling rises again, from 10 000 to 11 000, for the job-control
     // defaults on audio_control ("job control should be 'defaults' not 'debug'" + "do the unify") - counted here
     // and not assumed; measured at the re-cut: 10 222 bytes handed to one agent.
-    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
-      shownJ9 > 7000 && shownJ9 < 11000, { bytes_handed_to_one_agent: shownJ9 });
+    // T-1116 contract change (2026-12-21, operator's "the agent should have all functions exposed needed to control
+    // the job flow by default"): the flexible lane action on audio_control raises this from 11 000 to 11 200 -
+    // counted here and not assumed; measured at the re-cut: 11 107 bytes handed to one agent.
+    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls; T-1116 raises 11 000 to 11 200 for the lane action - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
+      shownJ9 > 7000 && shownJ9 < 11200, { bytes_handed_to_one_agent: shownJ9 });
 
     ok('T-852: no verb, no route, no parameter name, no enum value and no tool name moved — the calls still land where they landed before',
       (function () {
@@ -984,6 +991,38 @@ function makeToolCtx(lane, agents) {
     await jcRun({ what: 'play', job_id: 'ap-jc' });
     ok('T-1098: the transport set is untouched - play still rides the held-instruction seam',
       laneJC.asks.length === 1 && laneJC.asks[0].action === 'play' && laneJC.asks[0].args.job_id === 'ap-jc', laneJC.asks);
+  }
+
+  // ---- T-1116: the flexible lane action rides the existing pause_fn / resume_fn verbs ----------------
+  {
+    console.log('\n--- T-1116: audio_control what=lane holds or releases a lane through the verbs the panel uses ---');
+    const laneL = makeLane715();
+    const L = makeToolCtx(laneL);
+    L.bag.newAgent('l');
+    mod.apply(L.ctx, allOn715);
+    const lRun = function (args) { return L.bag.byName('audio_control').execute(args, {}); };
+
+    await lRun({ what: 'lane', fn: 'tts', action: 'pause' });
+    await lRun({ what: 'lane', fn: 'stt', action: 'resume' });
+    ok('T-1116: lane pause and resume are POSTs to pause_fn / resume_fn for the named lane, from an agent',
+      laneL.calls[0].verb === 'pause_fn' && laneL.calls[0].opts.method === 'POST' && laneL.calls[0].opts.body.fn === 'tts'
+      && laneL.calls[1].verb === 'resume_fn' && laneL.calls[1].opts.body.fn === 'stt'
+      && laneL.calls.every(function (c) { return c.opts.via === 'agent'; }), laneL.calls.map(function (c) { return c.verb; }));
+
+    const nBeforeL = laneL.calls.length;
+    const noFnL = await lRun({ what: 'lane', action: 'pause' });
+    ok('T-1116: lane without fn is refused at the door and spends no call',
+      noFnL.ok === false && /needs fn/.test(String(noFnL.error)) && laneL.calls.length === nBeforeL, noFnL);
+
+    const noActL = await lRun({ what: 'lane', fn: 'tts' });
+    ok('T-1116: lane without an action is refused at the door and spends no call',
+      noActL.ok === false && /needs an action/.test(String(noActL.error)) && laneL.calls.length === nBeforeL, noActL);
+
+    const lTool = L.bag.byName('audio_control');
+    ok('T-1116: the what set carries lane beside the row controls, and the action param names pause and resume out loud',
+      (lTool.parameters.what.enum || []).indexOf('lane') >= 0
+      && !!lTool.parameters.action && (lTool.parameters.action.enum || []).join(',') === 'pause,resume',
+      { enum: lTool.parameters.what.enum, action: lTool.parameters.action });
   }
 
   // ---- T-1103: the gated debug group -----------------------------------------------------------

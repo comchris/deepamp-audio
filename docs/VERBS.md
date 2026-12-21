@@ -136,8 +136,8 @@ answers — is read in the session that needs it, never copied here.
 | `abort_job` | POST only `{job_id}` | Take a **queued** row out of the line. | `action:"dequeued"`. A row the lane is running is left alone — only its own control stops it. |
 | `abort_fn` | POST only `{fn}` | Abort what a lane is running now. | The queue state after the kill. The row ends `error:"aborted by user"`. |
 | `retry_job` | POST only `{job_id}` | Run an **error or aborted** row again, as a new row. | Refuses anything else: "only error/aborted rows can be retried". |
-| `pause_fn` | POST only `{fn}` | Hold a queue. Held work stays queued; nothing is lost. |
-| `resume_fn` | POST only `{fn}` | Let a held queue run again. |
+| `pause_fn` | POST only `{fn}` | Hold a **lane** queue; held work stays queued, nothing is lost. The lane hold - not the endpoint disable (`endpoint_update {enabled:false}`, old name `endpoint_pause`). |
+| `resume_fn` | POST only `{fn}` | Let a held **lane** queue run again. The lane resume - not the endpoint enable (`endpoint_update {enabled:true}`, old name `endpoint_resume`). |
 | `job_flag` | POST only `{job_id, flag[, note]}` | Flag a row for a human. | The flag must be one of six tokens: `noise`, `quiet`, `clipped`, `wrong_text`, `wrong_speaker`, `needs_investigation`. Anything else is refused with the list. |
 | `job_flag_clear` | POST only `{job_id[, flag]}` | Clear a flag, or every flag on that row. |
 | `playlist_delete` | POST only `{job_id[, delete_file]}` | Remove one row from the playlist, and its file only when the request says to. |
@@ -151,8 +151,8 @@ answers — is read in the session that needs it, never copied here.
 | `endpoint_add` | POST only `{fn, url, …}` | Register a slot. Ids come from a global sequence and are never reused, so a number means only the entry it was given. Optional endpoint-row fields: backend, lanes, models_root, max_loaded_models, api_key. |
 | `endpoint_update` | POST only `{fn, id, …}` | Change an entry: url, route, enabled, batch_allowed, and the endpoint row — backend, lanes, models_root, max_loaded_models, api_key. The key is never logged and never answered back; the row says whether one is set. It answers the entry rather than "nothing to change". |
 | `endpoint_remove` | POST only `{fn, id[, clear]}` | Remove an entry. |
-| `endpoint_pause` | POST only `{fn, id}` | Hold a slot. A held slot takes no new work; rows already on it are not cut off. |
-| `endpoint_resume` | POST only `{fn, id}` | Release a held slot. The order stays "start the unit, then release the slot". |
+| `endpoint_pause` | POST only `{fn, id}` | **Disable** a slot - take it out of play; the old name of `endpoint_update {enabled:false}`. It takes no new work and rows already on it are not cut off. An endpoint switch, not the lane hold (`pause_fn`). |
+| `endpoint_resume` | POST only `{fn, id}` | **Enable** a slot again - put it back in play; the old name of `endpoint_update {enabled:true}`. The order stays "start the unit, then release the slot". An endpoint switch, not the lane resume (`resume_fn`). |
 | `endpoint_promote` | POST only `{fn, id}` | Make one entry the primary for its lane. This is the one set-as-primary verb. |
 | `endpoint_clear` | POST only `{fn}` | Remove every entry of a lane. The explicit way to empty a registry — and the reason nothing else does it by accident. |
 | `set_endpoint` | POST only `{fn, url[, route][, force]}` | The older single-slot setting, kept so an older caller still lands somewhere sensible. |

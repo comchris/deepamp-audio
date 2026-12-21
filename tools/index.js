@@ -460,13 +460,14 @@ function controlTool715(audioPlay) {
     parameters: {
       what: {
         type: 'string', required: true,
-        enum: ['play', 'stop', 'clear', 'auto_gen', 'cancel', 'abort', 'halt', 'halt_lane', 'retry', 'flag', 'unflag', 'set_setting'],
+        enum: ['play', 'stop', 'clear', 'auto_gen', 'cancel', 'abort', 'halt', 'halt_lane', 'lane', 'retry', 'flag', 'unflag', 'set_setting'],
         description:
-          'play starts one finished row in the panel (needs job_id; a queued or failed row has no take to hear). stop is the panel\'s own stop button: it stops the take, or the station when the station is what is playing. clear retires finished rows; a row still waiting in the queue is taken out of the line first, so no queued row survives a clear, and that costs the endpoint nothing. A row the lane is running is left alone — only its own control stops it. No audio file is deleted. Row controls, host-side and not held for the panel: cancel asks a running row to be killed; abort takes a queued row out of the line; halt reads the row first and does the right thing - dequeue when it waits, kill when it runs, an honest answer when there is nothing left to stop; halt_lane kills what the named lane runs now (needs fn); retry re-runs an error or aborted row faithfully; flag marks a row for a human with a token and a note; unflag clears the marks.',
+          'play starts one finished row in the panel (needs job_id; a queued or failed row has no take to hear). stop is the panel\'s own stop button: it stops the take, or the station when the station is what is playing. clear retires finished rows; a row still waiting in the queue is taken out of the line first, so no queued row survives a clear, and that costs the endpoint nothing. A row the lane is running is left alone — only its own control stops it. No audio file is deleted. Row controls, host-side and not held for the panel: cancel asks a running row to be killed; abort takes a queued row out of the line; halt reads the row first and does the right thing - dequeue when it waits, kill when it runs, an honest answer when there is nothing left to stop; halt_lane kills what the named lane runs now (needs fn); lane holds or releases a lane queue via action - pause parks it, resume runs it again (needs fn); retry re-runs an error or aborted row faithfully; flag marks a row for a human with a token and a note; unflag clears the marks.',
       },
       mode: { type: 'string', description: 'For auto_gen only: "on" arms the panel\'s chain (its next press of generate is what starts it, which is the shape that control has) or "off" disengages it. Rows the chain already dispatched keep running either way. auto_gen without a mode is refused.' },
       job_id: { type: 'string', description: 'For play: the id of a finished row, from an audio_render answer or audio_status (recent). For the row controls (cancel, abort, halt, retry, flag, unflag): the row acted on.' },
-      fn: { type: 'string', description: 'For halt_lane only: tts or stt - the lane whose running work is killed.' },
+      fn: { type: 'string', description: 'For halt_lane and lane: tts or stt - the lane this acts on.' },
+      action: { type: 'string', enum: ['pause', 'resume'], description: 'For lane only: pause parks the queue, resume lets it run again.' },
       flag: { type: 'string', description: 'For flag / unflag: the token naming what the mark is for, e.g. retry-questioned.' },
       note: { type: 'string', description: 'For flag only: one short sentence a human reads beside the token.' },
       key: { type: 'string', enum: ['limit_one_per_host', 'prefer_primary', 'stt_feed', 'job_timeout', 'generation_ceiling', 'voice_ceiling', 'takes_limit', 'set_save_path'], description: 'For set_setting only: the setting family to write. Booleans (limit_one_per_host, prefer_primary) take "true" or "false"; the seconds families (job_timeout, generation_ceiling, voice_ceiling) take a number; stt_feed and takes_limit take a JSON object string whose shape their refusals name; set_save_path takes an absolute path - its current value is read from the storage op because the verb is POST-only.' },
@@ -486,6 +487,16 @@ function controlTool715(audioPlay) {
           return Promise.resolve(bounded715({ ok: false, error: 'halt_lane needs fn - tts or stt, the lane whose running work is killed' }));
         }
         return lane(audioPlay, 'abort_fn', { method: 'POST', body: { fn: args.fn } }).then(laneAnswer715);
+      }
+      // T-1116: lane hold/release rides the pause_fn / resume_fn verbs the panel uses; lane query stays in audio_status.
+      if (what === 'lane') {
+        if (args.fn !== 'tts' && args.fn !== 'stt') {
+          return Promise.resolve(bounded715({ ok: false, error: 'lane needs fn - tts or stt, the lane whose queue is held or released' }));
+        }
+        if (args.action !== 'pause' && args.action !== 'resume') {
+          return Promise.resolve(bounded715({ ok: false, error: 'lane needs an action - pause parks the queue, resume lets it run again' }));
+        }
+        return lane(audioPlay, args.action === 'pause' ? 'pause_fn' : 'resume_fn', { method: 'POST', body: { fn: args.fn } }).then(laneAnswer715);
       }
       // T-1106: the settings door's write side - a closed key vocabulary riding each family's own verb.
       if (what === 'set_setting') {
