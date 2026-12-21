@@ -212,6 +212,14 @@ copy of the tracker: `scratch/TODOS_pre_clearing_pass_20261215.md`. State: DONE.
 
 **State: BUILT, host-side — goes live at the next harness restart. `TODOS.md` item 293 CLOSED.**
 
+## The engine-boot boot-window test waits for a terminal status instead of a guessed duration (T-1117) (2026-12-21 — operator's words, verbatim: "Racy test — engine_boot T-236(a) uses a fixed tick(250) -> analyse, suggest fix" ... "do a sanity check and refinement accordingly, then go ahead")
+
+`tests/engine_boot.test.cjs` T-236 (a) read the row after a fixed `await tick(250)` — a wall-clock guess that under full-matrix CPU load was not always enough for the completion-driven boot-window retry to finish, so the row was caught mid-flight (`status:"running"`) and the survival assertion false-failed; in isolation it passed. The harness compresses host timers (`fastTimers`), so the chain settles in event-loop turns rather than wall-clock. The fix swaps the fixed sleep for a bounded wait-until-terminal (poll `job_status` until `ok`/`error`, capped 150×10 ms) and leaves the assertion exactly as it was — re-expressed with a dated `(T-1117 contract change)` note in the code, nothing weakened (§8.5).
+
+**Measured.** Before: engine_boot T-236 (a) false-failed under matrix load (caught `st:"running"` in the T-1116 matrix run) while passing 100/0 in isolation. After: engine_boot **100 pass / 0 fail** isolated and **full matrix RC=0, zero failing assertions**, with T-236 (a) "the row SURVIVES" passing under the load that exposed it. Test-only — no `lib`, host or panel change.
+
+**State: DONE — test-side only; the suites carry it now, no harness restart needed.**
+
 ## The agent can hold and release a lane: one flexible `lane` action on audio_control, riding the verbs the panel already uses (T-1116) (2026-12-21 — operator's ruling, verbatim: "the agent should have all functions exposed needed to control the job flow by default ... maybe in a token friendly way, we wo not want too many single verb functions so make it flexible")
 
 The agent had row controls but no lane control — it could cancel/abort/halt a row and kill a lane's running work (`halt_lane`), but it could not hold or release the lane queue itself, the exact lever missing when a lane sat paused. `audio_control` gains one flexible action, `what:"lane"` with an `action` of `pause` or `resume`, riding the existing `pause_fn` / `resume_fn` verbs: no new host route, no new endpoint verb, the smallest surface that fills the gap. Lane *query* stays where it always was, `audio_status {what:"lane"}`. The naming overload that prompted this is clarified in prose, not by renaming: `docs/VERBS.md` now says plainly that `pause_fn` / `resume_fn` are the LANE hold/release and `endpoint_pause` / `endpoint_resume` are the endpoint DISABLE/enable — the old names of `endpoint_update {enabled:false|true}` — so one word no longer does two jobs.

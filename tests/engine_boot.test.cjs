@@ -399,8 +399,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-236 (a): the row says what it is waiting for (activity waiting_engine_boot, not waiting_busy)',
       mid.activity === 'waiting_engine_boot', mid.activity);
     c.release();
-    await tick(250);
-    const after = await row(c, d.job_id);
+    // T-1117 contract change (2026-12-21): a fixed tick raced the completion-driven retry under
+    // matrix load and caught the row mid-flight; wait for a terminal status instead — bounded,
+    // same assertion, not weakened. Host timers are fast-compressed here, so it settles in turns.
+    let after = await row(c, d.job_id);
+    for (let w = 0; w < 150 && after.status !== 'ok' && after.status !== 'error'; w++) {
+      await tick(10);
+      after = await row(c, d.job_id);
+    }
     const urls = engineUrls(c);
     ok('T-236 (a): the row SURVIVES — it ends ok, not error (ap-0112 / ap-0113 / ap-0061 today end in error)',
       after.status === 'ok' && !after.error, { st: after.status, err: after.error });
