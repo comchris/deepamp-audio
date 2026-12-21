@@ -1519,33 +1519,9 @@ function makeCtx(opts) {
               target_directory: 'Multio-GGUF', files: ['Multio-GGUF/multio-q8_0.gguf'] }],
           }) }, stderr: { text: '' }, aborted: false };
         }
-        // T-953 fixtures: one spec whose package the census says is NOT installed, and the engine's own install
-        // door. Fixture names, and the engine's install-job words are the ones read in its source on the nodes
-        // (queued / running / cancelling / cancelled / complete / failed) — this side re-words nothing.
-        if (opts.installSeed953 && new RegExp("^cat '?" + SUITE_RE(SUITE_HOME) + "/gits/[^']*model_specs/installme_asr\\.json").test(spec.command)) {
-          return { exitCode: 0, stdout: { text: JSON.stringify({
-            family: 'installme_asr', category: 'speech_analysis', tasks: ['asr'], modes: ['offline'],
-            display_name: 'Installme ASR', status: 'supported',
-            packages: [{ id: 'installme_pkg', precision: 'q8_0', format: 'gguf', default: true,
-              target_directory: 'Installme-GGUF', files: ['Installme-GGUF/installme-q8_0.gguf'] }],
-          }) }, stderr: { text: '' }, aborted: false };
-        }
-        if (opts.installSeed953 && /-X POST '[^']*\/v1\/ui\/models\/install'/.test(spec.command)) {
-          opts.installAsks953 = (opts.installAsks953 || 0) + 1;
-          return { exitCode: 0, stdout: { text: JSON.stringify({
-            id: 'installme_pkg', state: 'queued', message: 'Waiting for model preparation worker',
-            downloaded_bytes: 0, total_bytes: 2048, progress_percent: 0, started_at_ms: 0, finished_at_ms: 0,
-          }) }, stderr: { text: '' }, aborted: false };
-        }
-        if (opts.installSeed953 && /\/v1\/ui\/models\/install-status/.test(spec.command)) {
-          opts.installPolls953 = (opts.installPolls953 || 0) + 1;
-          var st953 = opts.installPolls953 >= 2
-            ? { state: 'complete', message: 'Package is installed', downloaded_bytes: 2048, total_bytes: 2048,
-                progress_percent: 100, started_at_ms: 111, finished_at_ms: 222 }
-            : { state: 'running', message: 'Downloading', downloaded_bytes: 512, total_bytes: 2048,
-                progress_percent: 25, started_at_ms: 111, finished_at_ms: 0 };
-          return { exitCode: 0, stdout: { text: JSON.stringify(st953) }, stderr: { text: '' }, aborted: false };
-        }
+        // (T-1114 dead-branch cleanup 2026-12-21: the install door and its status polling answer at the
+        // fetch seam now, and the local model_specs read is retired — the shim's install / installStatus
+        // answers carry the same fixtures and counters.)
         // T-1108 (TODOS 298): two endpoints with DIFFERENT package censuses in one fixture — the elsewhere URL lists the
         // seeded package, every other URL lists a different one. The probe's hit names that endpoint.
         if (opts.censusElsewhere1108 && /\/v1\/ui\/models\/package-sizes/.test(spec.command)) {
@@ -1604,12 +1580,8 @@ function makeCtx(opts) {
           var n961 = Buffer.byteLength(body961, 'utf8');
           return { exitCode: 0, aborted: false, stderr: { text: '' }, stdout: { text: '200 ' + n961 + ' ' + n961 } };
         }
-        if (opts.modelOpSeed961 && /-X POST '[^']*\/v1\/ui\/models\/delete'/.test(spec.command)) {
-          opts.removeAsks961 = (opts.removeAsks961 || 0) + 1;
-          return { exitCode: 0, aborted: false, stderr: { text: '' }, stdout: { text: JSON.stringify({
-            id: 'holdme_pkg', removed: true, message: 'Removed holdme_pkg -> /suite/models/Holdme-GGUF',
-          }) } };
-        }
+        // (T-1114 dead-branch cleanup 2026-12-21: the models/delete leg answers at the fetch seam now —
+        // the shim's modelDelete answer carries the same fixture and counter.)
         if (opts.audit && /^cat /.test(spec.command)) return { exitCode: 1, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
         // T-641 (2026-10-25): the shelf half of the audit is no longer a local `find` on /mnt/llama — that mount
         // is not on this host, and the scan only ever answered "not listable from here". The audit now asks the
@@ -1753,22 +1725,10 @@ function makeCtx(opts) {
           if (aM745 === 'fail745') return { exitCode: 7, stdout: { text: '' }, stderr: { text: 'curl: (7) Failed to connect to engine port 8963: Connection refused' }, aborted: false };
           return { exitCode: 0, stdout: { text: JSON.stringify(aM745) }, stderr: { text: '' }, aborted: false };
         }
-        if (opts.loadAnswer745 && /-X POST '[^']*\/v1\/models\/(load|unload)/.test(spec.command)) {
-          if (opts.loadAnswer745() === 'forbid745') {
-            // The shape measured on an instance started without dynamic model management.
-            return { exitCode: 22, stdout: { text: JSON.stringify({ error: 'Dynamic model management is disabled on this server' }) }, stderr: { text: 'curl: (22) The requested URL returned error: 403' }, aborted: false };
-          }
-          // A refusal that is NOT that 403 — the engine answered, and said something else.
-          return { exitCode: 22, stdout: { text: JSON.stringify({ error: 'the engine refused this load for its own reason' }) }, stderr: { text: 'curl: (22) The requested URL returned error: 500' }, aborted: false };
-        }
-        // T-867 seam (2026-11-15): the engine's answer to POST /v1/tasks/unload_all_models. Same shape as the
-        // two above on purpose — a fixture has to be able to say WHICH models it dropped, or the half of the verb
-        // that carries the engine's own list cannot be tested at all. 'fail867' is the no-connection answer.
-        if (opts.unloadAllAnswer867 && /-X POST '[^']*\/v1\/tasks\/unload_all_models/.test(spec.command)) {
-          const aU867 = opts.unloadAllAnswer867();
-          if (aU867 === 'fail867') return { exitCode: 7, stdout: { text: '' }, stderr: { text: 'curl: (7) Failed to connect to engine port 8963: Connection refused' }, aborted: false };
-          return { exitCode: 0, stdout: { text: JSON.stringify(aU867) }, stderr: { text: '' }, aborted: false };
-        }
+        // (T-1114 dead-branch cleanup 2026-12-21: the load/unload and unload_all legs answer at the fetch
+        // seam now — these shell-answer branches were unreachable once the legs moved to netExec, and the
+        // shim's modelOp / unloadAll answers carry the same fixtures and counters. Removed with the ruling
+        // that moved the legs: "yes, drop the curl wrappage if not needed".)
         if (/\/v1\/audio\/voices/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.voicesPayload || { voices: ['voice1', 'voice2'] }) }, stderr: { text: '' }, aborted: false };
         if (/audio\/transcriptions/.test(spec.command)) return { exitCode: 0, stdout: { text: JSON.stringify(opts.asrPayload || { text: 'hello transcript' }) }, stderr: { text: '' }, aborted: false };
         // T-1054 seam: a URL-keyed wire list. opts.wireModelsById54 = {'<url fragment>': payload} answers the
@@ -15229,17 +15189,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-252 (T-1113 contract change 2026-12-20): the page read goes through netRead in-process — not through stdout, not through a shell door, not through a temp file. The old file helpers (capTmpPath / capRemoveTmp / capReadTmp) are retired from the read path by the same ruling; what stays pinned is the read path itself.',
       /netRead\(target, CAP_TIMEOUT_MS, capBytes, 'cap-page'\)/.test(sec252) && !/capReadTmp\(tmp/.test(sec252),
       sec252.split('\n').filter(function (l) { return /netRead\(target|capReadTmp\(tmp/.test(l); }).slice(0, 5));
-    ok('T-252 (T-1113 contract change 2026-12-20): the -o leg is retired with the transport — no fetched path reaches the shell from this section at all now, and the removal fence that remains declared (`rm -f \'+sq(path)`, fenced to the plugin dir) stands as written',
-      /'rm -f ' \+ sq\(path\)/.test(sec252) && /isUnderAny\(path, \[CAP_TMP_DIR\]\)/.test(sec252) && !/-o ' \+ (tmp|path)\b/.test(sec252), null);
-    const tmpFn252 = (sec252.match(/function capTmpPath\(\) \{[\s\S]*?\n  \}/) || [''])[0];
-    ok('T-252: capTmpPath takes NO argument and builds the name from CAP_TMP_DIR, Date.now() and a private counter only — no url, fn, id or page content can influence it',
-      tmpFn252.length > 80 && !/\burl\b|\bfn\b|\bid\b|target|\breq\b/.test(tmpFn252) && /Date\.now\(\)/.test(tmpFn252) && /capTmpSeq/.test(tmpFn252), tmpFn252.slice(0, 240));
-    const newCode252 = (sec252.match(/function capTmpPath\(\)[\s\S]*?function capCacheTrim/) || [''])[0];
-    ok('T-252: the new transport code itself (capTmpPath through capFetchPage) introduces no eval / new Function / dynamic import / timer, and capParseLiteral is still in the section (the T-248a static contracts hold over the new code)',
+    // (T-1114 contract change 2026-12-21: the removal fence is retired with the rest of the temp-file
+    // machinery — T-1113's ruling ("yes, drop the curl wrappage if not needed") orphaned these helpers and
+    // this round removes them, so "no fetched path reaches the shell" now holds by the total absence of
+    // the old transport, not by a fence that stays behind.)
+    ok('T-252 (T-1114 contract change 2026-12-21): the -o leg AND its removal fence are both retired — no fetched path reaches the shell from this section at all now (no -o write, no rm -f removal, no temp-file read), and the read goes through netRead in-process',
+      !/-o ' \+ (tmp|path)\b/.test(sec252) && !/'rm -f ' \+ sq\(path\)/.test(sec252) && !/capRemoveTmp|capReadTmp|capTmpPath/.test(sec252) && /netRead\(target, CAP_TIMEOUT_MS, capBytes, 'cap-page'\)/.test(sec252), null);
+    // (T-1114 contract change 2026-12-21: capTmpPath is retired with the temp-file machinery — the read
+    // path generates no temp name at all, so the "no caller influence on the name" property holds by
+    // absence. The ruling is T-1113's: "yes, drop the curl wrappage if not needed".)
+    ok('T-252 (T-1114 contract change 2026-12-21): the temp-name machinery is retired — no capTmpPath and no cap_page_ name is generated anywhere in the reader section',
+      !/function capTmpPath/.test(sec252) && !/cap_page_/.test(sec252), (sec252.match(/capTmpPath|capTmpSeq|cap_page_/g) || []).slice(0, 5));
+    // (T-1114 contract change 2026-12-21: the range anchor moves with the retired capTmpPath — the static
+    // contracts now run over the net-era transport, capFetchPage through capCacheTrim.)
+    const newCode252 = (sec252.match(/function capFetchPage\([\s\S]*?function capCacheTrim/) || [''])[0];
+    ok('T-252 (T-1114 contract change 2026-12-21): the transport code itself (capFetchPage through capCacheTrim) introduces no eval / new Function / dynamic import / timer, and capParseLiteral is still in the section (the T-248a static contracts hold over the code)',
       newCode252.length > 2000 && !/\beval\s*\(/.test(newCode252) && !/new Function\s*\(/.test(newCode252) && !/\bimport\s*\(/.test(newCode252) && !/setInterval|setTimeout|\.interval\(|\.timeout\(/.test(newCode252) && /function capParseLiteral/.test(sec252),
       sec252.split('\n').filter(function (l) { return /\beval\s*\(|new Function\s*\(|\bimport\s*\(|setInterval|setTimeout/.test(l); }).slice(0, 4));
-    ok('T-252: the size floor and the removal constants are declared once, in the reader section, with the documented values (2048 floor — re-cut 2026-11-11 with the page this reader now asks, 4194304 cap, 10 s timeout, 63 = curl max-filesize exit)',
-      /var CAP_MIN_PAGE_BYTES = 2048;/.test(sec252) && /var CAP_MAX_BYTES = 4 \* 1024 \* 1024;/.test(sec252) && /var CAP_TIMEOUT_MS = 10000;/.test(sec252) && /var CAP_CURL_MAX_FILESIZE_EXIT = 63;/.test(sec252) && /var CAP_TMP_DIR = BASE;/.test(sec252),
+    // (T-1114 contract change 2026-12-21: the curl max-filesize exit (63) and the temp-dir constant are
+    // retired with the temp-file machinery; the size floor and the timeout constants stay, declared once.)
+    ok('T-252 (T-1114 contract change 2026-12-21): the size floor and the timeout constants are declared once, in the reader section, with the documented values (2048 floor — re-cut 2026-11-11 with the page this reader now asks, 4194304 cap, 10 s timeout); the curl max-filesize exit and the temp-dir constant are retired with the temp-file machinery',
+      /var CAP_MIN_PAGE_BYTES = 2048;/.test(sec252) && /var CAP_MAX_BYTES = 4 \* 1024 \* 1024;/.test(sec252) && /var CAP_TIMEOUT_MS = 10000;/.test(sec252),
       sec252.split('\n').filter(function (l) { return /var CAP_(MIN_PAGE_BYTES|MAX_BYTES|TIMEOUT_MS|CURL_MAX_FILESIZE_EXIT|TMP_DIR|TMP_SUFFIX)/.test(l); }));
     ok('T-252: the size sanity check sits in the transport BEFORE capBuildRecord is ever called (the parser is reached only from modelCapabilities, which is given a size-checked page or nothing)',
       sec252.indexOf('SIZE SANITY CHECK') >= 0 && sec252.indexOf('SIZE SANITY CHECK') < sec252.length && /capBuildRecord\(f\.page\)/.test(sec252) && (sec252.match(/capBuildRecord\(f\.page\)/g) || []).length === 2,   // T-986: two size-checked readers
@@ -22636,11 +22606,14 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // ---- the source shape of both fixes
     const delBlock623 = src436.slice(src436.indexOf("parts[0] === 'playlist_delete'"), src436.indexOf("parts[0] === 'play_job'"));
     const daBlock623 = src436.slice(src436.indexOf("parts[0] === 'delete_all_audio'"), src436.indexOf("parts[0] === 'playlist_delete'"));
+    // (T-1114 contract change 2026-12-21: the total isUnderAny count drops 10 -> 9 because the dead
+    // capRemoveTmp's own isUnderAny (temp-file machinery, retired with the curl transport) is gone. The
+    // delete guard's integrity is unchanged and still pinned: one named list, every branch reads it.)
     ok('T-623 item 5 source: the delete guard is ONE named list built at the moment of the delete (ttsDir moves under set_save_path), it names the capture dir, and every branch of the delete reads that same list',
       cnt436(/var deleteDirs623 = \[ttsDir, STT_DIR, VOICES_DIR, TTS_DIR, DL_DIR\];/g) === 1
-      && cnt436(/isUnderAny\([^)]+, deleteDirs623\)/g) === 3 && cnt436(/isUnderAny/g) === 10
+      && cnt436(/isUnderAny\([^)]+, deleteDirs623\)/g) === 3 && cnt436(/isUnderAny/g) === 9
       && (delBlock623.match(/deleteDirs623/g) || []).length === 4,
-      { list: cnt436(/var deleteDirs623/g), uses: cnt436(/isUnderAny\([^)]+, deleteDirs623\)/g) });
+      { list: cnt436(/var deleteDirs623/g), uses: cnt436(/isUnderAny\([^)]+, deleteDirs623\)/g), total_isUnderAny: cnt436(/isUnderAny/g) });
     ok('T-623 item 5 source: the red button was NOT touched — delete_all_audio still walks only the generated-audio dirs and names no capture dir, because whether it may clear captures is the operator\u0027s decision (item 6), not this build',
       daBlock623.length > 2000 && daBlock623.indexOf('DL_DIR') < 0 && cnt436(/function storageRoots\(\)/g) === 1,
       { daBytes: daBlock623.length, dlInDeleteAll: daBlock623.indexOf('DL_DIR') });
