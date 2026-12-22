@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DEEPAMP audio tools",
-    "description": "Puts the DEEPAMP audio lane in front of the agent as five tools: render a take, a scene or a transcription; read what the lane is doing; work with the voice registry; ask the browser panel to play, stop, or clear; and add, update or remove the slots a lane places work on. Every call goes through the same verbs the panel uses. Each tool can be turned off on its own."
+    "description": "Puts the DEEPAMP audio lane in front of the agent as five tools: render a take, a scene or a transcription; read what the lane is doing; work with the voice registry; ask the browser panel to play, stop, or clear; and add, update, remove, or promote the slots a lane places work on. Every call goes through the same verbs the panel uses. Each tool can be turned off on its own."
   }
 }
