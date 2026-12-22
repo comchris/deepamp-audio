@@ -140,7 +140,7 @@ browser keys are `deepamp:*`.
    and `tests/host.test.cjs` pins the gate. `endpoint_promote {fn,id}` is the one
    set-as-primary verb; since T-1118 an agent reaches it through `audio_registry` promote. Registry ids are a
    global sequence and are never reused, so a number carries no meaning beyond the entry it names.
-5. The five agent tools: `audio_render` (take, generate, scene, plan, transcribe, analysis, convert, model_install, load_model — convert
+5. The five agent tools: `audio_render` (take, generate, scene, plan, transcribe, analysis, convert, model_install, load_model, import — convert
    turns a row that already holds audio into a registered voice and asks the same task route the verbs ask; model_install and load_model ask one
    endpoint to install and to load one engine package),
    `audio_status` (lane,

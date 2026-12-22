@@ -227,9 +227,9 @@ function renderTool715(audioPlay) {
     parameters: {
       kind: {
         type: 'string', required: true,
-        enum: ['take', 'generate', 'scene', 'plan', 'transcribe', 'analysis', 'convert', 'model_install', 'load_model'],
+        enum: ['take', 'generate', 'scene', 'plan', 'transcribe', 'analysis', 'convert', 'model_install', 'load_model', 'import'],
         description:
-          'What kind of job. take is one voice speaking text. generate is one generated take from a prompt — music or a sound effect, whichever side of the generator the model you name serves; the row cannot say which side it got. scene is a multi-voice dialogue rendered as a batch. plan works a scene out and answers what it would do, dispatching nothing. transcribe turns an audio file into text. analysis reads an audio file through the speaker-tagged chain: the speakers are separated and each one\'s words are transcribed. convert turns audio that already exists on the lane into a registered voice: source_job_id names the row holding the audio, target_voice names the voice to convert into. model_install asks one endpoint to install one engine package through that engine\'s own door and opens a lane row that follows the engine\'s own progress answer. load_model asks one endpoint to load an already-installed engine package as a model — the step that makes an installed package dispatchable.',
+          'What kind of job. take is one voice speaking text. generate is one generated take from a prompt — music or a sound effect, whichever side of the generator the model you name serves; the row cannot say which side it got. scene is a multi-voice dialogue rendered as a batch. plan works a scene out and answers what it would do, dispatching nothing. transcribe turns an audio file into text. analysis reads an audio file through the speaker-tagged chain: the speakers are separated and each one\'s words are transcribed. convert turns audio that already exists on the lane into a registered voice: source_job_id names the row holding the audio, target_voice names the voice to convert into. model_install asks one endpoint to install one engine package through that engine\'s own door and opens a lane row that follows the engine\'s own progress answer. load_model asks one endpoint to load an already-installed engine package as a model — the step that makes an installed package dispatchable. import brings an outside source into the store as a row: an http(s) url through the capture door (needs a declared yt-dlp path), any other text as a local path through the import door (its outside-store reach needs the import switch). The shape picks the door.',
       },
       text: { type: 'string', description: 'For take: the words to render. For generate: the prompt that says what to generate.' },
       voice: {
@@ -263,6 +263,7 @@ function renderTool715(audioPlay) {
         },
       },
       file: { type: 'string', description: 'For scene and plan: an absolute path to a batch document the plugin can read.' },
+      source: { type: 'string', description: 'For import only: an http(s) url or a local file path — the shape of the text picks which door carries it.' },
       source_job_id: {
         type: 'string',
         description:
@@ -366,6 +367,18 @@ function renderTool715(audioPlay) {
         return lane(audioPlay, 'load_model', { method: 'POST', body: {
           fn: args.fn || 'tts', package_id: args.package_id, endpoint_id: args.endpoint_id,
         } }).then(laneAnswer715);
+      }
+      if (kind === 'import') {
+        // T-1120: one agent door over the two existing source verbs — the shape of `source` picks
+        // the door and each verb keeps its own gate. No new route, no lib change.
+        var src = String(args.source || '');
+        if (!src) {
+          return Promise.resolve({ ok: false, error: 'an import needs a source — an http(s) url, fetched by the capture door (needs a declared yt-dlp path), or a local file path, imported by the import door. The shape of the text picks the door; nothing left the lane and no row exists.' });
+        }
+        if (/^https?:\/\//i.test(src)) {
+          return lane(audioPlay, 'capture_url', { method: 'POST', body: { url: src } }).then(laneAnswer715);
+        }
+        return lane(audioPlay, 'import_path', { method: 'POST', body: { path: src } }).then(laneAnswer715);
       }
       return Promise.resolve({ ok: false, error: 'unknown kind' });
     },

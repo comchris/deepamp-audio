@@ -240,8 +240,10 @@ function makeToolCtx(lane, agents) {
   // T-1118 contract change (2026-12-21, operator's "add endpoint_promote to agent default verbs to allow setting primary"): promote on
   // audio_registry (what=promote, riding the existing endpoint_promote verb) raises the ceiling from 17 800 to 17 900 - counted here
   // and not assumed; measured at the re-cut: 17 874 bytes.
-  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118, counted here): the model-facing text stays under the ceiling this card set for itself',
-    bytes715 + sectionBytes715 < 17900, { bytes: bytes715 + sectionBytes715 });
+  // T-1120 contract change (2026-12-22, operator's "1,2,3, do as recommended" on the source-import unification): the import kind on
+  // audio_render raises the ceiling from 17 900 to 18 300 - counted here and not assumed; measured at the re-cut: 18 295 bytes.
+  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118 then T-1120, counted here): the model-facing text stays under the ceiling this card set for itself',
+    bytes715 + sectionBytes715 < 18300, { bytes: bytes715 + sectionBytes715 });
 
   // ---- 5. every call goes to the verb the panel would use, marked as an agent call ----------
   console.log('--- T-715 e: the verbs a tool actually asks for ---');
@@ -517,8 +519,12 @@ function makeToolCtx(lane, agents) {
     // `load_model` is appended in the same shape — the load half model_install points at, an installed package
     // becoming a dispatchable model through the host's own door, a job put on the lane and tracked as a row.
     // Nothing was replaced, and the order-plus-count guard is intact.)
-    ok('T-839 a1 (T-899 seven, T-953 eight, T-1059 nine: each new kind appended beside the rest): the render tool offers a generation kind, and it sits with the kinds it joins rather than replacing one',
-      kinds9.join(',') === 'take,generate,scene,plan,transcribe,analysis,convert,model_install,load_model' && kinds9.length === 9, kinds9);
+    // (T-1120 contract change, 2026-12-22 Berlin, operator's word "1,2,3, do as recommended" on the
+    // source-import unification shapes of 2026-12-21: the enum is ten. `import` is appended in the same
+    // shape — one agent door over the two existing source verbs, no new route. Nothing was replaced, and
+    // the order-plus-count guard is intact.)
+    ok('T-839 a1 (T-899 seven, T-953 eight, T-1059 nine, T-1120 ten: each new kind appended beside the rest): the render tool offers a generation kind, and it sits with the kinds it joins rather than replacing one',
+      kinds9.join(',') === 'take,generate,scene,plan,transcribe,analysis,convert,model_install,load_model,import' && kinds9.length === 10, kinds9);
     ok('T-839 a2: the new kind is described as what it is — one generated take from a prompt, and the row cannot name which side of the generator answered',
       /generate is one generated take from a prompt/.test(String(renderDef9.parameters.kind.description || ''))
       && /row cannot say which side it got/.test(String(renderDef9.parameters.kind.description || ''))
@@ -602,6 +608,28 @@ function makeToolCtx(lane, agents) {
       noPkg1059 && noPkg1059.ok === false && /needs a package_id/.test(String(noPkg1059.error))
       && /endpoint_library \{fn, id\}/.test(String(noPkg1059.error)) && laneI9.calls.length === asksBefore1059,
       noPkg1059);
+
+    // T-1120 (2026-12-22): one agent door over the two existing source verbs — the shape of the text
+    // picks the door, each verb keeps its own gate, and no new route was added for it.
+    await run9('audio_render', { kind: 'import', source: 'https://example.invalid/a-song.mp4' });
+    const c1120a = laneI9.calls[laneI9.calls.length - 1] || {};
+    ok('T-1120 a1: an http(s) source is the capture door — capture_url, POST, carrying the url and nothing else, marked as an agent call',
+      c1120a.verb === 'capture_url' && c1120a.opts && c1120a.opts.method === 'POST' && c1120a.opts.via === 'agent'
+      && c1120a.opts.body.url === 'https://example.invalid/a-song.mp4' && Object.keys(c1120a.opts.body).length === 1,
+      c1120a);
+    await run9('audio_render', { kind: 'import', source: '/home/deepamp-test/incoming/take.wav' });
+    const c1120b = laneI9.calls[laneI9.calls.length - 1] || {};
+    ok('T-1120 a2: any other text is the import door — import_path, POST, carrying the path and nothing else, marked as an agent call',
+      c1120b.verb === 'import_path' && c1120b.opts && c1120b.opts.method === 'POST' && c1120b.opts.via === 'agent'
+      && c1120b.opts.body.path === '/home/deepamp-test/incoming/take.wav' && Object.keys(c1120b.opts.body).length === 1,
+      c1120b);
+    const asksBefore1120 = laneI9.calls.length;
+    const noSrc1120 = await run9('audio_render', { kind: 'import' });
+    ok('T-1120 a3: an import with no source is refused at the tool door, names both doors and their gates, and costs the lane nothing',
+      noSrc1120 && noSrc1120.ok === false && /an import needs a source/.test(String(noSrc1120.error))
+      && /yt-dlp path/.test(String(noSrc1120.error)) && /import door/.test(String(noSrc1120.error))
+      && laneI9.calls.length === asksBefore1120,
+      noSrc1120);
   }
 
   // ---- 9. T-852: the four descriptions read against the host, and the facts put where they belong ----
@@ -775,8 +803,11 @@ function makeToolCtx(lane, agents) {
     // T-1116 contract change (2026-12-21, operator's "the agent should have all functions exposed needed to control
     // the job flow by default"): the flexible lane action on audio_control raises this from 11 000 to 11 200 -
     // counted here and not assumed; measured at the re-cut: 11 107 bytes handed to one agent.
-    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls; T-1116 raises 11 000 to 11 200 for the lane action - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
-      shownJ9 > 7000 && shownJ9 < 11200, { bytes_handed_to_one_agent: shownJ9 });
+    // T-1120 contract change (2026-12-22, operator's "1,2,3, do as recommended" on the source-import unification):
+    // the import door on audio_render raises this from 11 200 to 11 500 - counted here and not assumed; measured
+    // at the re-cut: 11 479 bytes handed to one agent.
+    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls; T-1116 raises 11 000 to 11 200 for the lane action; T-1120 raises 11 200 to 11 500 for the import door - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
+      shownJ9 > 7000 && shownJ9 < 11500, { bytes_handed_to_one_agent: shownJ9 });
 
     ok('T-852: no verb, no route, no parameter name, no enum value and no tool name moved — the calls still land where they landed before',
       (function () {
