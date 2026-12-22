@@ -2,7 +2,7 @@
 
 Voices is for the voice registry: the reference samples this plugin holds, the text each one was transcribed from, and which voice a take is asked to speak with.
 
-![The Voices section of the DEEPAMP panel, voices registered, shot from the running build](screenshots/v0.1.0/voices__voices_registered__968x3906.png)
+![The Voices section of the DEEPAMP panel, voices registered, shot from the running build](screenshots/v0.1.1/voices__voices_registered__968x2786.png)
 
 1. **What is on the screen, top to bottom.**
    1. The header line: how many voices the store holds, and which one is in use.

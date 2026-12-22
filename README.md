@@ -4,6 +4,7 @@ This Third-party content is independently maintained and is NOT reviewed or endo
 Please verify its source and assess any risks before using it.
 
 ![The DEEPAMP player window playing a take, llama visualizer in the display block](docs/screenshots/v0.1.1/playlist__visualizer_llama__484x252.png)
+![The DEEPAMP player widget mid-playback: display block rendering, bitrate line and transport row](docs/screenshots/v0.1.1/hero__playing__968x368.png)
 
 ## 1. Humanoid-UI-sections
 
