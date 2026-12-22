@@ -723,7 +723,11 @@ function postedJobs() {
   check('T-621 item 12, RE-CUT 2026-11-11 by T-794: the eject row is two grid lines whose BUTTON columns are the same 78px and whose inputs and buttons each share one box; only the quick-music line carries the extra 26px column the auto-generation toggle was asked to sit in',
     qmLine385.length === 1 && imLine385.length === 1
       && st385(qmLine385).display === 'grid' && st385(imLine385).display === 'grid'
-      && st385(imLine385).gridTemplateColumns === 'minmax(0,1fr) 78px'
+      // (T-1128 re-cut, 2026-12-22, at the operator's words "please move the 'import button' back under the
+      // 'generate button' in same width , and the address field should give some room to fit the new dropdown ->
+      // url-text | dropdown | button in single line"): the import line carries a middle column of its own now —
+      // the capture dropdown — so its template is three columns, and the button column stays the shared 78px.
+      && st385(imLine385).gridTemplateColumns === 'minmax(0,1fr) max-content 78px'
       && st385(qmLine385).gridTemplateColumns === 'minmax(0,1fr) 26px 78px'
       && String(st385(qmLine385).gridTemplateColumns).split(' ').pop() === String(st385(imLine385).gridTemplateColumns).split(' ').pop()
       && sSel385.height === sField385.height && sSel385.padding === sField385.padding

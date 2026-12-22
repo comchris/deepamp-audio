@@ -13473,7 +13473,10 @@ check('T-388 source: the navigation controls open the window with the same calls
         !!presetNow621 && !!field621 && !!merge621 && !!line1_621 && !!line2_621 && !!genNow621
         && sizeBox621(presetNow621) === sizeBox621(field621) && lookBox621(presetNow621) === lookBox621(field621)
         && sizeBox621(genNow621) === sizeBox621(merge621)
-        && String((line2_621.props.style || {}).gridTemplateColumns || '') === 'minmax(0,1fr) 78px'
+        // (T-1128 re-cut, 2026-12-22, at the operator's words "url-text | dropdown | button in single line":
+        // the url line carries the capture dropdown in a middle column of its own; the shared 78px button
+        // column and the one-box-each clauses below are untouched.)
+        && String((line2_621.props.style || {}).gridTemplateColumns || '') === 'minmax(0,1fr) max-content 78px'
         && String((line1_621.props.style || {}).gridTemplateColumns || '') === 'minmax(0,1fr) 26px 78px'
         && String((line1_621.props.style || {}).gridTemplateColumns || '').split(' ').pop()
             === String((line2_621.props.style || {}).gridTemplateColumns || '').split(' ').pop(),
