@@ -1152,7 +1152,9 @@ function postedJobs() {
         return body436.length > 1200
           && /if \(!\(ytdlp && ytdlp\.configured && ytdlp\.resolves\)\)/.test(body436)
           && body436.indexOf('no yt-dlp binary is set') < body436.indexOf('call("capture_url"')
-          && /call\("capture_url", \{ url: raw436 \}\)/.test(body436);
+          // (T-1127 contract change, 2026-12-22): the call carries the chosen container beside the url;
+          // the guard-before-call claim and its refusal sentence are unchanged.
+          && /call\("capture_url", \{ url: raw436, format: capFmtSel127 \}\)/.test(body436);
       })(), 'the guard sits before the call');
 
     check('T-436 subs: the caption outcome is said on a line of its own — a caption that came is filed, a link with none is reported as a fact, a pass that broke is a warning — and none of the three rewrites the capture result',

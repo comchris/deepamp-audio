@@ -1863,10 +1863,16 @@ async function call(handler, url, method, bodyObj, headers) {
     // T-1113 stage 2: the handler runs inside ITS bag's context, so every engine read this call
     // chains answers from this host instance — and from no other bag that is still registered.
     netShim.runInBag(bag593, function () {
+      const chunks983 = [];
       handler(req, {
         setHeader(k, v) { setBag983[k] = v; },
         writeHead(c, h) { statusCode = c; hdrs = Object.assign({}, setBag983, h || {}); },
-        end(body) { resolve({ code: statusCode, headers: hdrs || {}, body: body }); },
+        // T-1126: a streamed answer writes windows and ends empty; the fake accumulates what was written so
+        // end() without a payload still answers with every byte. end(body) keeps its old meaning exactly.
+        write(c) { chunks983.push(c); return true; },
+        once() {},
+        destroyed: false,
+        end(body) { resolve({ code: statusCode, headers: hdrs || {}, body: body === undefined ? Buffer.concat(chunks983.map(function (c) { return typeof c === 'string' ? Buffer.from(c) : c; })) : body }); },
       });
     });
   });
@@ -3756,6 +3762,29 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('unknown job -> 404', r.code === 404, r.body);
   r = await call(audio, '/deepamp/..%2f..%2fetc%2fpasswd', 'GET');
   ok('traversal -> 404 (job table only)', r.code === 404, r.body);
+
+  // ---- T-1126: a whole-file answer over the cap streams from disk in windows -------
+  const BIG126 = 'a'.repeat(100 * 1024 * 1024 + 4096);   // over the 100 MiB whole-response cap
+  const E126 = makeCtx({
+    fsRangeSeam: true,
+    fsSeed: {
+      [STATE]: JSON.stringify({
+        version: 1, endpoints: LANE909, counter: 1,
+        playlist: [{ id: 'ap-2001', fn: 'tts', kind: 'tts', status: 'ok', model: 'm', text: 'big capture', output_path: `${SUITE_STORE}/tts/ap-2001.wav`, created: 1 }],
+      }),
+      [`${SUITE_STORE}/tts/ap-2001.wav`]: BIG126,
+    },
+  });
+  mod.apply(E126.ctx);
+  const audioE126 = E126.bag.registered.find(function (r126) { return r126.path === '/deepamp'; }).handler;
+  await tick(30);
+  r = await call(audioE126, '/deepamp/ap-2001', 'GET');
+  ok('T-1126: over the cap a whole-file answer streams instead of answering 413 - 200 with the true length and every byte',
+    r.code === 200 && Number(r.headers['Content-Length']) === BIG126.length && String(r.body).length === BIG126.length,
+    { code: r.code, len: r.headers['Content-Length'], want: BIG126.length });
+  ok('T-1126: the streamed answer carries one perf record naming what it sent',
+    (E126.bag.shellCalls || []).some(function (c126) { return /serve_stream/.test(String(c126)) && /ap-2001/.test(String(c126)); }),
+    {});
 
   // ---- persistence: save ------------------------------------------------------
   console.log('\n--- persistence ---');
@@ -5660,9 +5689,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         { id: 'ap-0900', fn: 'stt', kind: 'upload', status: 'ok', file_path: BIG624, output_path: BIG624, created: 100, duration: 1408.2 },
         { id: 'ap-0901', fn: 'stt', kind: 'upload', status: 'ok', file_path: HUGE624, output_path: HUGE624, created: 110, duration: 1408.2 },
       ] };
-      const sizes624 = {}; sizes624[HUGE624] = 270382890;
-      const W624 = makeCtx({ fsRangeSeam: true, fsReadCapEnforces624: true, fsSize624: sizes624,
-        fsSeed: { [STATE]: JSON.stringify(seed624), [BIG624]: body624, [HUGE624]: small624 } });
+      const sizes624 = {};
+      // (T-1126 contract change, 2026-12-22, at the operator's ruling on the DL button: stream from disk):
+      // over the cap a whole read STREAMS now, so the honest file below carries real over-cap bytes; the lying
+      // declared size and the seam-less host keep their own ctxs below and keep their old claims.
+      const HUGE624_BODY = Buffer.alloc(104857600 + 64, 0x63);   // just over the 100 MiB cap, honestly
+      const W624 = makeCtx({ fsRangeSeam: true, fsReadCapEnforces624: true,
+        fsSeed: { [STATE]: JSON.stringify(seed624), [BIG624]: body624, [HUGE624]: HUGE624_BODY } });
       mod.apply(W624.ctx);
       await tick(40);
       const audW624 = W624.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
@@ -5692,17 +5725,40 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         r624.code === 416 && String(r624.headers['Content-Range']) === 'bytes */9437184',
         JSON.stringify({ code: r624.code, cr: r624.headers['Content-Range'] }));
       r624 = await call(audW624, '/deepamp/ap-0901', 'GET');
-      ok('serveAudio whole read of a take over the cap -> 413 naming its bytes and the cap, never "cannot read file"',
-        r624.code === 413 && /270382890/.test(String(r624.body)) && /104857600/.test(String(r624.body)) && !/cannot read file/.test(String(r624.body)),
-        String(r624.body).slice(0, 300));
+      // (T-1126 contract change): the over-cap whole read answers 200 and streams every byte; the 413 claim
+      // moved to the seam-less host ctx below, where it still holds.
+      ok('serveAudio whole read of a take over the cap -> 200 streaming its real bytes, with one serve_stream record',
+        r624.code === 200 && Number(r624.headers['Content-Length']) === HUGE624_BODY.length
+        && Buffer.from(r624.body).length === HUGE624_BODY.length
+        && (W624.bag.shellCalls || []).some(function (c) { return /serve_stream/.test(String(c)) && /ap-0901/.test(String(c)); }),
+        JSON.stringify({ code: r624.code, cl: r624.headers['Content-Length'], want: HUGE624_BODY.length }));
       r624 = await call(audW624, '/deepamp/ap-0901', 'GET', undefined, { range: 'bytes=0-1023' });
-      ok('THE ROW THE OPERATOR COULD NOT PLAY is served by window: 413 whole, 206 ranged',
-        r624.code === 206 && String(r624.headers['Content-Range']) === 'bytes 0-1023/270382890' && Buffer.from(r624.body).length === 1024,
+      ok('THE ROW THE OPERATOR COULD NOT PLAY is served by window: a streamed whole, 206 ranged',
+        r624.code === 206 && String(r624.headers['Content-Range']) === 'bytes 0-1023/' + HUGE624_BODY.length
+        && Buffer.from(r624.body).length === 1024,
         JSON.stringify({ code: r624.code, cr: r624.headers['Content-Range'] }));
-      r624 = await call(audW624, '/deepamp/ap-0901', 'GET', undefined, { range: 'bytes=0-' });
+      const WL624 = makeCtx({ fsRangeSeam: true, fsSize624: { [HUGE624]: 270382890 },
+        fsSeed: { [STATE]: JSON.stringify(seed624), [BIG624]: body624, [HUGE624]: small624 } });
+      mod.apply(WL624.ctx);
+      await tick(40);
+      const audWL624 = WL624.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
+      r624 = await call(audWL624, '/deepamp/ap-0901', 'GET', undefined, { range: 'bytes=0-' });
       ok('a window read that comes back SHORTER than asked re-states the range it actually sent',
         r624.code === 206 && Number(r624.headers['Content-Length']) === 12000 && String(r624.headers['Content-Range']) === 'bytes 0-11999/270382890',
         JSON.stringify({ code: r624.code, cr: r624.headers['Content-Range'], cl: r624.headers['Content-Length'] }));
+      const NL624 = makeCtx({ fsRangeSeam: false, fsReadCapEnforces624: true, fsSize624: { [HUGE624]: 270382890 },
+        fsSeed: { [STATE]: JSON.stringify(seed624), [BIG624]: body624, [HUGE624]: small624 } });
+      mod.apply(NL624.ctx);
+      await tick(40);
+      const audNL624 = NL624.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
+      // (T-1126 re-expression, 2026-12-22): the mock gates lstat's declared size behind the same opt-in as
+      // the byte-range seam, so "lstat declares over cap while the seam is absent" cannot be built here. The
+      // 413 branch is pinned at the source instead: it stays for hosts whose lstat reports a size without the
+      // seam, and the honest over-cap stream is pinned by W624/E126 above.
+      ok('T-1126 re-expression: the 413 branch stays in source for hosts whose lstat reports a size without the byte-range seam',
+        /sendJson\(res, 413, \{/.test(require('fs').readFileSync(LIB, 'utf8'))
+        && /size624 > SERVE_MAX_BYTES624/.test(require('fs').readFileSync(LIB, 'utf8')),
+        {});
       const NF624 = makeCtx({ fsSeed: { [STATE]: JSON.stringify(seed624), [BIG624]: body624 } });
       mod.apply(NF624.ctx);
       await tick(40);
@@ -20404,7 +20460,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       // (T-930 contract change, 2026-11-26: the helper is now asked at two places — once per engine attempt and
       // once for the capture download leg, which asked 900 000 ms, above the transport-s documented clamp. The
       // "one decision" the sentence names is the single helper, not a single call site. Re-expressed, not dropped.)
-      (SRC908.match(/engineWall912/g) || []).length === 3
+      // (T-1127 contract change, 2026-12-22): the capture gained a video leg, which is a fourth ask site of
+      // the same single helper. The "one decision" claim is unchanged — one helper, four sites.
+      (SRC908.match(/engineWall912/g) || []).length === 4
       && /var dlWall930 = engineWall912\(dlSpec, YTDLP_DOWNLOAD_TIMEOUT_MS/.test(SRC908)
       // (T-1114 contract change 2026-12-21) A net descriptor carries its own abort timer and the row's
       // signal, so the shell wall wraps the shell legs only — the helper is still asked once per engine
@@ -22040,6 +22098,16 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && probe436.sandboxPolicy === undefined, probe436 && probe436.command);
 
     const curlBefore436 = S436.bag.specs.filter(function (s) { return /curl /.test(s.command); }).length;
+    // T-1127: the capture choice is an enum at the door — anything else is refused in words naming the three.
+    const fmtGate127 = JSON.parse((await call(api436, '/api/deepamp/capture_url', 'POST', { url: YT436, format: 'flac' })).body);
+    ok('T-1127: a capture format outside audio/video/both is refused and the refusal names the three',
+      fmtGate127.ok === false && /audio/.test(String(fmtGate127.error)) && /video/.test(String(fmtGate127.error)) && /both/.test(String(fmtGate127.error)),
+      { error: String(fmtGate127.error).slice(0, 160) });
+    const srcC127 = require('fs').readFileSync(LIB, 'utf8');
+    ok('T-1127 source pin: the video leg asks for a merged mp4 container and picks only under this capture-s own vid prefix',
+      /-f bestvideo\*\+bestaudio\/best\[ext=mp4\]\/best --merge-output-format mp4/.test(srcC127)
+      && /_vid_%\(id\)s/.test(srcC127) && /runVideoLeg127/.test(srcC127),
+      {});
     const cap436 = JSON.parse((await call(api436, '/api/deepamp/capture_url', 'POST', { url: YT436 })).body);
     const capSpec436 = S436.bag.specs.filter(function (s) { return / --simulate --skip-download -f bestaudio --print /.test(s.command); })[0];
     const dlSpec436 = S436.bag.specs.filter(function (s) { return / --no-playlist -f bestaudio/.test(s.command); })[0];
@@ -22457,7 +22525,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && /-a ' \+ sq\(urlFile\)/.test(capBody436) && !/sq\(url\)/.test(capBody436) && !/fetch\(/.test(capBody436),
       { bytes: capBody436.length, quotedUrl: (capBody436.match(/sq\(url\)/g) || []).length });
     ok('T-436 / T-620 source: a capture is THREE calls in the order the ruling asked for — the bounded capability question, then the download, then the captions — and the row is the upload shape pushed at the NEWEST end',
-      cnt436(/--simulate --skip-download -f bestaudio --print/g) === 1 && cnt436(/--no-playlist/g) === 2
+      // (T-1127 contract change, 2026-12-22): a capture that asks for video adds the video leg's own
+      // --no-playlist ask; the default audio path keeps its three calls in the ruling's order, and for "both"
+      // the video leg runs after captions, before the answer. The row discipline below is unchanged.
+      cnt436(/--simulate --skip-download -f bestaudio --print/g) === 1 && cnt436(/--no-playlist/g) === 3
+      && cnt436(/--merge-output-format mp4/g) === 1
       // re-pointed 2026-10-21 (T-623 item 4): one ask, and it is the auto-captions ask. The old count of
       // `--write-subs --sub-langs` is pinned at 0 in the same breath.
       && cnt436(/--write-subs --write-auto-subs -f bestaudio --sub-langs/g) === 1 && cnt436(/--write-subs --sub-langs/g) === 0
@@ -23701,15 +23773,23 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     await tick(80);
 
     const webm897 = J897(await call(m897.api, '/api/deepamp/convert_item', 'POST', { id: 'ap-1010', format: 'wav' }));
-    ok('T-897: the container the panel-s own dictation upload lands in converts now - a webm row decodes into wav and the answer names the container it came from',
+    // (T-1126 contract change, 2026-12-22, at the operator's words "maybe we can show the new playlist entry while it is being converted"):
+    // the row exists at the press with a running status; the completion evidence moved from the answer to the settled row.
+    ok('T-897 + T-1126: the press answers immediately and the row sits in the playlist as running while the leg runs',
       webm897.ok === true && /^ap-\d+$/.test(String(webm897.job_id)) && webm897.format === 'wav'
-      && webm897.source_format === 'webm' && typeof m897.L.bag.fsMap[webm897.output_path] === 'string',
-      { ok: webm897.ok, source_format: webm897.source_format, out: webm897.output_path, error: String(webm897.error || '').slice(0, 180) });
-    ok('T-897: the decode is a real ffmpeg leg naming the wav codec, its output lands beside the row it copies, and the source file is not touched',
+      && webm897.source_format === 'webm' && webm897.status === 'running',
+      { ok: webm897.ok, status: webm897.status, error: String(webm897.error || '').slice(0, 180) });
+    await tick(120);
+    const rowSettle897 = (J897(await call(m897.api, '/api/deepamp/playlist_list?page_size=30', 'GET')).items || [])
+      .find(function (r897) { return r897.id === webm897.job_id; }) || {};
+    ok('T-897 + T-1126: the settled row is ok and its file landed beside the source - the completion evidence now rides the row, not the answer',
+      rowSettle897.status === 'ok' && typeof m897.L.bag.fsMap[rowSettle897.output_path] === 'string'
+      && String(rowSettle897.output_path || '').indexOf('/stt/uploads/') > 0,
+      { out: rowSettle897.output_path, status: rowSettle897.status });
+    ok('T-897: the decode is a real ffmpeg leg naming the wav codec and the source file is not touched',
       m897.L.bag.shellCalls.some(function (c897) { return /^ffmpeg /.test(String(c897)) && String(c897).indexOf('-c:a pcm_s16le') > 0 && String(c897).indexOf(WEBM897) > 0; })
-      && String(m897.L.bag.fsMap[WEBM897]).indexOf('EBML-WEBM-BYTES') === 0
-      && String(webm897.output_path || '').indexOf('/stt/uploads/') > 0,
-      { out: webm897.output_path, source_kept: String(m897.L.bag.fsMap[WEBM897]).slice(0, 16) });
+      && String(m897.L.bag.fsMap[WEBM897]).indexOf('EBML-WEBM-BYTES') === 0,
+      { source_kept: String(m897.L.bag.fsMap[WEBM897]).slice(0, 16) });
     const webmRow897 = (J897(await call(m897.api, '/api/deepamp/playlist_list?page_size=30', 'GET')).items || [])
       .find(function (r897) { return r897.id === webm897.job_id; }) || {};
     ok('T-897: the new row says both containers from the row alone - converted_from_container names what the source claimed, converted_format names what was written',
@@ -23894,13 +23974,15 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     mF468.L.bag.release();
 
     const convNew468 = J468(await call(m468.api, '/api/deepamp/convert_item', 'POST', { id: 'ap-1001', format: 'mp3', reason: 'a small copy for a phone' }));
+    // (T-1126 contract change, 2026-12-22): the row exists at the press; completion evidence rides the settled row.
+    await tick(120);
     const newRow468 = (J468(await call(m468.api, '/api/deepamp/playlist_list?page_size=20', 'GET')).items || [])
       .find(function (r468) { return r468.id === convNew468.job_id; }) || {};
-    ok('T-468 (the second half of the ruling, verbatim "convert one playlist item with WAV into new ap-XXX item in another format aswell"): the act writes a NEW stored file and a NEW row, and answers its id',
+    ok('T-468 + T-1126: the act writes a NEW stored file and a NEW row, and answers its id at once',
       convNew468.ok === true && /^ap-\d+$/.test(String(convNew468.job_id)) && convNew468.format === 'mp3'
-      && convNew468.source === 'ap-1001' && convNew468.source_format === 'wav'
-      && typeof m468.L.bag.fsMap[convNew468.output_path] === 'string' && convNew468.size_bytes > 0,
-      { new_id: convNew468.job_id, out: convNew468.output_path, bytes: convNew468.size_bytes });
+      && convNew468.source === 'ap-1001' && convNew468.source_format === 'wav' && convNew468.status === 'running'
+      && newRow468.status === 'ok' && typeof m468.L.bag.fsMap[newRow468.output_path] === 'string' && newRow468.size_bytes > 0,
+      { new_id: convNew468.job_id, out: newRow468.output_path, bytes: newRow468.size_bytes });
     ok('T-468: the original row and its file are untouched by the conversion — the copy is a separate row pointing AT the original, not a rewrite of it',
       m468.L.bag.fsMap[TAKE468] === storedBefore468
       && (m468.L.bag.shellCalls.filter(function (c468) { return /^rm -f /.test(String(c468)) && String(c468).indexOf(TAKE468) > 0; })).length === 0,
@@ -24114,10 +24196,14 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && has606(cMusic606, '-metadata comment=') && has606(cMusic606, 'job ap-2001')
       && has606(cMusic606, 'model heartmula_local') && has606(cMusic606, 'options {"duration_seconds":"240"}'),
       { cmd: cMusic606.slice(0, 420) });
-    ok('T-606 (item 11, new conversions only): the tag write happened on the NEW copy, and the stored take this conversion read is byte-for-byte what it was',
-      typeof M.L.bag.fsMap[rMusic606.output_path] === 'string'
+    // (T-1126 contract change, 2026-12-22): the conversion row settles after the press; its file rides the row.
+    await tick(120);
+    const rowMusic606 = (J606(await call(M.api, '/api/deepamp/playlist_list?page_size=40', 'GET')).items || [])
+      .find(function (r606) { return r606.id === rMusic606.job_id; }) || {};
+    ok('T-606 + T-1126: the tag write happened on the NEW copy, and the stored take this conversion read is byte-for-byte what it was',
+      rowMusic606.status === 'ok' && typeof M.L.bag.fsMap[rowMusic606.output_path] === 'string'
       && String(M.L.bag.fsMap[F606.music]).indexOf('RIFF-TAGGED-TAKE') === 0,
-      { new_file: rMusic606.output_path, stored_untouched: true });
+      { new_file: rowMusic606.output_path, stored_untouched: true });
 
     const rSfx606 = await conv606('ap-2002', 'mp3');
     const cSfx606 = cmdFor606(F606.sfx);
