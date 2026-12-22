@@ -237,8 +237,11 @@ function makeToolCtx(lane, agents) {
   // the job flow by default" + "maybe in a token friendly way ... make it flexible"): one flexible lane action on
   // audio_control (what=lane, action=pause|resume, riding the existing pause_fn/resume_fn verbs) raises the ceiling
   // from 17 500 to 17 800 - counted here and not assumed; measured at the re-cut: 17 719 bytes.
-  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116, counted here): the model-facing text stays under the ceiling this card set for itself',
-    bytes715 + sectionBytes715 < 17800, { bytes: bytes715 + sectionBytes715 });
+  // T-1118 contract change (2026-12-21, operator's "add endpoint_promote to agent default verbs to allow setting primary"): promote on
+  // audio_registry (what=promote, riding the existing endpoint_promote verb) raises the ceiling from 17 800 to 17 900 - counted here
+  // and not assumed; measured at the re-cut: 17 874 bytes.
+  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118, counted here): the model-facing text stays under the ceiling this card set for itself',
+    bytes715 + sectionBytes715 < 17900, { bytes: bytes715 + sectionBytes715 });
 
   // ---- 5. every call goes to the verb the panel would use, marked as an agent call ----------
   console.log('--- T-715 e: the verbs a tool actually asks for ---');
@@ -333,7 +336,8 @@ function makeToolCtx(lane, agents) {
     laneR.calls[3].verb === 'endpoint_remove' && laneR.calls[3].opts.body.clear === true, laneR.calls[3]);
   const noUrl715 = await runR({ what: 'add', fn: 'tts' });
   const noId715 = await runR({ what: 'update' });
-  const badWhat715 = await runR({ what: 'promote' });
+  // T-1118 contract change (2026-12-21, operator's "add endpoint_promote to agent default verbs to allow setting primary"): promote is no longer an unknown what — it joins the door; the unknown-what check below uses a name still unknown.
+  const badWhat715 = await runR({ what: 'frobnicate' });
   ok('T-1041 f: a write missing its key is refused at the door, names the read that answers it, and costs the lane nothing',
     noUrl715.ok === false && /needs a url/.test(noUrl715.error) && /audio_status/.test(noUrl715.error)
     && noId715.ok === false && /needs the slot to act on/.test(noId715.error)
@@ -342,6 +346,18 @@ function makeToolCtx(lane, agents) {
   const regDesc715 = String(R.bag.byName('audio_registry').description || '');
   ok('T-1041 g: the description carries the fleet rule — a write is for machines the operator admitted, never a way around a hold',
     /machines the operator has admitted/.test(regDesc715) && /work around a hold/.test(regDesc715), regDesc715);
+
+  // T-1118 contract change (2026-12-21, operator's "add endpoint_promote to agent default verbs to allow setting primary"): the registry door now reaches endpoint_promote — set-as-primary is an agent action that displaces the current primary.
+  await runR({ what: 'promote', fn: 'tts', id: 'e-2' });
+  const prom718 = laneR.calls.filter(function (c) { return c.verb === 'endpoint_promote'; }).pop();
+  ok('T-1118: promote is endpoint_promote, POST, carrying the fn and the registry slot, marked as an agent call',
+    !!prom718 && prom718.opts.method === 'POST' && prom718.opts.body.fn === 'tts'
+    && prom718.opts.body.id === 'e-2' && prom718.opts.via === 'agent', prom718);
+  const noIdProm718 = await runR({ what: 'promote' });
+  ok('T-1118: promote with no slot is refused at the door, says the primary is not promoted to itself, and costs the lane nothing',
+    noIdProm718.ok === false && /not promoted to itself/.test(noIdProm718.error)
+    && laneR.calls.filter(function (c) { return c.verb === 'endpoint_promote'; }).length === 1,
+    { err: noIdProm718.error });
 
   // ---- 5c. T-1085: both discriminator names reach the door, and stringified booleans are coerced at the boundary ----
   console.log('--- T-1085: both discriminator names, coerced booleans ---');

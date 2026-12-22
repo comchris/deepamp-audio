@@ -138,8 +138,8 @@ browser keys are `deepamp:*`.
 4. `endpoint_models` is **POST-only** and needs `{fn, id}`; a bare `{fn}` is refused. A GET on it is answered `405`
    like any verb sent with the wrong method — the guides that called it a GET were corrected on 2026-11-07,
    and `tests/host.test.cjs` pins the gate. `endpoint_promote {fn,id}` is the one
-   set-as-primary verb. Registry ids are a global sequence and are never reused, so a number carries no
-   meaning beyond the entry it names.
+   set-as-primary verb; since T-1118 an agent reaches it through `audio_registry` promote. Registry ids are a
+   global sequence and are never reused, so a number carries no meaning beyond the entry it names.
 5. The five agent tools: `audio_render` (take, generate, scene, plan, transcribe, analysis, convert, model_install, load_model — convert
    turns a row that already holds audio into a registered voice and asks the same task route the verbs ask; model_install and load_model ask one
    endpoint to install and to load one engine package),
@@ -147,9 +147,9 @@ browser keys are `deepamp:*`.
    slots, slot health and models, one job, store, recent), `audio_voices` (list, register, remove,
    modes, measure), `audio_control` (play a row, stop, clear the playlist, arm or disengage the panel's
    auto-generation chain — and since T-1098 host-side row controls too: cancel, abort, halt, halt_lane, retry,
-   flag, unflag), and `audio_registry` (add, update, remove — the registry-mutation door: a slot the
-   operator has named is registered, a slot's own flags are changed, a slot is taken out; which slot is primary
-   is not this tool). Each is independently
+   flag, unflag), and `audio_registry` (add, update, remove, promote — the registry-mutation door: a slot the
+   operator has named is registered, a slot's own flags are changed, a slot is taken out, and since T-1118 promote
+   makes one of them the primary, displacing the current one). Each is independently
    switchable through the tool row's Config. A sixth row, `audio_debug` — the gated debug group
    (verification ingest, media ops, diagnostic reads) — registers only when the operator declares it
    (`config.debug`, off by default, T-1103), so the five above are the whole of a default install.

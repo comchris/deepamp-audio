@@ -537,26 +537,26 @@ function controlTool715(audioPlay) {
   };
 }
 
-// T-1041 (2026-12-12): the registry-mutation door — add / update / remove, a standalone switch,
+// T-1041 (2026-12-12): the registry-mutation door — add / update / remove / promote, a standalone switch,
 // default ON at the operator's word. The verbs it reaches are the panel's own, with their validation
-// untouched; reads stay in audio_status, and which slot is primary is not carried: that is a
-// placement decision, and endpoint_promote is not one of its kinds.
+// untouched; reads stay in audio_status. T-1118 (2026-12-21): promote joins the door at the operator's
+// word — endpoint_promote is now one of its kinds, and it still displaces the current primary.
 function registryTool715(audioPlay) {
   return {
     name: 'audio_registry',
     description:
-      'The endpoint registry this plugin holds — the slots a lane places work on. add registers a slot the operator has named; update changes a slot-s own flags and its endpoint row; remove takes one out. An endpoint row carries the lanes the endpoint serves, its models root, how many models it holds at once, and whether an api key is set (the key itself is never logged and never answered back). A write decides where the lane can send work, so it is for machines the operator has admitted: never add a slot to work around a hold, and a held or disabled slot takes its whole machine with it. Reads — what slots exist, which lanes each serves, whether one answers, what one serves — are in audio_status; this tool changes the registry and nothing else.',
+      'The endpoint registry this plugin holds — the slots a lane places work on. add registers a slot the operator has named; update changes a slot-s own flags and its endpoint row; remove takes one out; promote makes one of them the primary. An endpoint row carries the lanes the endpoint serves, its models root, how many models it holds at once, and whether an api key is set (the key itself is never logged and never answered back). A write decides where the lane can send work, so it is for machines the operator has admitted: never add a slot to work around a hold, and a held or disabled slot takes its whole machine with it. Reads — what slots exist, which lanes each serves, whether one answers, what one serves — are in audio_status; this tool changes the registry and nothing else.',
     parameters: {
       what: {
         type: 'string', required: true,
-        enum: ['add', 'update', 'remove'],
+        enum: ['add', 'update', 'remove', 'promote'],
         description:
-          'add registers a new slot on one lane. update changes a slot-s own flags. remove takes a slot out; on the primary it needs clear:true and UNSETS the primary — the fresh-install state. Which slot is primary is not a field of this tool.',
+          'add registers a new slot on one lane. update changes a slot-s own flags. remove takes a slot out; on the primary it needs clear:true and UNSETS the primary — the fresh-install state. promote makes one registry slot the primary and displaces the current one into the registry.',
       },
       fn: { type: 'string', enum: ['tts', 'stt'], description: 'Which lane the slot is on — tts or stt. Every kind needs it.' },
       url: { type: 'string', description: 'For add: the engine-s own address, http://host[:port]. A url that IS the primary, or that another entry already holds, is refused — one url is one endpoint. For update: moves the slot to a new address.' },
       route: { type: 'string', enum: ['speech', 'tasks'], description: 'For add and update: which route the engine answers on — "speech" (the default) or "tasks".' },
-      id: { type: 'string', description: 'For update and remove: the slot to act on — "primary" or an e-<digits> id, from audio_status (slots). On the primary only its flags move here; its url and route belong to another door.' },
+      id: { type: 'string', description: 'For update, remove and promote: the slot to act on — "primary" or an e-<digits> id, from audio_status (slots). For promote it is the e-<digits> slot to make primary. On the primary only its flags move here; its url and route belong to another door.' },
       enabled: { type: 'boolean', description: 'For update: true puts the slot back in placement and clears its hold; false takes it out and signs the hold as the operator-s own. Its queued rows stay queued — a disabled slot is a wait, not a failure.' },
       batch_allowed: { type: 'boolean', description: 'For update: whether the slot may take batch work. Leave it out to leave it as it is.' },
       models: {
@@ -599,7 +599,14 @@ function registryTool715(audioPlay) {
           : { fn: args.fn, id: args.id, clear: boolArg716(args.clear) };
         return lane(audioPlay, verb715, { method: 'POST', body: body715 }).then(laneAnswer715);
       }
-      return Promise.resolve({ ok: false, error: 'what is one of add, update, remove — this tool changes the registry and nothing else.' });
+      if (what === 'promote') {
+        // T-1118: endpoint_promote is the set-as-primary verb; it names the registry slot to promote, never "primary".
+        if (typeof args.id !== 'string' || !args.id) {
+          return Promise.resolve({ ok: false, error: 'promote needs the slot to make primary — an e-<digits> registry id from audio_status {what:"slots"}; the current primary is not promoted to itself.' });
+        }
+        return lane(audioPlay, 'endpoint_promote', { method: 'POST', body: { fn: args.fn, id: args.id } }).then(laneAnswer715);
+      }
+      return Promise.resolve({ ok: false, error: 'what is one of add, update, remove, promote — this tool changes the registry and nothing else.' });
     },
   };
 }
