@@ -2,7 +2,7 @@
 
 Playlist is for the rows this plugin has produced, and for playing them back.
 
-![The Playlist section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/playlist__open__968x1836.png)
+![The Playlist section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/playlist__open__968x1266.png)
 
 Frames of the display block in its variants — each clock face idle, and the visualizer modes while a take plays — live in `screenshots/v0.1.1/` with their manifest; the frame above is the section.
 

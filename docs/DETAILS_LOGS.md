@@ -2,7 +2,7 @@
 
 Logs is for reading what happened: this panel's own account of what it asked for and what it was told, and the last lines of the lane's log.
 
-![The Logs section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/logs__logs_open__968x2756.png)
+![The Logs section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/logs__logs_open__968x1488.png)
 
 1. **What is on the screen, top to bottom.**
    1. The panel log: every action, refusal and error this page reported, newest first. It survives a reload.

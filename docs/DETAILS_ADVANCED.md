@@ -2,7 +2,7 @@
 
 Advanced is for engine options a model declares, and for mix and remux of finished takes on this machine.
 
-![The Advanced (Options, Remux) section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/advanced__open__968x2214.png)
+![The Advanced (Options, Remux) section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/advanced__open__968x2178.png)
 
 1. **What is on the screen, top to bottom.**
    1. The amber line: which model this block belongs to, which form, which lane, and where the record was read from. Before the record is read it says so.

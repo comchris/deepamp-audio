@@ -2,7 +2,7 @@
 
 Auto-play is for playing finished takes without being asked, and for speaking an agent session.
 
-![The Auto-play Agent Session section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/autoplay__open__484x1406.png)
+![The Auto-play Agent Session section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/autoplay__open__968x1454.png)
 
 1. **What is on the screen, top to bottom.**
    1. Two checkboxes: one for takes an agent asked for, one for takes this panel's own press asked for. Separate switches, remembered for this browser.

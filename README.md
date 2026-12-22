@@ -46,7 +46,7 @@ Please verify its source and assess any risks before using it.
    for; the sample and its measured lengths live on the registry record, `audio_voices {what:"list"}`.
 **An endpoint registry** Which slot exists, whether it answers, what it serves, what it is
    holding: read with `endpoint_registry`, `endpoint_health`, `endpoint_models`, `queue_status`. 
-**Four agent tools, each switchable on its own in DSH Plugin config.** A call needs no endpoint id: this front-end
+**Five agent tools, each switchable on its own in DSH Plugin config.** A call needs no endpoint id: this front-end
    places the job and refuses what it cannot place. A **model name is required for every kind**, a voice take included —
    this plugin carries no default for it, and the refusal names the read that lists what the slot serves.
 **optional: Media imports with yt-dlp.** 
@@ -123,8 +123,8 @@ Please verify its source and assess any risks before using it.
 
 ## 5. Slowstart
 
-1. **What it needs.** A DSH harness at `>=0.2.2-rc.1` (`engines.dsh` in `package.json`) with a profile this bundle is
-   mounted into. `@deepseek-ai/cordis ~4.1.0` as a peer dependency and `@deepseek-ai/schemastery ~3.19.0` as the one
+1. **What it needs.** A DSH harness at `^0.3.0-rc.4` (`engines.dsh` in `package.json`) with a profile this bundle is
+   mounted into. `@deepseek-ai/cordis ^4.1.0` as a peer dependency and `@deepseek-ai/schemastery ^3.19.0` as the one
    runtime dependency — both npm packages the profile resolves. A Node runtime: the host half is plain Node with no
    compiled part of its own. An audio.cpp engine reachable from that host, **local or remote as the setup has it**,
    added with `endpoint_add` and read back with `endpoint_registry`. A browser for the panel — it is the harness's own

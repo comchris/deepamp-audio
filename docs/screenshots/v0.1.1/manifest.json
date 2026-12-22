@@ -70,6 +70,116 @@
    ],
    "bytes": 20484,
    "sha12": "ad25305c4e1b"
+  },
+  {
+   "from": "scratch/shots_20261222/advanced__open.png",
+   "file": "docs/screenshots/v0.1.1/advanced__open__968x2178.png",
+   "px": [
+    968,
+    2178
+   ],
+   "bytes": 267684,
+   "sha12": "3e529205aa45"
+  },
+  {
+   "from": "scratch/shots_20261222/autoplay__open.png",
+   "file": "docs/screenshots/v0.1.1/autoplay__open__968x1454.png",
+   "px": [
+    968,
+    1454
+   ],
+   "bytes": 127368,
+   "sha12": "84058c0d2235"
+  },
+  {
+   "from": "scratch/shots_20261222/endpoints__endpoints_loaded.png",
+   "file": "docs/screenshots/v0.1.1/endpoints__endpoints_loaded__968x2672.png",
+   "px": [
+    968,
+    2672
+   ],
+   "bytes": 475631,
+   "sha12": "fc6aa180b59c"
+  },
+  {
+   "from": "scratch/shots_20261222/logs__logs_open.png",
+   "file": "docs/screenshots/v0.1.1/logs__logs_open__968x1488.png",
+   "px": [
+    968,
+    1488
+   ],
+   "bytes": 189246,
+   "sha12": "79fcea571894"
+  },
+  {
+   "from": "scratch/shots_20261222/models__open.png",
+   "file": "docs/screenshots/v0.1.1/models__open__968x4066.png",
+   "px": [
+    968,
+    4066
+   ],
+   "bytes": 528072,
+   "sha12": "87a326ff509b"
+  },
+  {
+   "from": "scratch/shots_20261222/playlist__open.png",
+   "file": "docs/screenshots/v0.1.1/playlist__open__968x1266.png",
+   "px": [
+    968,
+    1266
+   ],
+   "bytes": 136449,
+   "sha12": "4f7010ca6c59"
+  },
+  {
+   "from": "scratch/shots_20261222/stt__open.png",
+   "file": "docs/screenshots/v0.1.1/stt__open__968x1368.png",
+   "px": [
+    968,
+    1368
+   ],
+   "bytes": 122658,
+   "sha12": "5aa9022c5f31"
+  },
+  {
+   "from": "scratch/shots_20261222/tts_music_sfx__open.png",
+   "file": "docs/screenshots/v0.1.1/tts_music_sfx__open__968x1528.png",
+   "px": [
+    968,
+    1528
+   ],
+   "bytes": 147161,
+   "sha12": "269f2206194c"
+  },
+  {
+   "from": "scratch/shots_20261222/ttsd__open.png",
+   "file": "docs/screenshots/v0.1.1/ttsd__open__968x1664.png",
+   "px": [
+    968,
+    1664
+   ],
+   "bytes": 178198,
+   "sha12": "d5e2912dc234"
+  },
+  {
+   "from": "scratch/shots_20261222/ttsd_editor__open.png",
+   "file": "docs/screenshots/v0.1.1/ttsd_editor__open__2352x2032.png",
+   "px": [
+    2352,
+    2032
+   ],
+   "bytes": 204580,
+   "sha12": "2fa56ef44d8d"
+  },
+  {
+   "from": "scratch/shots_20261222/hero__playing.png",
+   "file": "docs/screenshots/v0.1.1/hero__playing__968x368.png",
+   "px": [
+    968,
+    368
+   ],
+   "bytes": 41471,
+   "sha12": "ff106bdf2983"
   }
  ]
 }

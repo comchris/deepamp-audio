@@ -2,7 +2,7 @@
 
 TTSD is for multi-voice dialogue generation.
 
-![The TTSD section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/ttsd__open__968x1680__r2.png)
+![The TTSD section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/ttsd__open__968x1664.png)
 
 1. **What is on the screen, top to bottom.**
    1. The scene field. It takes `NAME: text` lines or JSON carrying a dialogue array.
@@ -20,7 +20,7 @@ TTSD is for multi-voice dialogue generation.
    Janeway: He is not a hologram, Doctor. He is Q.
    ```
 
-   ![The batch editor window open on that example: one row per turn, each with its speaker name and its text](screenshots/v0.1.0/ttsd_editor__open__2688x2002.png)
+   ![The batch editor window open on that example: one row per turn, each with its speaker name and its text](screenshots/v0.1.1/ttsd_editor__open__2352x2032.png)
 
    `open batch editor` opens that window: one row per turn, who speaks, what they say, in which order. Press Dispatch scene. Each part is a bounded single-voice take and the parts appear as rows in the playlist.
 

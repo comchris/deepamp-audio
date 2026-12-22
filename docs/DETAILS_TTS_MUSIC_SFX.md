@@ -2,7 +2,7 @@
 
 TTS covers Text to Audio for speech, music, sfx, and the other kinds this form offers.
 
-![The TTS / MUSIC / SFX section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/tts_music_sfx__open__968x1494__r2.png)
+![The TTS / MUSIC / SFX section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/tts_music_sfx__open__968x1528.png)
 
 1. **What is on the screen, top to bottom.**
    1. Kind select — the kind, with the count of models the live slot offers for it.

@@ -2,7 +2,7 @@
 
 STT is for turning audio into text: a take this plugin made, a file on this machine, or something you record now.
 
-![The STT section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/stt__open__968x1230.png)
+![The STT section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/stt__open__968x1368.png)
 
 1. **What is on the screen, top to bottom.**
    1. The lane line: which transcription slots are free right now, and `auto`, which names none.

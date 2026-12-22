@@ -2,9 +2,7 @@
 
 Models is for reading what the endpoints on this lane actually answer: the model list, what each model can be asked to do, and which one the next take will use.
 
-![The Models section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/models__open__968x2584.png)
-
-The frame above shows the section before the lane list lost its task node and gained its kind-word groups; the inventory below describes what is on the screen now.
+![The Models section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.1/models__open__968x4066.png)
 
 1. **What is on the screen, top to bottom.**
    1. The header line: how many models answered for this lane, how many serve neither lane, and which one is selected.
