@@ -4,10 +4,12 @@ Models is for reading what the endpoints on this lane actually answer: the model
 
 ![The Models section of the DEEPAMP panel, open, shot from the running build](screenshots/v0.1.0/models__open__968x2584.png)
 
+The frame above shows the section before the lane list lost its task node and gained its kind-word groups; the inventory below describes what is on the screen now.
+
 1. **What is on the screen, top to bottom.**
-   1. The header line: how many models answered for this lane, and which one is selected.
-   2. Three tabs — the TTS list, the STT list, and the task list. The task list is filtered by job kind, so its rows are for reading, not for picking, and the hover says so.
-   3. The group list beside them: everything, and the groups the dispatch select uses. The library and the form sort models the same way on purpose.
+   1. The header line: how many models answered for this lane, how many serve neither lane, and which one is selected.
+   2. Two sections in the lane list — the TTS list and the STT list; there is no task lane. A task-route row files under the section its own tokens name and stays a readout there: the hover says the section's job kind chooses it, and a click selects nothing.
+   3. The group list beside them: everything, the kind-word groups the rows file under (voice, separate, generate for sfx and music, voice convert), and the groups the dispatch select uses — library and form sort models the same way on purpose. A trailing `other` bucket holds only the models valid for neither lane; a row one section runs but not the other belongs to that section, not to the bucket.
    4. The filter field. It narrows the item list only: it changes no state, sends nothing, and does not move the group counts.
    5. The model rows. A filled dot means that build is resident on this lane, a hollow one means it is not. The row carries the name; the hover carries the family, the quant, what the model is for, and how it handles a voice.
    6. `refresh` — re-read this lane's list from its endpoints.

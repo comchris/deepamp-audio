@@ -15,6 +15,7 @@ not authority for anything in this package.
 | *(beside the repository, not in it)* — the local-harness fact sheet | how this machine’s harness is installed and mounted: the profile, the link-installed bundles, the restart mechanics, the instruction-file discovery rule | nothing inside this package. Harness state is **read** (`plugin_manager`, the inspect providers), never carried — and a file about the harness is not a guide |
 | `README.md` | the plugin and its usage: what it is, the three doors into it, where each document lives. Its superseded form is **not** carried in the package; the dated card in `CHANGELOG.md` is the record of that change | what a person or a git host sees first. It carries no coding quick start (operator ruling 2026-11-08) and no explanation of its own pictures (operator ruling 2026-11-11). **It is the operator's file: a session proposes a change to it and the operator verifies it before it is written** (operator ruling 2026-11-26, `TODOS.md` part one item 115) |
 | `AGENTS.md` | the rules of the package — what the plugin does, what it refuses, the working rules, and the pointer to this map | the only guide, and the authority for how to act inside this package |
+| `docs/DOCUMENT_MAP.md` | this file — the map itself, the full home of what the guide's section 10 summarizes | which file is authoritative for what. It carries no rule: `AGENTS.md` stays the authority for how to act |
 | `CHANGELOG.md` | completed cards, newest first | what changed and what was measured, as history |
 | `docs/FACTS.md` | verified facts and dated measurements | a fact to cite instead of re-investigating — a dated line is a pointer to verify, not a current answer |
 | `docs/ENGINE_OPS.md` | the engine and node operation detail the agent guide points at — the package-load session, the model-list bound, the preset-control corollaries and its named exception | nothing. It carries no rule; `AGENTS.md` §5 is the authority for the rules those rows explain |
@@ -42,4 +43,8 @@ holds one shot per panel section plus the player-window hero, named by the rule 
 `manifest.json` naming where each frame came from, and README carries the hero and the section index. Working frames
 that were not chosen are in `scratch/shots_20261110_docs/`. The text of the eleven `DETAILS_*.md` guides was the half
 that round left open — the shots are their frames, not their content. All eleven carry it now, written 2026-11-14
-under the layout re-ruled that day (`CHANGELOG.md` T-858, T-859, T-861).
+under the layout re-ruled that day (`CHANGELOG.md` T-858, T-859, T-861). A second shot round on 2026-12-20 added
+the display-block variants to `v0.1.1/` — five clock faces and two visualizer strips with their manifest — under the
+operator's path ruling: a new version directory, the old kept, guides linking the new pictures. The section guides were
+brought to the faces built since the tag on 2026-12-22 (`CHANGELOG.md` T-1123); the full `v0.1.1/` re-shoot of the
+section frames is open work, filed on its tracker line.

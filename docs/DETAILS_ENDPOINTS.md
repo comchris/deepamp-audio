@@ -4,9 +4,11 @@ Endpoints is for the slots this plugin may place work on: what is registered, wh
 
 ![The Endpoints section of the DEEPAMP panel, endpoints loaded, shot from the running build](screenshots/v0.1.0/endpoints__endpoints_loaded__968x2030.png)
 
+The frame above shows the section before its current header and row display; the inventory below describes what is on the screen now.
+
 1. **What is on the screen, top to bottom.**
-   1. One block per lane. Each block opens with the slot in the Primary position, then the registered endpoints of that lane in registration order. Same lane, same rules, whatever order they were added in.
-   2. A row's own state: the host it is on, which API it serves, when it was last probed, how many models it listed and when that was read, and what the engine reports about itself.
+   1. One block per lane under a centered header — `TTS Lanes: in use: N avail: N reg: N`, red when the lane is full; a host that answers no slots prints only its registered count, and the header never disappears. Each block opens with the slot in the Primary position, then the registered endpoints of that lane in registration order. Same lane, same rules, whatever order they were added in.
+   2. A row's own face: a state light leads it after the slot label — green online, red offline, yellow disabled, amber unknown — then the host it is on, which API it serves, what the engine reports about itself, and ONE age line, `last read · build`: the most recent of the health and model reads, `not read` when neither has happened, amber once that ages past two minutes and blue while it is fresh. The model / package count sits on the package button. No row carries a lane tag — the section header names the lane — and the lanes dropdown inside a row editor or the add form reads `TTS and STT`.
    3. `check all` at the top of a block: probe that lane now — the primary and every registered endpoint, in one go.
    4. Per row: `enabled` / `disabled` puts it in or out of placement, `batch on` allows or refuses multi-part work there, `read now` gets both reads in one press, `edit url` opens an input and a Save in the row, `unload <name>` evicts one model from that engine now, `unload all` asks that engine to drop every model it is holding that is not mid-render, and `remove`.
    5. `set as primary` on a registered row: one call that moves that endpoint into the Primary slot and the previous one into its place.

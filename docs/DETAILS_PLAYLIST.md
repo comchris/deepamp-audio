@@ -12,7 +12,7 @@ Frames of the display block in its variants — each clock face idle, and the vi
    3. `auto play` — when a take this panel played reaches its end, play the next row in the order the lane made them.
    4. `crossfade` — fade at that handover instead of stopping one file and starting the next at full level. The length is a number in [DETAILS_SETTINGS.md](DETAILS_SETTINGS.md).
    5. `clear old` and `clear failed`.
-   6. `pause` on each lane: hold new jobs on the TTS lane, or on the STT lane.
+   6. `pause` on each lane: hold new jobs on the TTS lane, or on the STT lane. The lane's lamp shows its state — ready, busy, and paused in a steady red that matches the mic button; the blink stays reserved for off and busy motion, and the lamp's hover names what it claims.
    7. `upload` — a file this browser holds, written once into the plugin's store and listed as a row, so it can be replayed, transcribed, or used to make a voice.
 
 2. **Use it.** Press `▶` on a finished row to hear it. Press `↻` on a take you liked and its prompt is sitting in the generator field, ready for another run. Press `⇄` when you want that audio as another container and want the original row left alone.
