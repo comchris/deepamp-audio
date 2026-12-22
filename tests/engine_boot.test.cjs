@@ -398,12 +398,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       mid.status === 'running' && !mid.error, { st: mid.status, err: mid.error });
     ok('T-236 (a): the row says what it is waiting for (activity waiting_engine_boot, not waiting_busy)',
       mid.activity === 'waiting_engine_boot', mid.activity);
+    // T-1119 (2026-12-21): release() is one-shot — under matrix load the retry leg can park after
+    // it runs and wait forever; the hold registers synchronously with holdNext being spent, so
+    // wait for that before draining. Cap below raised to 1000 turns as margin; assertion untouched.
+    let guard1119 = 0;
+    while (c.holdNext > 0 && guard1119++ < 2000) await tick(5);
     c.release();
     // T-1117 contract change (2026-12-21): a fixed tick raced the completion-driven retry under
     // matrix load and caught the row mid-flight; wait for a terminal status instead — bounded,
     // same assertion, not weakened. Host timers are fast-compressed here, so it settles in turns.
     let after = await row(c, d.job_id);
-    for (let w = 0; w < 150 && after.status !== 'ok' && after.status !== 'error'; w++) {
+    for (let w = 0; w < 1000 && after.status !== 'ok' && after.status !== 'error'; w++) {
       await tick(10);
       after = await row(c, d.job_id);
     }
