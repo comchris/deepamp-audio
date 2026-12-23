@@ -1370,14 +1370,14 @@ async function walkOrderTiedStamps() {
     else body = { ok: true };
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(body); } });
   };
-  var audio727 = { src: '', plays: [], load: function () {}, play: function () { this.plays.push(this.src); return Promise.resolve(); } };
+  var playerEl727 = { src: '', plays: [], load: function () {}, play: function () { this.plays.push(this.src); return Promise.resolve(); } };
   var timer727 = makeTimer();
-  var shim727 = createRuntime({ makeHostNode: function (n) { return n.type === 'audio' ? audio727 : { tagName: n.type }; } });
+  var shim727 = createRuntime({ makeHostNode: function (n) { return n.type === 'audio' ? playerEl727 : { tagName: n.type }; } });
   var client727 = loadClient(shim727, { target: TARGET, fetch: fetch727, timer: timer727 });
   var comp727 = client727.apply();
   if (!comp727) throw new Error('T-827 panel did not register');
   function commit727() { const b = {}; shim727.render(comp727(), b); shim727.runEffects(); return b; }
-  var plays727 = function () { return 'played=' + JSON.stringify(audio727.plays) + ' play_job_asked=' + JSON.stringify(asked727); };
+  var plays727 = function () { return 'played=' + JSON.stringify(playerEl727.plays) + ' play_job_asked=' + JSON.stringify(asked727); };
 
   var bag727 = commit727();
   await flush();
@@ -1425,7 +1425,7 @@ async function walkOrderTiedStamps() {
   if (!next727 || !prev727) throw new Error('the transport controls are not in the rendered tree after the read started');
 
   check('T-827 fixture: the read dispatched three parts and the one being heard is the FIRST of them (ap-0711 and ap-0712 share one created millisecond, ap-0713 is one millisecond later)',
-    dispatches727 === 3 && audio727.plays[0] === '/deepamp/ap-0711', 'dispatches=' + dispatches727 + ' ' + plays727());
+    dispatches727 === 3 && playerEl727.plays[0] === '/deepamp/ap-0711', 'dispatches=' + dispatches727 + ' ' + plays727());
 
   // The observable is `play_job`, not what the panel plays. The read-aloud path never calls that verb (it plays the
   // takes its own dispatch returned), so a play_job request is the transport walk speaking, and only it.

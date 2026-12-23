@@ -28850,7 +28850,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   // pinned-twin test passes with it. The dedicated pins are shelved, not weakened: in-suite the
   // multi-context shapes answered a bodyless dispatch non-deterministically (scratch logs
   // t1102_host_run6..9), which is an isolation finding filed as TODOS item 309. Item 309 GATES any
-  // node declaring max_loaded_models > 1 — including Phase 2's dllama merge — until the shape is
+  // node declaring max_loaded_models > 1 — including Phase 2's dual-family merge — until the shape is
   // localized in a single-context probe and the pins are restored under their own dated note.
   // (Localized 2026-12-19, item 309: suite-timing artifact, four green instrumented runs; the
   // equivalence pin now lives in endpoint_exclusivity.test.cjs — its T-1102 equiv section.)
