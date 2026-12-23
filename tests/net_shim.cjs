@@ -243,6 +243,9 @@ function tasksRunAnswer(bag, info) {
 function tasksRunAnswerInner(bag, info) {
   var opts = bag.opts || {};
   var body = String(info.bodyText || '');
+  // T-1129: a transport headers-window rejection on a gen leg, injected so the classifier change is pinned
+  // against the live sentence shape rather than against a source regex alone.
+  if (opts.headersWindowErr) return { reject: 'fetch failed: Headers Timeout Error' };
   if (opts.sasrDiarPayload !== undefined && /"return_frame_probabilities":"true"/.test(body)) {
     bag.sasrDiarBodies.push(JSON.parse(body));
     if (opts.holdDiar) return heldAnswer(bag, { status: 200, body: JSON.stringify(opts.sasrDiarPayload) });

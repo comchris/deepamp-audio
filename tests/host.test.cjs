@@ -26307,6 +26307,46 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       })(), null);
   }
 
+  // ================= T-1129 (2026-12-23): a transport headers-window cut is named apart from the wedge family
+  // Measured the same night on the live lane: ap-1975 and ap-1977 each spent FOUR attempts at the transport's
+  // ~300 s headers window (perf log, four 'task' error records ~5.5 min apart per row), orphaning four live
+  // generations inside one model slot before the row ended in error and a brake fired. The classifier change
+  // names that sentence apart: no retry, no wedge streak, no brake — one call, an honest sentence, clean lane.
+  {
+    const MODELS729 = { object: 'list', data: [{ id: 'm729', task: 'gen' }] };
+    const perf729 = function (bag) {
+      return (bag.shellCalls || []).filter(function (c) { return /^printf %s '/.test(c); }).map(function (c) {
+        const m = /^printf %s '([\s\S]*)' >> /.exec(c);
+        if (!m) return null;
+        try { return JSON.parse(m[1].replace(/'\\''/g, "'")); } catch (e) { return null; }
+      }).filter(Boolean);
+    };
+    const evs729 = function (bag, ev) { return perf729(bag).filter(function (p) { return p.ev === ev; }); };
+    const mk729 = function (extra) {
+      const c729 = makeCtx(Object.assign({ fastTimers: true, modelsPayload: MODELS729, headersWindowErr: true }, extra || {}));
+      mod.apply(c729.ctx);
+      c729.api = c729.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+      return c729;
+    };
+    const W729 = mk729();
+    await tick(30);
+    const d729 = JSON.parse((await call(W729.api, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 'm729', text: 'a probe that outlives the headers window', options: { duration_seconds: 2 } })).body);
+    await tick(400);
+    const row729raw = JSON.parse((await call(W729.api, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d729.job_id), 'GET')).body);
+    const row729 = row729raw.job || row729raw;
+    const attempts729 = evs729(W729.bag, 'task').length;
+    ok('T-1129 (a): a call ended at the transport headers window is not retried — one request reached the engine and the row stopped there',
+      attempts729 === 1 && row729.status === 'error', { attempts: attempts729, status: row729.status });
+    ok('T-1129 (b): the row-s own sentence names whose window ended the call, so a reader spends nothing on it',
+      /transport-s headers window/.test(String(row729.error || '')) && /no retry was spent/.test(String(row729.error || '')),
+      { err: String(row729.error || '').slice(0, 200) });
+    const reg729 = JSON.parse((await call(W729.api, '/api/deepamp/endpoint_registry?fn=tts', 'GET')).body);
+    ok('T-1129 (c): it takes no brake and advances no wedge streak — the endpoint stays in play after a slow generation',
+      evs729(W729.bag, 'auto_pause').length === 0 && (reg729.primary || {}).enabled === true
+      && (reg729.primary || {}).held_by === '', { auto_pause: evs729(W729.bag, 'auto_pause').length, primary: reg729.primary });
+  }
+
   // ================= T-767 (2026-11-09): per-attempt flags belong to their own attempt, and a capacity refusal is named as one
   // The measurement that asked for this card is `ap-1310`, made at 18:2x Berlin by lowering `job_timeout_sec` to its
   // floor of 30 s and dispatching a 29.8 s separation that needs ~85 s. Attempt 1 met the engine's slot-load refusal
