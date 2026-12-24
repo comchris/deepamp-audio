@@ -149,7 +149,7 @@ answers — is read in the session that needs it, never copied here.
 | Route | Method | What it does |
 |---|---|---|
 | `endpoint_add` | POST only `{fn, url, …}` | Register a slot. Ids come from a global sequence and are never reused, so a number means only the entry it was given. Optional endpoint-row fields: backend, lanes, models_root, max_loaded_models, api_key. |
-| `endpoint_update` | POST only `{fn, id, …}` | Change an entry: url, route, enabled, batch_allowed, and the endpoint row — backend, lanes, models_root, max_loaded_models, api_key. The key is never logged and never answered back; the row says whether one is set. It answers the entry rather than "nothing to change". |
+| `endpoint_update` | POST only `{fn, id, …}` | Change an entry: url, route, enabled, batch_allowed, and the endpoint row — backend, lanes, models_root, max_loaded_models, api_key. For id "primary" the url and route move too — the same seam and guards as `set_endpoint`; the endpoint-row fields still refuse there. The key is never logged and never answered back; the row says whether one is set. It answers the entry rather than "nothing to change". |
 | `endpoint_remove` | POST only `{fn, id[, clear]}` | Remove an entry. |
 | `endpoint_pause` | POST only `{fn, id}` | **Disable** a slot - take it out of play; the old name of `endpoint_update {enabled:false}`. It takes no new work and rows already on it are not cut off. An endpoint switch, not the lane hold (`pause_fn`). |
 | `endpoint_resume` | POST only `{fn, id}` | **Enable** a slot again - put it back in play; the old name of `endpoint_update {enabled:true}`. The order stays "start the unit, then release the slot". An endpoint switch, not the lane resume (`resume_fn`). |

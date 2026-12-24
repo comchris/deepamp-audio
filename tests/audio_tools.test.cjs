@@ -242,8 +242,11 @@ function makeToolCtx(lane, agents) {
   // and not assumed; measured at the re-cut: 17 874 bytes.
   // T-1120 contract change (2026-12-22, operator's "1,2,3, do as recommended" on the source-import unification): the import kind on
   // audio_render raises the ceiling from 17 900 to 18 300 - counted here and not assumed; measured at the re-cut: 18 295 bytes.
-  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118 then T-1120, counted here): the model-facing text stays under the ceiling this card set for itself',
-    bytes715 + sectionBytes715 < 18300, { bytes: bytes715 + sectionBytes715 });
+  // T-1131 contract change (2026-12-24, operator's card answers on TODOS item 330: "a but usable for all endpoints ? why just primary?"
+  // + "Build now — uniform door"): the primary-s url/route move through endpoint_update and the audio_registry description names it -
+  // raises the ceiling from 18 300 to 18 400 - counted here and not assumed; measured at the re-cut: 18 379 bytes.
+  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118 then T-1120 then T-1131, counted here): the model-facing text stays under the ceiling this card set for itself',
+    bytes715 + sectionBytes715 < 18400, { bytes: bytes715 + sectionBytes715 });
 
   // ---- 5. every call goes to the verb the panel would use, marked as an agent call ----------
   console.log('--- T-715 e: the verbs a tool actually asks for ---');

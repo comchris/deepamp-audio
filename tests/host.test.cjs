@@ -11042,12 +11042,34 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-198: endpoint_pause answers the IDENTICAL key set for id "primary" and for a registry id',
       JSON.stringify(Object.keys(pPause).sort()) === JSON.stringify(Object.keys(p2RegPause).sort()),
       { primary: Object.keys(pPause).sort(), registry: Object.keys(p2RegPause).sort() });
-    const pBadUrl = await call(P2.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'primary', url: 'http://10.0.0.99:8963' });
-    ok('T-198: asking endpoint_update to move the primary url is a 400 naming set_endpoint (never a silent no-op)',
-      pBadUrl.code === 400 && /set_endpoint/.test(J(pBadUrl).error || ''), pBadUrl.code);
-    const pBadRoute = await call(P2.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'primary', route: 'tasks' });
-    ok('T-198: asking endpoint_update to move the primary route is the same 400 (no field is silently ignored)',
-      pBadRoute.code === 400 && /set_endpoint/.test(J(pBadRoute).error || ''), pBadRoute.code);
+    // T-198 CONTRACT, RE-EXPRESSED BY T-1131 (the check is KEPT, the expectation moved): asking
+    // endpoint_update to move the primary url used to be a 400 naming set_endpoint. The operator's
+    // uniform-door ruling ("a but usable for all endpoints ? why just primary?" / "Build now —
+    // uniform door") moved it: the address now rides the seam set_endpoint uses, so the same call
+    // MOVES the primary and reports it. What is kept is T-198's real check — no field is ever a
+    // silent no-op: a move answers with the move, a malformed value still 400s at the input gate.
+    const pUrlBefore = (await verb(P2, 'endpoint_models', { fn: 'tts', id: 'primary' })).endpoint.url;
+    const pMoveUrl = await verb(P2, 'endpoint_update', { fn: 'tts', id: 'primary', url: 'http://10.0.0.77:8963' });
+    ok('T-1131: endpoint_update id "primary" MOVES the primary url through the set_endpoint seam and reports it (was: 400 naming set_endpoint) (T-1131 contract change)',
+      pMoveUrl.ok === true && pMoveUrl.changed.indexOf('url') >= 0 && pMoveUrl.endpoint.url === 'http://10.0.0.77:8963', pMoveUrl);
+    const pSameUrl = await verb(P2, 'endpoint_update', { fn: 'tts', id: 'primary', url: 'http://10.0.0.77:8963' });
+    ok('T-1131: pressing the same primary url is asked-not-touched — the truth, changed:[] (never a silent no-op)',
+      pSameUrl.ok === true && Array.isArray(pSameUrl.changed) && pSameUrl.changed.length === 0 && pSameUrl.unchanged === true, pSameUrl);
+    const pMoveRoute = await verb(P2, 'endpoint_update', { fn: 'tts', id: 'primary', route: 'tasks' });
+    ok('T-1131: a route-only move changes the route and keeps the url (the same seam) (T-1131 contract change)',
+      pMoveRoute.ok === true && pMoveRoute.changed.indexOf('route') >= 0 && pMoveRoute.endpoint.route === 'tasks'
+      && pMoveRoute.endpoint.url === 'http://10.0.0.77:8963', pMoveRoute);
+    await verb(P2, 'endpoint_update', { fn: 'tts', id: 'primary', route: 'speech' });
+    const pDupUrl = await verb(P2, 'endpoint_update', { fn: 'tts', id: 'primary', url: 'http://10.0.0.20:8963' });
+    ok('T-1131: the primary refuses a url a registry entry already holds, naming the entry and promote (ONE URL IS ONE ENDPOINT rides the seam)',
+      pDupUrl.ok === false && /e-1/.test(pDupUrl.error || '') && /endpoint_promote/.test(pDupUrl.error || ''), pDupUrl);
+    const pBadUrlShape = await call(P2.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'primary', url: 'not a url' });
+    ok('T-1131: a malformed primary url is still a 400 at the input gate — the move is real, the field is never ignored (T-198 check kept)',
+      pBadUrlShape.code === 400, pBadUrlShape.code);
+    const pRowFields = await call(P2.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'primary', backend: 'audio.cpp' });
+    ok('T-1131: endpoint-row fields on the primary are STILL refused — the move covers url/route only (the check is kept)',
+      pRowFields.code === 400 && /registry entry/.test(J(pRowFields).error || ''), pRowFields.code);
+    await verb(P2, 'endpoint_update', { fn: 'tts', id: 'primary', url: pUrlBefore });
     const pBadFlag = await call(P2.api, '/api/deepamp/endpoint_update', 'POST', { fn: 'tts', id: 'primary', enabled: 'yes' });
     ok('T-198: a malformed flag on the primary is a 400 naming the field (same gate as a registry entry)',
       pBadFlag.code === 400 && /enabled/.test(J(pBadFlag).error || ''), pBadFlag.code);
