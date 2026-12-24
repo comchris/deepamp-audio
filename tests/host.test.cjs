@@ -25926,6 +25926,98 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     N614.bag.release(); F614.bag.release(); T614.bag.release();
   }
 
+  // ================= T-1130 (2026-12-23): a LOAD-leg capacity answer parks like every other wait ================
+  // ap-1989 measured: the load leg was refused "max_loaded_models=1 and every loaded model is busy",
+  // T-745 treated the failed load as not fatal, the run leg then answered "unknown model id" (the model
+  // never entered the engine's registered index), and the row died in 357 ms wearing a misleading sentence.
+  // The fix: the same slot-wedged family parks wherever it arrives — hold remembered, row re-queued with
+  // its count, the pump's own T-763 gate re-parking it with the key and the word. (item 328)
+  {
+    const MODELS1130 = { data: [{ id: 'm1130', family: 'unknown_t1130_family', task: 'tts', mode: 'offline', path: '/mnt/llama/m1130.gguf', loaded: false }] };
+    const BUSY1130 = { __status: 503, body: { error: { message: "cannot load model 'm1130': max_loaded_models=1 and every loaded model is busy; retry later", type: 'server_error' } } };
+    const PLAINFAIL1130 = { __status: 500, body: { error: { message: "model path does not exist: /mnt/llama/m1130.gguf" } } };
+    const perf1130 = function (bag) {
+      return (bag.shellCalls || []).map(function (c) {
+        const m = /^printf %s '(\{[\s\S]*?\})\s*' >>/.exec(String(c));
+        if (!m) return null;
+        try { return JSON.parse(m[1].replace(/'\\''/g, "'")); } catch (e) { return null; }
+      }).filter(Boolean);
+    };
+    const evs1130 = function (bag, ev) { return perf1130(bag).filter(function (p) { return p.ev === ev; }); };
+    const speech1130 = function (bag) { return (bag.shellCalls || []).filter(function (c) { return /audio\/speech/.test(c); }); };
+    const loads1130 = function (bag) { return legRecords(bag, /\/v1\/models\/load/); };
+    const mk1130 = function (loadVal) {
+      const m = makeCtx({ fastTimers: true, healthOk: true, modelsPayload: MODELS1130,
+        loadAnswer745: function () { return loadVal; } });
+      mod.apply(m.ctx);
+      return { bag: m.bag, api: m.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler };
+    };
+    const disp1130 = async function (api, text) {
+      return JSON.parse((await call(api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', text: text, model: 'm1130' })).body);
+    };
+    const row1130 = async function (api, id) { return JSON.parse((await call(api, '/api/deepamp/job_status/' + id, 'GET')).body); };
+    const reg1130 = async function (api) { return JSON.parse((await call(api, '/api/deepamp/endpoint_registry?fn=tts', 'GET')).body); };
+
+    // (a) THE CASE ap-1989 DIED ON: the load leg's capacity answer returns the row to the queue instead of
+    //     walking it into a run that cannot name the model.
+    const A1130 = mk1130(BUSY1130);
+    const a1 = await disp1130(A1130.api, 'the take a busy slot refused at the load leg');
+    await tick(700);
+    const a1row = await row1130(A1130.api, a1.job_id);
+    ok('T-1130 (a): a load-leg capacity refusal returns the row to the queue instead of failing it with an unknown-model sentence',
+      a1row.status === 'queued' && !a1row.error && !/unknown model id/.test(JSON.stringify(a1row)),
+      { status: a1row.status, error: String(a1row.error || '').slice(0, 90) });
+    ok('T-1130 (a): the wait names the ENGINE as the holder and quotes its own sentence, and carries the slot word beside it',
+      !!(a1row.endpoint_slot_wait && a1row.endpoint_slot_wait.engine_hold)
+        && /every loaded model is busy/.test(String(a1row.endpoint_slot_wait.engine_hold))
+        && !a1row.endpoint_slot_wait.job_id && a1row.park_reason === 'slot',
+      a1row.endpoint_slot_wait || { note: 'no slot wait on the row' });
+    ok('T-1130 (a): no run request was ever issued — the misleading unknown-model sentence has nothing to come from',
+      speech1130(A1130.bag).length === 0, { speech_calls: speech1130(A1130.bag).length });
+    ok('T-1130 (a): the park is recorded once with its bound, and the row reports its count',
+      evs1130(A1130.bag, 'load_slot_park').length === 1
+        && evs1130(A1130.bag, 'load_slot_park')[0].park === 1
+        && evs1130(A1130.bag, 'load_slot_park')[0].max === 3
+        && a1row.capacity_parks === 1 && a1row.capacity_park_exhausted === undefined,
+      { events: evs1130(A1130.bag, 'load_slot_park').length, parks: a1row.capacity_parks });
+    const aPrimary = ((await reg1130(A1130.api)).primary) || {};
+    ok('T-1130 (a): the refusal spends no brake and pauses nothing — a busy machine is not a stopped queue',
+      aPrimary.enabled !== false && String(aPrimary.held_by || '') === '' && evs1130(A1130.bag, 'auto_pause').length === 0,
+      { enabled: aPrimary.enabled, held_by: aPrimary.held_by });
+
+    // (b) The hold is remembered: the NEXT row inside the guard window parks on it without paying a second
+    //     load refusal — one engine call, two parked rows.
+    const a2 = await disp1130(A1130.api, 'a second take meeting the same held slot');
+    await tick(700);
+    const a2row = await row1130(A1130.api, a2.job_id);
+    // The second row's wait names the row it stands behind, not the engine — the head row of the lane
+    // carries the engine's own sentence; a deeper row names its predecessor (T-763(b) / T-231 GUARD 1).
+    // Neither row is sent to the engine to find out: no load refusal re-paid, no run request burned.
+    const bSpeechAfter = speech1130(A1130.bag).length;
+    ok('T-1130 (b): the second row parks behind the held slot without re-paying a load refusal or burning a request finding out',
+      a2row.status === 'queued' && loads1130(A1130.bag).length === 1
+        && evs1130(A1130.bag, 'load_slot_park').length === 1
+        && bSpeechAfter === 0
+        && !!(a2row.endpoint_slot_wait)
+        && !!(a2row.endpoint_slot_wait.engine_hold || a2row.endpoint_slot_wait.job_id === a1.job_id),
+      { status: a2row.status, load_calls: loads1130(A1130.bag).length, parks: evs1130(A1130.bag, 'load_slot_park').length,
+        park_reason: a2row.park_reason, slot_wait_obj: a2row.endpoint_slot_wait, speech_calls: bSpeechAfter });
+
+    // (c) T-745 preserved: a load failure OUTSIDE the slot-wedged family still proceeds — the row walks to
+    //     the run leg and completes; nothing parks.
+    const C1130 = mk1130(PLAINFAIL1130);
+    const c1 = await disp1130(C1130.api, 'the take a plain load failure walks through');
+    let c1row = null;
+    for (let i = 0; i < 40; i++) {
+      c1row = await row1130(C1130.api, c1.job_id);
+      if (c1row.status === 'ok' || c1row.status === 'error' || c1row.status === 'cancelled') break;
+      await tick(50);
+    }
+    ok('T-1130 (c): a non-capacity load failure still follows T-745 — the row proceeds and completes, parked nowhere',
+      !!c1row && c1row.status === 'ok' && evs1130(C1130.bag, 'load_slot_park').length === 0,
+      { status: c1row && c1row.status, load_parks: evs1130(C1130.bag, 'load_slot_park').length });
+  }
+
   // ================= T-763 (2026-11-09): a capacity refusal PARKS the row and spends no brake ================
   // The operator's ruling is recorded on `docs/FACTS.md` "The engine-slot park". The question put to them was what a capacity
   // refusal should cost the lane, and the answer chosen was "No: park and retry, do not count it" — not a strike, not

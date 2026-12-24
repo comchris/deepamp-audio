@@ -354,6 +354,13 @@ function modelOpAnswer(bag) {
   if (opts.loadAnswer745) {
     var a = opts.loadAnswer745();
     if (a === 'forbid745') return { status: 403, body: JSON.stringify({ error: 'Dynamic model management is disabled on this server' }) };
+    // T-1130 fixture extension: an object carrying __status answers with that status and body — the load-leg
+    // failure answers a pin needs (a capacity sentence at 503, a non-capacity refusal at 500). The old shapes
+    // are untouched: 'forbid745' still answers 403, a plain object still answers 200.
+    if (a && typeof a === 'object' && a.__status) {
+      var b1130 = a.body !== undefined ? a.body : a;
+      return { status: a.__status, body: JSON.stringify(b1130) };
+    }
     if (a && typeof a === 'object') return { status: 200, body: JSON.stringify(a) };
   }
   return { status: 200, body: '{}' };
