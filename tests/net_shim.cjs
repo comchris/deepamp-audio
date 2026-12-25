@@ -39,6 +39,15 @@ function readerOf(init) {
   } catch (e) { return ''; }
 }
 
+// T-1133: the window a leg's dispatcher carries, read off the plain field production tags it with; null when
+// the leg rides the stock transport defaults.
+function windowMsOf(init) {
+  try {
+    var d = init && init.dispatcher;
+    return d && typeof d.windowMs === 'number' ? d.windowMs : null;
+  } catch (e) { return null; }
+}
+
 function parseUrl(url) {
   var s = String(url);
   var qi = s.indexOf('?');
@@ -458,7 +467,7 @@ function record(bag, info) {
   if (!bag.netReads) bag.netReads = [];
   bag.netReads.push({ url: info.url, reader: info.reader, route: info.route,
     method: info.method || 'GET', bodyText: info.bodyText || '', source: info.source || '',
-    formFields: formFieldsOf(info.init) });
+    formFields: formFieldsOf(info.init), windowMs: windowMsOf(info.init) });
   if ((info.route === 'capPage' || info.route === 'capRoot')) {
     if (!bag.capabilityCalls) bag.capabilityCalls = [];
     bag.capabilityCalls.push(info.url);

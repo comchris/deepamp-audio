@@ -26494,6 +26494,36 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       && (reg729.primary || {}).held_by === '', { auto_pause: evs729(W729.bag, 'auto_pause').length, primary: reg729.primary });
   }
 
+  // ================= T-1133 (2026-12-25): an engine leg outliving the transport's stock window carries its own at the wall it armed
+  // Measured on the live lane: ap-2127 and ap-2128 — the same 60 s generation ask — each ended at undici's default
+  // ~300 s headers window (elapsed_gen 300792 / 300799 ms) while the plugin's own wall (job_timeout_sec) was still
+  // pending, and no take was delivered. netExec now passes a per-call dispatcher at the leg's own wall for legs
+  // asking beyond the stock window; short legs keep the defaults. The shim records what it reads back off the agent.
+  {
+    const MODELS1133 = { object: 'list', data: [{ id: 'm1133', task: 'gen' }] };
+    const c1133 = makeCtx({ fastTimers: true, modelsPayload: MODELS1133 });
+    mod.apply(c1133.ctx);
+    const api1133 = c1133.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    await call(api1133, '/api/deepamp/get_models?fn=tts', 'GET');
+    const d1133 = JSON.parse((await call(api1133, '/api/deepamp/dispatch_task', 'POST',
+      { task_kind: 'gen', model: 'm1133', text: 'a minute of trance', options: { duration_seconds: 60 } })).body);
+    await tick(400);
+    const reads1133 = c1133.bag.netReads || [];
+    const genLeg1133 = reads1133.filter(function (x) { return /\/v1\/tasks\/run/.test(String(x.url)); }).pop();
+    ok('T-1133 (a): a generation leg asking beyond the transport stock window carries a dispatcher at the wall it armed — the row-s own job_timeout number',
+      !!genLeg1133 && genLeg1133.windowMs === 3600000,
+      { route: genLeg1133 && genLeg1133.route, windowMs: genLeg1133 && genLeg1133.windowMs });
+    const shortLeg1133 = reads1133.filter(function (x) { return x.route === 'models' || x.reader === 'cap-page' || x.route === 'health'; })[0];
+    ok('T-1133 (b): legs at or below the stock window keep the transport defaults — no dispatcher rides them',
+      !!shortLeg1133 && shortLeg1133.windowMs === null,
+      { route: shortLeg1133 && shortLeg1133.route, reader: shortLeg1133 && shortLeg1133.reader, windowMs: shortLeg1133 && shortLeg1133.windowMs });
+    const row1133raw = JSON.parse((await call(api1133, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d1133.job_id), 'GET')).body);
+    const row1133 = row1133raw.job || row1133raw;
+    ok('T-1133 (c): the widened window changes no outcome on a leg that answers inside it — the row completes as before',
+      row1133.status === 'ok', { status: row1133.status, err: String(row1133.error || '').slice(0, 120) });
+  }
+
   // ================= T-767 (2026-11-09): per-attempt flags belong to their own attempt, and a capacity refusal is named as one
   // The measurement that asked for this card is `ap-1310`, made at 18:2x Berlin by lowering `job_timeout_sec` to its
   // floor of 30 s and dispatching a 29.8 s separation that needs ~85 s. Attempt 1 met the engine's slot-load refusal

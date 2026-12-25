@@ -9,11 +9,14 @@ importers:
   .:
     dependencies:
       '@deepseek-ai/cordis':
-        specifier: ~4.1.0
+        specifier: ^4.1.0
         version: 4.1.0
       '@deepseek-ai/schemastery':
-        specifier: ~3.19.0
+        specifier: ^3.19.0
         version: 3.19.0
+      undici:
+        specifier: ^8.14.1
+        version: 8.14.1
 
 packages:
 
@@ -38,6 +41,10 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
+    engines: {node: '>=22.19.0'}
+
 snapshots:
 
   '@deepseek-ai/cordis@4.1.0':
@@ -53,3 +60,5 @@ snapshots:
       '@standard-schema/spec': 1.1.0
 
   '@standard-schema/spec@1.1.0': {}
+
+  undici@8.14.1: {}
