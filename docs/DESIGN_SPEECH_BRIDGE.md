@@ -1,6 +1,6 @@
 # DSH speech-seam bridge — implementation design
 
-**Version target: v0.1.2, first-step extension.** Status: design FILED 2026-12-24 from the operator discussion; nothing built. The rulings and their dates live in `TODOS.md` part one item 332 (the local half — this tracked file carries the design, not the ruling words). A building session reads this file first, then item 332 for the open items, then `AGENTS.md` §5 items 1/7/8/14/15/19 and §8/§9 as always.
+**Version target: DELAYED past v0.1.2 at the operator's word 2026-12-25 ("no, delay for next version") — builds in the version after the current targets, when the operator says go.** Status: design FILED 2026-12-24, decisions complete (§14), nothing built. The rulings and their dates live in `TODOS.md` part one item 332 (the local half — this tracked file carries the design, not the ruling words). A building session reads this file first, then item 332 for the open items, then `AGENTS.md` §5 items 1/7/8/14/15/19 and §8/§9 as always.
 
 ## 1. Purpose and scope
 
@@ -32,7 +32,7 @@ Packages: `@deepseek-ai/dsh-text-to-speech` and `@deepseek-ai/dsh-speech-to-text
 A third row in `cordis.patch.yml`, beside `deepamp-host` and `tool-deepamp-audio`:
 
 - Row id `deepamp-speech-bridge`, loading a new host-half module (e.g. `lib/speech-bridge.js`) via a package export, `inject: ['textToSpeech', 'speechToText']` (register per seam only when that service is present — a lane whose seam is not composed stays dark without parking the other).
-- The row's presence IS the enablement decision (house precedent: patch rows are the operator saying what runs with); no separate `enabled` key. Default posture until the test round (§11) decides otherwise: **the row ships but its providers register only when both seams answer**, and the fallback models in Config are required for registration to succeed — an unconfigured bridge registers nothing and says so in the boot audit.
+- The row's presence IS the enablement decision (house precedent: patch rows are the operator saying what runs with); no separate `enabled` key. Default posture until the test round (§11) decides otherwise: **the row ships but its providers register only when both seams answer**, and the fallback models in Config are required for registration to succeed — an unconfigured bridge registers nothing and says so in the boot audit. Clarified 2026-12-25 at the operator's question ("should it be a 3rd bundle to set/enable as options?"): **a row, not a separate bundle** — the bridge dispatches through this package's host lane, so a separate bundle would hard-depend on it anyway while needing a public surface for every shared part; and "no separate `enabled` key" means the BUNDLE ships no on/off Config field — the composition layer is the switch: once shipped, the row appears in the plugin manager beside `deepamp-host` and `tool-deepamp-audio` as its own toggleable entry (the mechanism that already keeps `speech-to-text-deepseek` off in this profile). Optionality is therefore threefold: row toggle, seam-presence gate, Config-naming gate.
 - Config fields (validated at registration, named in the boot audit per §6 of AGENTS):
 
 | Field | Type | Default | What it is |

@@ -72,7 +72,7 @@ open instead of reading a file it does not have — the same shape as item 1 of 
    `MODEL_PROVENANCE.md`, `MODELS_TEST_MATRIX.csv`, `FACTS.md`), the section guides (`DETAILS_*.md`, each with its own
    full-resolution screenshot and its guide text), the three prompt files (`PROMPT_DOC_UPDATE.md`,
    `PROMPT_CODING.md`, `PROMPT_FIRST_SETUP.md`), the forward-looking design documents (`DESIGN_SPEECH_BRIDGE.md` —
-   the v0.1.2 first-step speech-seam bridge; a design document carries what a future build implements, and the rulings
+   the speech-seam bridge (build delayed past v0.1.2 at the operator's word, 2026-12-25); a design document carries what a future build implements, and the rulings
    it implements stay in the tracker), and `docs/screenshots/`. The superseded form of the landing page is
    **not** carried in the package — `CHANGELOG.md` is the record of that change. A guide names only what the package
    actually ships: a pointer to a file that is not there sends an installing session to a dead end.
