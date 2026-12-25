@@ -195,6 +195,10 @@ function censusAnswer641(opts, urlStr) {
         version_state: 'up_to_date', state: 'ok', package: { family: 'installme_asr', root: '/suite/models/Wide' + w967 + '-GGUF', files: [] },
         load_target: { model_path: '' } });
     }
+    if (opts.unusedPkgSeed1132) {
+      rows967.push({ id: 'unused_pkg', installed: true, size_bytes: 1024, version_state: 'up_to_date', state: 'ok',
+        package: { family: 'installme_asr', root: '/suite/models/Unused-GGUF', files: [] }, load_target: { model_path: '' } });
+    }
     return { status: 200, body: JSON.stringify({ state: 'complete', message: 'Package sizes are ready', data: rows967 }) };
   }
   if (opts.audit) {
@@ -3381,13 +3385,42 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     sib961 >= 1,
     { sibling_census_reads: sib961 });
 
-  const plain961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'free_pkg' })).body);
-  ok('T-961: a package nothing holds is removed with no force and no fuss',
-    plain961.ok === true && !plain961.forced,
-    { out: plain961 });
+  // T-961 CONTRACT CHANGE RE-CUT BY T-1132 (the check is KEPT, the expectation moved): free_pkg carries a
+  // configured-but-not-resident model row, and the in-use bar covers that now — operator's ruling words:
+  // "model_remove guard extension (item 69's finding): the plugin-side configured/loaded refusal - build it now".
+  // The clean-removal case moves to a package that truly holds nothing: the C1132 fixture below seeds one.
+  const refuseCfg961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'free_pkg' })).body);
+  ok('T-1132: a removal is refused while that unit reports the package-s model configured but not resident — the dangling row is named (T-961 clean-removal pin re-cut)',
+    refuseCfg961.ok === false && (refuseCfg961.configured_models || []).join(',') === 'free_model'
+    && /configured but not resident/.test(refuseCfg961.error || '') && /force:true/.test(refuseCfg961.error || '')
+    && legRecords(C961.bag, /models\/delete/).length === 1,
+    { error: (refuseCfg961.error || '').slice(0, 140), asks: legRecords(C961.bag, /models\/delete/).length });
+  const forcedFree961 = JSON.parse((await call(api961, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'free_pkg', force: true })).body);
+  ok('T-1132: force:true removes a configured-but-not-resident package too, and the answer names what it overrode',
+    forcedFree961.ok === true && forcedFree961.forced === true && (forcedFree961.removed_while_configured || []).join(',') === 'free_model'
+    && legRecords(C961.bag, /models\/delete/).length === 2,
+    { out: { ok: forcedFree961.ok, forced: forcedFree961.forced, cfg: forcedFree961.removed_while_configured } });
   ok('T-961: the removal is a model operation on the machine line, so a removal asked while one is running waits rather than racing',
     legRecords(C961.bag, /models\/delete/).length === 2,
     { asks: legRecords(C961.bag, /models\/delete/).length });
+
+  // T-1132: the clean-removal case the re-cut above moved here — a package the unit-s census installs and no
+  // engine model row names is removed with no force and no fuss, exactly as T-961 always said.
+  const C1132 = makeCtx({ fastTimers: true, healthOk: true, installSeed953: true, modelOpSeed961: true, unusedPkgSeed1132: true,
+    modelsPayload: { object: 'list', data: [
+      { id: 'holdme_model', family: 'installme_asr', loaded: true, configured: true, path: '/suite/models/Holdme-GGUF/holdme-q8_0.gguf' },
+    ] } });
+  mod.apply(C1132.ctx);
+  await tick(30);
+  const api1132 = apiOf953(C1132);
+  const clean1132 = JSON.parse((await call(api1132, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'unused_pkg' })).body);
+  ok('T-1132: a package nothing holds — census installs it, no engine model row names it — is removed with no force and no fuss (the T-961 case, kept)',
+    clean1132.ok === true && !clean1132.forced && clean1132.removed_while_configured === undefined && clean1132.loaded_models === undefined,
+    { out: clean1132 });
+  const cfg1132 = JSON.parse((await call(api1132, '/api/deepamp/model_remove', 'POST', { fn: 'tts', package_id: 'holdme_pkg' })).body);
+  ok('T-1132: a loaded model still refuses first — the loaded word leads and the configured list stays empty for it',
+    cfg1132.ok === false && (cfg1132.loaded_models || []).join(',') === 'holdme_model' && (cfg1132.configured_models || []).length === 0,
+    { error: (cfg1132.error || '').slice(0, 120) });
 
   const C953C = makeCtx({ fastTimers: true, modelsPayload: MODELS870, audit: true, healthOk: true, sessSpecSeed952: true, installSeed953: true, healthNoUi953: true });
   mod.apply(C953C.ctx);

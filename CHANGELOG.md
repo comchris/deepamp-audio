@@ -220,6 +220,16 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## The removal door refuses a package whose model row would dangle, not only one whose model is loaded (T-1132) (2026-12-25 — operator's words verbatim on the question card: "model_remove guard extension (item 69's finding): the plugin-side configured/loaded refusal - build it now")
+
+Item 69's source dive recorded two upstream candidates (no configured/loaded guard in the engine's chain; silent file-level failures). The plugin-side half is this card. A fuller read of T-961's handler corrected the finding's wording first: the in-use bar already refused LOADED models and RUNNING rows — "guarded HERE" was true. What was missing was the third state: a package whose model row exists on the unit but is not resident (configured, loaded:false). Removing such a package takes the files from under a config row that still names it — a dangling model on that unit, discovered at the next load or restart.
+
+**What changed.** The guard in `modelRemove961` now computes three sets from the two reads it already made (the census and the engine's own model list): loaded, configured-but-not-resident, running rows — and refuses when any is non-empty unless `force:true`. The refusal names which models fall in which set ("configured but not resident: <ids> (its model row would dangle)"). A forced removal keeps the existing escape-hatch shape; the row note now names all three parts, and the answer carries `removed_while_configured` beside `removed_while_loaded`. An empty model list stays permissive exactly as before — unknown is not a refusal (§5 item 9).
+
+**Before → after.** Before: `model_remove` on a configured-but-not-resident package removed its files with no word (pinned by T-961's "a package nothing holds" — that pin's fixture package carried a configured row, so the clean case moves to a package that truly holds nothing, seeded additively in the census fixture). After: the same call refuses naming the model and the force escape; force removes it with the marker. Five pins carry the shape — two re-cut or relocated from T-961 with dated notes, three new (§8 item 5); the loaded refusal, the census refusal and the machine-line pin are untouched and still green.
+
+**State: BUILT 2026-12-25 — host suite 3058 pass / 0 fail (four T-1132 pins + the re-cut machine-line pin); full matrix 0 fail across every suite. Host-side — goes live at the harness restart press.**
+
 ## The agent tools move a primary endpoint's address through the same door as every other endpoint (T-1131) (2026-12-24 — operator's card answers on TODOS item 330, verbatim: "a but usable for all endpoints ? why just primary?" and "Build now — uniform door")
 
 The gap item 330 carried: the agent tools had no door for a primary endpoint's url/route — `set_endpoint` is verb-only, and the audio7 merge of 2026-12-23 worked around it with three non-atomic registry mutations (add → promote → remove). Non-primary slots already move via `endpoint_update`; the primary id was the hole — a 400 naming set_endpoint, pinned by T-198's two assertions.
