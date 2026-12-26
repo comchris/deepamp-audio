@@ -117,6 +117,11 @@ function makeCtx(opts) {
         bag.fsMap[t.targetKey] = content;
         return { operation: 'update', version: 'v', before: null, after: content };
       },
+      // T-1135: the speech leg lands its render through this door now — store the bytes where every reader looks.
+      writeBytes: async function (t, data) {
+        bag.fsMap[t.targetKey] = Buffer.from(data);
+        return { operation: 'create', version: 'v' };
+      },
     },
     web: {
       fetch: async function (req) { bag.fetchCalls.push(req.url); return { statusCode: 200, body: { content: '{}' } }; },
@@ -977,10 +982,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       await tick(250);
       return row(c, d.job_id);
     };
+    // T-1135 contract change: the render record is the fetch seam's request now — the body rides the record's
+    // bodyText, and the shell list no longer carries a speech command. Same claim, same read shape.
     const pathSent245 = function (c) {
-      const sp = c.specs.filter(function (s) { return /\/v1\/audio\/speech/.test(s.command); }).pop();
+      const sp = (c.netReads || []).filter(function (x) { return /\/v1\/audio\/speech/.test(String(x.url || '')); }).pop();
       let b = {};
-      try { b = JSON.parse(String((sp && sp.stdin) || '{}')); } catch (e) { b = {}; }
+      try { b = JSON.parse(String((sp && sp.bodyText) || '{}')); } catch (e) { b = {}; }
       if (b.voice_ref && typeof b.voice_ref === 'object' && b.voice_ref.path) return String(b.voice_ref.path);
       if (b.options && b.options.voice_samples) return String(b.options.voice_samples);
       return '';
@@ -1090,14 +1097,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       await tick(400);
       return row(c, d.job_id);
     };
+    // T-1135 contract change: request records are the fetch seam's now — same claim, same index semantics.
     const slots253 = function (c, idx) {
-      const sps = c.specs.filter(function (s) { return /\/v1\/audio\/speech/.test(s.command); });
+      const sps = (c.netReads || []).filter(function (x) { return /\/v1\/audio\/speech/.test(String(x.url || '')); });
       const sp = idx === undefined ? sps.pop() : sps[idx];
       let b = {};
-      try { b = JSON.parse(String((sp && sp.stdin) || '{}')); } catch (e) { b = {}; }
+      try { b = JSON.parse(String((sp && sp.bodyText) || '{}')); } catch (e) { b = {}; }
       return String((b.options && b.options.voice_samples) || '').split(',');
     };
-    const renders253 = function (c) { return c.specs.filter(function (s) { return /\/v1\/audio\/speech/.test(s.command); }).length; };
+    // T-1135 contract change: counted off the fetch seam's records now — same claim.
+    const renders253 = function (c) { return (c.netReads || []).filter(function (x) { return /\/v1\/audio\/speech/.test(String(x.url || '')); }).length; };
     const ev253 = function (c, ev) { return c.shellCalls.filter(function (x) { return x.indexOf('"ev":"' + ev + '"') >= 0; }); };
     const dirOf253 = function (p) { const i = String(p).lastIndexOf('/'); return i > 0 ? String(p).slice(0, i) : ''; };
 

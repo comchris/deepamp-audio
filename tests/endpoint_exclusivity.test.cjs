@@ -101,6 +101,11 @@ function makeCtx(opts) {
         bag.fsMap[t.targetKey] = content;
         return { operation: 'update', version: 'v', before: null, after: content };
       },
+      // T-1135: the speech leg lands its render through this door now — store the bytes where every reader looks.
+      writeBytes: async function (t, data) {
+        bag.fsMap[t.targetKey] = Buffer.from(data);
+        return { operation: 'create', version: 'v' };
+      },
     },
     web: {
       fetch: async function (req) {

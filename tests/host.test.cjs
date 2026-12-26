@@ -468,6 +468,16 @@ function makeCtx(opts) {
         }
         return Buffer.from(bag.fsMap[t.targetKey]);
       },
+      // T-1135 seam: the speech leg landed through this door once the curl redirect left — the fake
+      // world stores the bytes where every reader looks, and records the call for the pins.
+      writeBytes: async function (t, data, expected, signal, policy) {
+        if (signal && signal.aborted === true) { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }
+        if (opts.fsWriteThrow) { const e = new Error('synthetic write failure'); e.code = 'EIO'; throw e; }
+        bag.fsMap[t.targetKey] = Buffer.from(data);
+        bag.writeCalls = bag.writeCalls || [];
+        bag.writeCalls.push({ path: t.targetKey, bytes: data && data.length ? data.length : 0, policy: policy || null });
+        return { operation: 'create', version: 'v1' };
+      },
       // T-300 U-8b seam: the real FsService has lstat (metadata only, undefined for an absent path)
       // and readByteRange (one byte window). log_tail reads a 3.7 MB log through those two, so the
       // stub has to answer them or the verb cannot be tested at all.
@@ -1229,6 +1239,8 @@ function makeCtx(opts) {
         // which this curl (-o <out>.part) lands inside the .part — the same route the live
         // 2026-10-07 gpu1 failure took. opts.enginePoison answers the same way for EVERY
         // staged path, which is how the retry is proven to stop after ONE re-stage.
+        // T-1135: this leg rides the fetch seam now — the shim's speechAnswer carries these knobs;
+        // the branch stays until a dead-branch cleanup pass retires it.
         if ((opts.engineSession || opts.engineSessionAt) && /\/v1\/audio\/speech/.test(spec.command)) {
           let esBody = {};
           try { esBody = JSON.parse(String(spec.stdin || '{}')); } catch (e) { esBody = {}; }
@@ -3591,7 +3603,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && /answer from engine, 70 model\(s\)/.test(String(dispOut875.error || '')),
     { error: String(dispOut875.error || '').slice(0, 260) });
   await tick(80);
-  const speechBefore875 = CTX875.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(String(c)); }).length;
+  // T-1135 contract change: the speech leg rides the fetch seam now - the count reads both seams so the claim stays real.
+  const speechCount875 = function (b) { return legRecords(b, /\/v1\/audio\/speech/).length; };
+  const speechBefore875 = speechCount875(CTX875.bag);
   const batchNoModel875 = J875(await call(api875, '/api/deepamp/dispatch_batch', 'POST', { fn: 'tts' }));
   ok('T-875: a batch that names no model is refused as what it is — a field the caller must supply, not a placement failure about a name this plugin carried (TODOS item 62; the operator-s ruling of 2026-11-16 was "No default: the caller names a model")',
     batchNoModel875.ok === false && /needs a model named/.test(String(batchNoModel875.error))
@@ -3607,7 +3621,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     && /voice_samples/.test(String(batchPinned875.error)),
     { error: String(batchPinned875.error || '').slice(0, 320) });
   const q875 = J875(await call(api875, '/api/deepamp/queue_status', 'GET'));
-  const speechAfter875 = CTX875.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(String(c)); }).length;
+  const speechAfter875 = speechCount875(CTX875.bag);
   ok('T-875: a refusal of this kind spends nothing — no row was created, the lane holds nothing, and no engine was asked between the two refusals',
     batchNoModel875.job_id === undefined && batchPinned875.job_id === undefined
     && ((q875.queues || {}).tts || {}).queued === 0 && speechAfter875 === speechBefore875,
@@ -3891,8 +3905,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   r = await call(api, '/api/deepamp/job_status/' + jobId, 'GET');
   js = JSON.parse(r.body);
   ok('job_status settles to ok', js.status === 'ok', r.body);
-  const dispCmd = A.bag.shellCalls.find(function (c) { return /audio\/speech|tasks\/run/.test(c); });
-  ok('dispatch command quotes URL as one argument', !!dispCmd && dispCmd.indexOf("'http://10.0.0.10:8963/v1/") > 0, dispCmd);
+  // T-1135 contract change: the speech leg has no shell command to quote - the request rides fetch with the URL
+  // as its single string argument, and the record carries it bare. The claim kept: the dispatch reached exactly
+  // one whole addressable URL at the endpoint it was placed on.
+  const dispRec = legRecords(A.bag, /audio\/speech|tasks\/run/).pop();
+  ok('dispatch request carries the endpoint URL whole (T-1135: one fetch argument, not a shell word)',
+    !!dispRec && String(dispRec.command).indexOf('http://10.0.0.10:8963/v1/') >= 0, dispRec && dispRec.command);
 
   r = await call(audio, '/deepamp/' + jobId, 'GET');
   ok('GET /deepamp/<id> -> audio/wav', r.code === 200 && r.headers['Content-Type'] === 'audio/wav', r.headers);
@@ -4060,13 +4078,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('get_models?fn=stt keeps asr + diar (+untagged)',
     idsStt.join(',') === 'qwen3_asr,sortformer_diar,legacy_model', idsStt);
 
-  // speech route: curl -o writes the WAV directly
+  // T-1135 contract change (operator ruling 2026-12-26, item 318's card answer: "migrate to writeBytes"):
+  // the speech dispatch is read off the fetch seam's record now — the claims hold, only the recording seam moved.
   await call(apiE, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.10:8963', route: 'speech' });
   await call(apiE, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'omnivoice', text: 'fence test', voice: 'voice1' });
   await tick(150);
-  const speechSpec = E.bag.specs.find(function (s) { return /audio\/speech/.test(s.command) && / -o /.test(s.command); });
-  ok('speech dispatch curl -o spec carries write policy rooted at the output dir',
-    !!speechSpec && polOk(speechSpec.sandboxPolicy, POL_TTS), speechSpec && speechSpec.sandboxPolicy);
+  const speechNet = (E.bag.netReads || []).filter(function (nr) { return nr.route === 'speech'; }).pop();
+  // T-1135 contract change: the write policy rides the fs byte-door call now - netExec carries it to the WRITE, not
+  // to the transport, so the record's own .policy field reads null and the landing is what carries the fence.
+  // The claim kept: the dispatch's bytes are fenced at the output dir.
+  const wFence = (E.bag.writeCalls || []).filter(function (w) { return /\.wav$/.test(String(w.path || '')); }).pop();
+  ok('speech dispatch carries write policy rooted at the output dir',
+    !!wFence && polOk(wFence.policy, POL_TTS), wFence && wFence.policy);
 
   // T-912 (2026-11-23, from the operator-s first music row on a fresh install — cut at 600 094 ms while
   // `job_timeout_sec` said 3600 s — and their word on the direction, verbatim: "having to raise the value
@@ -4074,10 +4097,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // per call basis ?"). The engine request below must reach the transport with NO executor deadline and this
   // plugin-s own signal; a short call must keep the executor-s deadline exactly as before.
   ok('T-912: the engine request reaches the transport with onExpiry none plus this plugin-s own signal, while the boot mkdir keeps the executor-s deadline:',
-    !!speechSpec && speechSpec.onExpiry === 'none' && !!speechSpec.signal && Number(speechSpec.timeoutMs) >= 3600000
+    !!speechNet && speechNet.windowMs === 3600000 && speechNet.hasSignal === true
     && !!mkdirSpec && mkdirSpec.onExpiry !== 'none' && !mkdirSpec.signal,
-    { engine_on_expiry: speechSpec && speechSpec.onExpiry, engine_timeout_ms: speechSpec && speechSpec.timeoutMs,
-      engine_signal: !!(speechSpec && speechSpec.signal), mkdir_on_expiry: mkdirSpec && mkdirSpec.onExpiry });
+    // T-1135 contract change: a net leg carries no executor deadline at all — the plugin-s own wall rides
+    // as the dispatcher window and its own signal on the record; the mkdir half is unchanged shell.
+    { engine_window_ms: speechNet && speechNet.windowMs,
+      engine_signal: !!(speechNet && speechNet.hasSignal), mkdir_on_expiry: mkdirSpec && mkdirSpec.onExpiry });
 
   // tasks route: JSON body with base64 audio needs the raised stdout cap (default
   // executor cap is 64KB and truncates the body into "bad json"), and the decode
@@ -4121,7 +4146,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await call(apiE, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
   await call(apiE, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'ref test', voice: 'bijan_0048' });
   await tick(150);
-  const refSpec = E.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command) && / -o /.test(s.command); }).pop();
+  // T-1135 contract change: the render record is the fetch seam's request now; the `-o` predicate was a shell-only artifact.
+  const refSpec = legRecords(E.bag, /audio\/speech/).pop();
   let refBody = null; try { refBody = JSON.parse(refSpec.stdin); } catch (e) {}
   // T-972 CONTRACT CHANGE (2026-11-30, the operator's word: "remove if not needed - where is it - what is it ?").
   // This check used to pass off a real person's sentence shipped in a tracked source file as a fallback seed for a
@@ -4130,7 +4156,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   ok('known voice gets reference_text attached - from the registry, the only source since T-972',
     !!refBody && refBody.voice === 'bijan_0048' && /a fixture reference sentence/.test(refBody.reference_text || ''),
     refBody && Object.keys(refBody));
-  let oldBody = null; try { oldBody = JSON.parse(speechSpec.stdin); } catch (e) {}
+  // T-1135 contract change: the unknown-voice body is the fence-test leg's record now - the shell-era speechSpec
+  // read is gone with curl, and this line used to read a variable that no longer exists.
+  const fenceRec = legRecords(E.bag, /audio\/speech/).filter(function (r) { return /fence test/.test(String(r.stdin || '')); }).pop();
+  let oldBody = null; try { oldBody = JSON.parse(fenceRec.stdin); } catch (e) {}
   ok('T-972: no reference text ships in the source - the registry is the only source this file can read',
     !/VOICE_REF_TEXT/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8')),
     'VOICE_REF_TEXT present in lib/index.js');
@@ -4177,8 +4206,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('dispatch while paused -> queued + paused:true', dp.status === 'queued' && dp.paused === true, dp);
     await tick(80);
     let jsg = JSON.parse((await call(apiG, '/api/deepamp/job_status/' + dp.job_id, 'GET')).body);
-    const curlRan = G.bag.shellCalls.some(function (c) { return /audio\/speech/.test(c) && / -o /.test(c); });
-    ok('paused queue dispatches NOTHING (no curl)', jsg.status === 'queued' && !curlRan, { st: jsg.status, curlRan: curlRan });
+    // T-1135 contract change: "nothing dispatched" is read off the fetch seam's records now - the `-o` predicate was a shell-only artifact.
+    const curlRan = legRecords(G.bag, /audio\/speech/).length > 0;
+    ok('paused queue dispatches NOTHING (no speech request)', jsg.status === 'queued' && !curlRan, { st: jsg.status, curlRan: curlRan });
     await call(apiG, '/api/deepamp/resume_fn', 'POST', { fn: 'tts' });
     await tick(150);
     jsg = JSON.parse((await call(apiG, '/api/deepamp/job_status/' + dp.job_id, 'GET')).body);
@@ -4202,7 +4232,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const row = plh.items.find(function (j) { return j.id === 'ap-0005'; });
     ok('queued row survives restart with status queued', !!row && row.status === 'queued', row);
     ok('restored queued row carries position', !!row && row.position === 1, row && row.position);
-    ok('nothing dispatched at boot (no speech curl)', !H2.bag.shellCalls.some(function (c) { return /audio\/speech/.test(c); }), H2.bag.shellCalls.length);
+    ok('nothing dispatched at boot (no speech request) (T-1135: read off the fetch seam records, not the shell list)', legRecords(H2.bag, /audio\/speech/).length === 0, (H2.bag.netReads || []).length);
   }
   {
     // T-1053: install rows never count in the job numbers. They keep their playlist face and their one-at-a-time
@@ -4312,9 +4342,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('set_save_path -> ok, dir echoed', ss.ok === true && ss.tts_dir === '/tmp/ap_save_test', ss);
     const dj3 = JSON.parse((await call(apiJ, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm', text: 'custom dir' })).body);
     await tick(200);
-    const spec3 = J.bag.specs.filter(function (s) { return / -o '\/tmp\/ap_save_test\//.test(s.command); }).pop();
+    // T-1135 contract change: the landing is the fs byte-door call now - the write carries the path and the policy.
+    const spec3 = (J.bag.writeCalls || []).filter(function (w) { return String(w.path || '').indexOf('/tmp/ap_save_test/') === 0; }).pop();
     ok('dispatch writes into the custom save dir', !!spec3, '');
-    ok('custom-dir write policy rooted at that dir', !!spec3 && spec3.sandboxPolicy && spec3.sandboxPolicy.workspaceRoot === '/tmp/ap_save_test', spec3 && spec3.sandboxPolicy);
+    ok('custom-dir write policy rooted at that dir', !!spec3 && spec3.policy && spec3.policy.workspaceRoot === '/tmp/ap_save_test', spec3 && spec3.policy);
     const js3 = JSON.parse((await call(apiJ, '/api/deepamp/job_status/' + dj3.job_id, 'GET')).body);
     ok('custom-dir job reaches ok with new filename', js3.status === 'ok' && /^ap-\d+_m_custom-dir\.wav$/.test(js3.filename || ''), js3);
     // injection in dir rejected
@@ -4426,7 +4457,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(400);
   const bodyOf447 = function (txt) {
     let out = null;
-    CT.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+    legRecords(CT.bag, /audio\/speech/).forEach(function (s) {
       try { const o = JSON.parse(s.stdin); if (o && o.input === txt) out = o; } catch (e) { /* not a speech body */ }
     });
     return out;
@@ -4476,7 +4507,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   const rowCold1040 = JSON.parse((await call(apiT4, '/api/deepamp/job_status/' + dCold1040.job_id, 'GET')).body);
   const bodyCold1040 = (function () {
     let out = null;
-    CT4.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+    legRecords(CT4.bag, /audio\/speech/).forEach(function (s) {
       try { const o = JSON.parse(s.stdin); if (o && o.input === 'cold-cache clone') out = o; } catch (e) { /* not a speech body */ }
     });
     return out;
@@ -4519,9 +4550,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       (JSON.parse((await call(apiS, '/api/deepamp/server_status', 'GET')).body).tts.ok) === false);
   }
 
-  // ---- a failed render sweeps its own .part -------------------------------------
+  // ---- a failed render leaves nothing behind (T-1135: the atomic door) -----------
   {
-    const F = makeCtx({ failSpeech: true, fastTimers: true });
+    // T-1135 contract change: the knob family moved to the shim; {} is the no-body 5xx shape.
+    const F = makeCtx({ speechFail: {}, fastTimers: true });
     mod.apply(F.ctx);
     const apiF = F.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -4529,18 +4561,27 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(80);
     const fjs = JSON.parse((await call(apiF, '/api/deepamp/job_status/' + fj.job_id, 'GET')).body);
     ok('failed render -> error row', fjs.status === 'error', fjs.status);
-    ok('a 5xx with no body says so', /no error body/.test(fjs.error || ''), fjs.error);
-    ok('.part swept with a guarded rm', F.bag.shellCalls.some(function (c) { return /^rm -f '.*\.part'$/.test(c); }), F.bag.shellCalls.slice(-3));
+    // T-1135 contract change: the fetch seam names the engine's answer itself - a no-body 5xx reads "HTTP 500" on the
+    // row, where curl's socket sentence ("server returned no error body") described a redirect that no longer exists.
+    ok('a 5xx with no body says so', /HTTP 500/.test(fjs.error || ''), fjs.error);
+    // T-1135 contract change (item 318's card answer: "migrate to writeBytes"): the render lands through the fs byte
+    // door - atomic by contract, so no partial file ever existed and there is nothing to sweep. The claim kept: the
+    // failed render leaves no artifact behind at its output path.
+    ok('the failed render never landed bytes at its output path (atomic door)',
+      (F.bag.writeCalls || []).filter(function (w) { return /\.wav$/.test(String(w.path || '')); }).length === 0,
+      F.bag.writeCalls);
     const partKeys = Object.keys(F.bag.fsMap).filter(function (k) { return /\.part$/.test(k); });
     ok('no .part left behind', partKeys.length === 0, partKeys);
   }
 
   // ---- T-61 wedge guard: 2 fast failures auto-pause; resume clears the streak -----
   {
-    // Reproduces the 2026-09-17 incident shape: the remote answers every dispatch
-    // with a bare fast 5xx (failSpeech). After TWO of them the queue must stop
-    // (auto-paused, reason string set) and the backlog must NOT burn through.
-    const W = makeCtx({ failSpeech: true, fastTimers: true });
+    // Reproduces the 2026-09-17 incident shape: the remote answers every dispatch with a fast failure.
+    // T-1135 contract change: at the fetch seam the pair rule's evidence is wedge-family, and the connection shape
+    // is what reads that way now (a no-body 500 reads "HTTP 500", which no classifier claims as endpoint evidence).
+    // The claim kept: after TWO fast failures the queue must stop (auto-paused, reason string set) and the backlog
+    // must NOT burn through.
+    const W = makeCtx({ speechFail: { conn: true }, fastTimers: true });
     mod.apply(W.ctx);
     const apiW = W.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -4570,7 +4611,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   // --- T-1087 (2026-12-18): per-lane auto-pause switches, default ON ---------------------------
   {
-    const S = makeCtx({ failSpeech: true, fastTimers: true });
+    const S = makeCtx({ speechFail: {}, fastTimers: true }); // T-1135: the no-body 5xx shape moved to the shim's knob family.
     mod.apply(S.ctx);
     const apiS = S.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -4649,9 +4690,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-206 (a): the NEXT valid dispatch still runs and renders — the lane was never parked',
       a4row.status === 'ok' && qa6b.queues.tts.paused === false && qa6b.queues.tts.auto_paused === '',
       { status: a4row.status, error: a4row.error, q: qa6b.queues.tts });
-    ok('T-206 (a): the healthy render really reached the engine after the three refusals',
-      A6.bag.shellCalls.filter(function (c) { return /audio\/speech/.test(c); }).length === 4,
-      A6.bag.shellCalls.filter(function (c) { return /audio\/speech/.test(c); }).length);
+    ok('T-206 (a): the healthy render really reached the engine after the three refusals (T-1135: counted off both seams)',
+      legRecords(A6.bag, /audio\/speech/).length === 4,
+      legRecords(A6.bag, /audio\/speech/).length);
 
     // (b) + (d) connection evidence still pauses: the pair rule lands on the SECOND
     //     connection error, and three of them stay paused with the wedge reason.
@@ -4769,7 +4810,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
     // (g) the busy ceiling and its pause string are untouched by T-206.
     console.log('--- T-206 (g): the busy lane keeps its own ceiling and its own string ---');
-    const G6 = makeCtx({ fastTimers: true, modelsPayload: MODELS206, busyForever: true });
+    const G6 = makeCtx({ fastTimers: true, modelsPayload: MODELS206, speechFail: { body: JSON.stringify({ error: { message: 'HTTP 503 server busy' } }) } }); // T-1135: the busy knob moved to the shim's speechFail.
     mod.apply(G6.ctx);
     const apiG6 = G6.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -4959,7 +5000,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       ocE466.map(function (p) { return { cls: p.cls }; }));
     E466.bag.release();
 
-    const F466 = mk466({ busyForever: true });
+    const F466 = mk466({ speechFail: { body: JSON.stringify({ error: { message: 'HTTP 503 server busy' } }) } }); // T-1135: the busy knob moved to the shim's speechFail.
     await tick(30);
     const dF466 = await disp466(F466, 'a busy rejection is not a refusal of the input');
     await tick(150);
@@ -5080,7 +5121,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('vdes dispatch without voice passes the clone gate', dv.ok === true, JSON.stringify(dv));
     await tick(400);
     let vdBody = null;
-    V.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+    legRecords(V.bag, /audio\/speech/).forEach(function (s) {
       try { const o = JSON.parse(s.stdin); if (o.model === 'qwen3-voicedesign') vdBody = o; } catch (e) { /* not ours */ }
     });
     ok('instructions ride through to the engine body', vdBody && vdBody.instructions === 'an old sea captain, gravelly', JSON.stringify(vdBody));
@@ -5096,7 +5137,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(apiV, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'vd-voice', text: 'clone me' });
     await tick(400);
     let refBody = null;
-    V.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+    legRecords(V.bag, /audio\/speech/).forEach(function (s) {
       try { const o = JSON.parse(s.stdin); if (o.input === 'clone me') refBody = o; } catch (e) { /* not ours */ }
     });
     ok('T-217 contract change: a registry voice dispatches as voice_ref type "path" on the staged copy (was base64)',
@@ -5112,7 +5153,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(apiV, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-voicedesign', voice: 'vd-voice', text: 'strip check', instructions: 'young woman, bright and quick' });
     await tick(400);
     let stripBody = null;
-    V.bag.specs.filter(function (s) { return /audio\/speech/.test(s.command); }).forEach(function (s) {
+    legRecords(V.bag, /audio\/speech/).forEach(function (s) {
       try { const o = JSON.parse(s.stdin); if (o.input === 'strip check') stripBody = o; } catch (e) { /* not ours */ }
     });
     ok('design dispatch strips a picked voice, keeps instructions',
@@ -5177,7 +5218,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       bigRow && bigRow.status === 'error' && /3221225472/.test(String(bigRow.error || ''))
       && /over the engine upload cap/.test(String(bigRow.error || '')), bigRow && bigRow.error);
     ok('T-217 contract change: no NAME fallback — the render was never sent (was: broken base64 fell back to voice=NAME)',
-      !V3.bag.specs.some(function (s) { return /audio\/speech/.test(s.command) && /cannot be carried/.test(String(s.stdin || '')); })
+      !legRecords(V3.bag, /audio\/speech/).some(function (s) { return /cannot be carried/.test(String(s.stdin || '')); })
       && !V3.bag.uploads.length, V3.bag.shellCalls.slice(-2));
   }
 
@@ -5549,14 +5590,21 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   // --- busy-retry + job_timeout + retry_job + perf log (2026-09-19) -------------
   {
-    const R = makeCtx({ busyOnce: true, fastTimers: true });
+    // T-1135 contract change: the busy knob moved to the shim's speechFail - the 503 shape rides the reply body, and
+    // "first attempt busy, then healthy" is the call-time flip the T-206 fixtures use (the seam reads opts per call).
+    const BUSY503 = JSON.stringify({ error: { message: 'HTTP 503 server busy' } });
+    const R = makeCtx({ fastTimers: true, speechFail: { body: BUSY503, sleepMs: 200 } });
     mod.apply(R.ctx);
     const apiR = R.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
     const dR = JSON.parse((await call(apiR, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', text: 'busy test' })).body);
-    await tick(120);
+    // The flip waits for attempt 1's own request record (the seam captures the shape before it answers), then clears
+    // the knob: attempt 2 finds the lane healthy. No guessed sleep on either side.
+    for (let iR = 0; iR < 200 && legRecords(R.bag, /audio\/speech/).length < 1; iR++) { await tick(5); }
+    R.bag.opts.speechFail = null;
+    await tick(400);
     const sR = JSON.parse((await call(apiR, '/api/deepamp/job_status/' + dR.job_id)).body);
-    const speechCurls = R.bag.shellCalls.filter(function (c) { return /audio\/speech/.test(c); });
+    const speechCurls = legRecords(R.bag, /audio\/speech/); // T-1135: both seams
     ok('busy-retry: 503 then success -> row lands ok (2 speech attempts)',
       dR.ok === true && sR.status === 'ok' && speechCurls.length === 2,
       JSON.stringify({ st: sR.status, tries: speechCurls.length }));
@@ -5567,7 +5615,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('perf log records stat bytes for the render', R.bag.shellCalls.some(function (c) { return /^stat -c %s '/.test(c); }));
   }
   {
-    const R2 = makeCtx({ busyForever: true, fastTimers: true });
+    const R2 = makeCtx({ fastTimers: true, speechFail: { body: JSON.stringify({ error: { message: 'HTTP 503 server busy' } }) } }); // T-1135: the knob family moved; every attempt answers the 503 shape.
     mod.apply(R2.ctx);
     const apiR2 = R2.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
@@ -5575,8 +5623,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(200);
     const sR2 = JSON.parse((await call(apiR2, '/api/deepamp/job_status/' + dR2.job_id)).body);
     ok('busy-retry: permanent 503 -> row errors after 4 attempts',
-      sR2.status === 'error' && R2.bag.shellCalls.filter(function (c) { return /audio\/speech/.test(c); }).length === 4,
-      JSON.stringify({ st: sR2.status, tries: R2.bag.shellCalls.filter(function (c) { return /audio\/speech/.test(c); }).length }));
+      sR2.status === 'error' && legRecords(R2.bag, /audio\/speech/).length === 4,
+      JSON.stringify({ st: sR2.status, tries: legRecords(R2.bag, /audio\/speech/).length }));
   }
   {
     const TO = makeCtx();
@@ -6090,7 +6138,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const apiGLM = GLM.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await call(apiGLM, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'glm_tts', text: 'hello world this is a cap test' });
     await tick(150);
-    const glmSpec = GLM.bag.specs.find(function (s) { return /audio\/speech/.test(s.command) && /glm_tts/.test(String(s.stdin || '')); });
+    const glmSpec = legRecords(GLM.bag, /audio\/speech/).find(function (s) { return /glm_tts/.test(String(s.stdin || '')); });
     ok('T-113: glm speech dispatch carries max_tokens', !!glmSpec && /"max_tokens":\d+/.test(glmSpec.stdin), glmSpec && String(glmSpec.stdin).slice(0, 200));
   }
 
@@ -6269,7 +6317,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     console.log('\n--- T-906: the cast prompt is written in the family-s own dialect ---');
     await tick(600);
     const castTexts906 = function () {
-      return K904.bag.specs.filter(function (s) { return /\/v1\/audio\/speech/.test(String(s.command || '')); })
+      // T-1135 contract change: request records are the fetch seam's now - same claim, one reader for both seams.
+      return legRecords(K904.bag, /\/v1\/audio\/speech/)
         .map(function (s) { try { return String((JSON.parse(String(s.stdin || '{}')).input) || ''); } catch (e) { return ''; } })
         .filter(function (t) { return t.length; });
     };
@@ -6441,7 +6490,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] first line\n[S2] second line', speakers: ['voice1', ''] });
     const dA = JSON.parse(r.body);
     await tick(200);
-    const specA = D1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /voice_samples/.test(String(sp.stdin || '')); }).pop();
+    const specA = legRecords(D1.bag, /audio\/speech/).filter(function (sp) { return /voice_samples/.test(String(sp.stdin || '')); }).pop();
     ok('T-155: voice_samples rides in options (a flat field would be read by nothing)',
       dA.ok === true && !!specA && /"options":\{"voice_samples":"/.test(specA.stdin), specA && String(specA.stdin).slice(0, 240));
     ok('T-217 contract change: trailing comma preserved (S1 staged sample, S2 invented) — the path is the engine copy, not a shelf path',
@@ -6457,7 +6506,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     r = await call(apiD, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: '[S1] one\n[S2] two', speakers: ['voice1', 'voice2'] });
     const dB = JSON.parse(r.body);
     await tick(200);
-    const specB = D1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /one/.test(String(sp.stdin || '')); }).pop();
+    const specB = legRecords(D1.bag, /audio\/speech/).filter(function (sp) { return /one/.test(String(sp.stdin || '')); }).pop();
     // (T-1024 contract change 2026-12-07) always re-push: this dispatch uploads BOTH cloned voices (no cache
     // hit), in cast order — the last two uploads are voice1 then voice2. Operator: "Do implement 1 and drop
     // the cache for now."
@@ -6496,7 +6545,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const rowC = JSON.parse((await call(apiD2, '/api/deepamp/job_status?job_id=' + dC.job_id, 'GET')).body);
     ok('T-155: force:true dispatches and the row carries the missing-transcript note',
       dC.ok === true && /no reference_text for \[S2\] voice2/.test(String(rowC.note || '')), rowC.note);
-    const specC = D2.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /one/.test(String(sp.stdin || '')); }).pop();
+    const specC = legRecords(D2.bag, /audio\/speech/).filter(function (sp) { return /one/.test(String(sp.stdin || '')); }).pop();
     ok('T-217 contract change: force:true keeps the transcript that exists, leaves [S2] untagged, and still stages both samples',
       !!specC && /"reference_text":"\[S1\] the first reference line"[,}]/.test(specC.stdin)
       && /"voice_samples":"\/tmp\/upload\/1-test\.wav,\/tmp\/upload\/1-test\.wav"/.test(specC.stdin)
@@ -6562,7 +6611,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       part1.max_frames >= 25 && part1.est_seconds > 0, part1);
 
     await tick(400);
-    const specs1 = C1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command); });
+    const specs1 = legRecords(C1.bag, /audio\/speech/);
     const mfSpec = specs1.find(function (sp) { return /"max_frames":\d+/.test(String(sp.stdin || '')); });
     ok('T-173: max_frames rides inside options (a flat field would be read by nothing)',
       !!mfSpec && /"options":\{[^}]*"max_frames":\d+/.test(String(mfSpec.stdin)), mfSpec && String(mfSpec.stdin).slice(0, 260));
@@ -6604,7 +6653,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     });
     const b3 = JSON.parse(r.body);
     await tick(400);
-    const fiveSpec = C2.bag.specs.filter(function (sp) {
+    // T-1135 contract change: request records are the fetch seam's now - same claim, one reader for both seams.
+    const fiveSpec = legRecords(C2.bag, /audio\/speech/).filter(function (sp) {
       const m = /"voice_samples":"([^"]*)"/.exec(String(sp.stdin || ''));
       return m && (m[1].split(',').length === 5);
     }).pop();
@@ -7294,7 +7344,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       d179.max_frames === pure179.max_frames && d179.frame_seconds === pure179.frame_seconds,
       { route: d179.max_frames, rule: pure179.max_frames });
     await tick(200);
-    const spec179 = B1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /voice_samples/.test(String(sp.stdin || '')); }).pop();
+    const spec179 = legRecords(B1.bag, /audio\/speech/).filter(function (sp) { return /voice_samples/.test(String(sp.stdin || '')); }).pop();
     ok('T-179: the derived budget rides in options on the wire',
       !!spec179 && /"options":\{[^}]*"max_frames":150[,}]/.test(String(spec179.stdin)), spec179 && String(spec179.stdin).slice(0, 260));
     const row179 = JSON.parse((await call(apiB, '/api/deepamp/job_status?job_id=' + d179.job_id, 'GET')).body);
@@ -7361,7 +7411,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-179: the plain row carries no max_frames either',
       rowPlain.max_frames === undefined && rowPlain.frame_source === undefined, { max_frames: rowPlain.max_frames });
     await tick(200);
-    const plainSpec = B1.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /plain generation no speakers/.test(String(sp.stdin || '')); }).pop();
+    const plainSpec = legRecords(B1.bag, /audio\/speech/).filter(function (sp) { return /plain generation no speakers/.test(String(sp.stdin || '')); }).pop();
     ok('T-179: the plain payload on the wire is unchanged (no options block)',
       !!plainSpec && !/"options":/.test(String(plainSpec.stdin)), plainSpec && String(plainSpec.stdin).slice(0, 200));
 
@@ -7590,7 +7640,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       lowRow.max_frames === 64 && lowRow.frame_source === 'caller' && lowRow.frame_truncated_risk === true
       && lowRow.frame_seconds === 5.1 && /TRUNCATION RISK/.test(lowRow.note || ''),
       { max_frames: lowRow.max_frames, frame_source: lowRow.frame_source, frame_truncated_risk: lowRow.frame_truncated_risk, note: String(lowRow.note || '').slice(0, 130) });
-    const speech251 = B251.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command); });
+    const speech251 = legRecords(B251.bag, /audio\/speech/);
     ok('T-251: every part that reached the wire carried 64 inside options (no part silently re-budgeted)',
       speech251.length >= 1 && speech251.every(function (sp) { return /"options":\{[^}]*"max_frames":64[,}]/.test(String(sp.stdin || '')); }),
       { specs: speech251.length, with64: speech251.filter(function (sp) { return /"max_frames":64[,}]/.test(String(sp.stdin || '')); }).length });
@@ -7962,7 +8012,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && /T-217/.test(rej217.error || '') && !/registered_remote:false/.test(rej217.error || ''), rej217.error);
     await tick(200);
     ok('T-217: nothing was sent for the refused cast — no speech POST and no upload for a voice with no sample',
-      !D217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /no_sample/.test(String(sp.stdin || '')); })
+      !legRecords(D217.bag, /audio\/speech/).some(function (sp) { return /no_sample/.test(String(sp.stdin || '')); })
       && !D217.bag.uploads.some(function (u) { return /no_sample/.test(u.filename); }),
       { uploads: D217.bag.uploads.map(function (u) { return u.filename; }) });
     const rej2217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
@@ -7981,7 +8031,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-217: the cast was STAGED on the endpoint that renders it, before the render (the T-217 upload leg)',
       upL217.length === 2 && upL217.every(function (u) { return u.url === PRIM217 && /\.wav$/.test(u.filename); }),
       upL217.map(function (u) { return u.url + ' ' + u.filename; }));
-    const specL217 = D217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /voice_samples/.test(String(sp.stdin || '')); }).pop();
+    const specL217 = legRecords(D217.bag, /audio\/speech/).filter(function (sp) { return /voice_samples/.test(String(sp.stdin || '')); }).pop();
     ok('T-217: voice_samples carries the STAGED paths, not a shelf path (T-181 contract change)',
       !!specL217 && String(specL217.stdin).indexOf('"voice_samples":"' + UP217 + ',' + UP217 + '"') > 0,
       specL217 && String(specL217.stdin).slice(0, 260));
@@ -8003,7 +8053,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       /not in the plugin voice store/.test(String(b217res.refusals[0].error || ''))
       && /no_sample/.test(String(b217res.refusals[0].error || '')), b217res.refusals[0].error);
     ok('T-217: no part was rendered for a cast with no sample',
-      !D217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /no_sample/.test(String(sp.stdin || '')); }),
+      !legRecords(D217.bag, /audio\/speech/).some(function (sp) { return /no_sample/.test(String(sp.stdin || '')); }),
       D217.bag.shellCalls.slice(-2));
     // ---- T-811 (2026-11-12): the parts a mid-scene stop left untouched are named, not inferred ----
     // Same fixture, same refusal (a voice with no sample behind it), three lines instead of two: part 1
@@ -8092,13 +8142,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && !(p974clean.warnings || []).some(function (w) { return /would be refused/.test(String(w)); }),
       { would: p974clean.would_dispatch, parts: (p974clean.parts || []).length });
     ok('T-974: and the plan still dispatches nothing — a refusal in a plan answer spends no id and leaves no row',
-      !D217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /t974 stageable one/.test(String(sp.stdin || '')); }),
+      !legRecords(D217.bag, /audio\/speech/).some(function (sp) { return /t974 stageable one/.test(String(sp.stdin || '')); }),
       D217.bag.shellCalls.slice(-2));
     const plain217 = J(await call(apiD217, '/api/deepamp/dispatch_tts', 'POST', {
       fn: 'tts', model: 'qwen3-tts', text: 'hello there plain', voice: 'voice1',
     }));
     await tick(250);
-    const plainSpec217 = D217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /hello there plain/.test(String(sp.stdin || '')); }).pop();
+    const plainSpec217 = legRecords(D217.bag, /audio\/speech/).filter(function (sp) { return /hello there plain/.test(String(sp.stdin || '')); }).pop();
     ok('T-217: a plain single-voice clone rides voice_ref as a PATH on the staged copy (T-181/T-75 contract change: byte-for-byte NEW shape)',
       plain217.ok === true && !!plainSpec217
       && String(plainSpec217.stdin) === '{"model":"qwen3-tts","input":"hello there plain","response_format":"wav","voice_ref":{"type":"path","path":"' + UP217 + '"},"reference_text":"the first reference line"}',
@@ -8240,9 +8290,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(250);
     ok('T-217 (b): the sample was staged on the PINNED endpoint, and the primary got nothing',
       ups217(P217).length === 1 && ups217(P217)[0] === OTHER217B + ' voice1.wav', ups217(P217));
-    const pinSpeech217 = P217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command); }).map(function (sp) { return sp.command; });
+    // T-1135 contract change: the render leg rides the fetch seam now — a hit is the request record's url.
+    const pinSpeech217 = (P217.bag.netReads || []).filter(function (nr) { return nr.route === 'speech'; }).map(function (nr) { return String(nr.url); });
     ok('T-217 (b): the render went to the same endpoint the upload went to (upload target == render target)',
-      pinSpeech217.some(function (c) { return c.indexOf("'" + OTHER217B + "/v1/audio/speech'") > 0; }), pinSpeech217.slice(0, 1));
+      pinSpeech217.some(function (u) { return u.indexOf(OTHER217B + "/v1/audio/speech") >= 0; }), pinSpeech217.slice(0, 1));
 
     console.log('\n--- T-217 (c): an upload failure refuses the render, with an actionable error ---');
     const F217 = mk217({ uploadFail: true });
@@ -8261,7 +8312,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       fRow217 && /the render was NOT sent and no name-based fallback was tried \(T-217\)/.test(String(fRow217.error || '')),
       fRow217 && fRow217.error);
     ok('T-217 (c): NO speech request was issued for the failed clone (the payload never left the host)',
-      !F217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /the upload will fail/.test(String(sp.stdin || '')); }),
+      !legRecords(F217.bag, /audio\/speech/).some(function (sp) { return /the upload will fail/.test(String(sp.stdin || '')); }),
       F217.bag.shellCalls.slice(-3));
     ok('T-217 (c): the failure also dropped that endpoint staged map, so the next attempt starts clean',
       F217.bag.uploads.length === 1, ups217(F217));
@@ -8279,7 +8330,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(N217.api, '/api/deepamp/model_capabilities?fn=tts&family=qwen3_tts', 'GET');
     const n217 = J(await call(N217.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'nosample972', text: 'a server-listed name' }));
     await tick(250);
-    const nSpec217 = N217.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /a server-listed name/.test(String(sp.stdin || '')); }).pop();
+    const nSpec217 = legRecords(N217.bag, /audio\/speech/).filter(function (sp) { return /a server-listed name/.test(String(sp.stdin || '')); }).pop();
     // T-972 CONTRACT CHANGE (2026-11-30, the operator's word: "remove if not needed - where is it - what is it ?").
     // This case rode a name the plugin store did not hold AT ALL, and it only cleared the qwen3-tts reference_text
     // guard because a real person's sentence shipped in the source for that name. With the map gone the guard is the
@@ -8309,7 +8360,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       kRow217 && kRow217.status === 'error' && /over the engine upload cap/.test(String(kRow217.error || ''))
       && /3221225472/.test(String(kRow217.error || '')), kRow217 && kRow217.error);
     ok('T-217: and no upload and no render were attempted for it',
-      ups217(K217).length === 0 && !K217.bag.specs.some(function (sp) { return /audio\/speech/.test(sp.command) && /a 3 GiB sample/.test(String(sp.stdin || '')); }),
+      ups217(K217).length === 0 && !legRecords(K217.bag, /audio\/speech/).some(function (sp) { return /a 3 GiB sample/.test(String(sp.stdin || '')); }),
       ups217(K217));
     const B217 = mk217({ statSize: 1200 * 1024 * 1024 });
     await tick(40);
@@ -8332,7 +8383,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await call(S217C.api, '/api/deepamp/get_models?fn=tts', 'GET');
     const s217 = J(await call(S217C.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 'plain generation, no voice' }));
     await tick(250);
-    const sSpec217 = S217C.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /plain generation/.test(String(sp.stdin || '')); }).pop();
+    const sSpec217 = legRecords(S217C.bag, /audio\/speech/).filter(function (sp) { return /plain generation/.test(String(sp.stdin || '')); }).pop();
     ok('T-217: a dispatch with no voice uploads nothing and carries no voice field at all',
       s217.ok === true && ups217(S217C).length === 0 && !!sSpec217
       && String(sSpec217.stdin) === '{"model":"moss_ttsd","input":"plain generation, no voice","response_format":"wav"}',
@@ -8347,8 +8398,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const s227a = J(await call(S217C.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 't227 voice key omitted' }));
     const s227b = J(await call(S217C.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'moss_ttsd', text: 't227 voice empty string', voice: '' }));
     await tick(250);
-    const sp227a = S217C.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /t227 voice key omitted/.test(String(sp.stdin || '')); }).pop();
-    const sp227b = S217C.bag.specs.filter(function (sp) { return /audio\/speech/.test(sp.command) && /t227 voice empty string/.test(String(sp.stdin || '')); }).pop();
+    const sp227a = legRecords(S217C.bag, /audio\/speech/).filter(function (sp) { return /t227 voice key omitted/.test(String(sp.stdin || '')); }).pop();
+    const sp227b = legRecords(S217C.bag, /audio\/speech/).filter(function (sp) { return /t227 voice empty string/.test(String(sp.stdin || '')); }).pop();
     const norm227 = function (sp) { return String(sp && sp.stdin || '').replace(/"input":"[^"]*"/, '"input":"X"'); };
     ok('T-227: a request with NO voice key and one with voice:"" reach the engine identically (same body shape, no voice field, zero staging)',
       s227a.ok === true && s227b.ok === true && ups217(S217C).length === 0 && !!sp227a && !!sp227b
@@ -8414,11 +8465,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return C;
     };
     const ups245 = function (C) { return C.bag.uploads.map(function (u) { return u.url + ' ' + u.filename + ' -> ' + u.path; }); };
-    const speech245 = function (C) { return C.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(c); }).length; };
+    // T-1135 contract change: the speech leg rides the fetch seam now — counted off both seams, the way health245 counts.
+    const speech245 = function (C) { return C.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(c); }).length + netReadUrls(C.bag, /\/v1\/audio\/speech/).length; };
     const health245 = function (C) { return C.bag.shellCalls.filter(function (c) { return /\/health'/.test(c); }).length + netReadUrls(C.bag, /\/health$/).length; };
     const ev245 = function (C, ev) { return C.bag.shellCalls.filter(function (x) { return x.indexOf('"ev":"' + ev + '"') >= 0; }); };
     const lastBody245 = function (C) {
-      const sp = C.bag.specs.filter(function (s) { return /\/v1\/audio\/speech/.test(s.command); }).pop();
+      // T-1135 contract change: legRecords reads both seams in one shape — the newest request is its last record.
+      const sp = legRecords(C.bag, /\/v1\/audio\/speech/).pop();
       try { return JSON.parse(String((sp && sp.stdin) || '{}')); } catch (e) { return {}; }
     };
     const pathSent245 = function (C) {
@@ -8557,7 +8610,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && /noteEngineSessionIdentity\(url, root, 'upload of '/.test(SRC245), null);
     ok('T-245 (g): a cached staged entry is honoured only while its root is the map\'s root (the identity is what makes it valid)',
       /hit\.stamp === stamp && hit\.root === m\.root/.test(SRC245), null);
-    ok('T-245 (g): the re-stage is keyed to the engine\'s own wav_reader wording, matched from the captured .part body (T-131), not to a guess',
+    ok('T-245 (g): the re-stage is keyed to the engine\'s own wav_reader wording, matched from the reply body the record carries (T-131; T-1135 moved it off the .part), not to a guess',
       /var STAGED_SAMPLE_GONE_RE = \/could not open wav input\/i;/.test(SRC245)
       && /function isStagedSampleUnopenable\(msg\)/.test(SRC245)
       && /if \(!isStagedSampleUnopenable\(engineErr\)\) return r;/.test(SRC245), null);
@@ -8735,8 +8788,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const ups253 = function (C, url) { return C.bag.uploads.filter(function (u) { return !url || u.url === url; }); };
     const upStr253 = function (C, url) { return ups253(C, url).map(function (u) { return u.url + ' ' + u.filename + ' -> ' + u.path; }); };
     const renderCmds253 = function (C, url) {
-      return C.bag.specs.filter(function (s) {
-        return /\/v1\/audio\/speech/.test(s.command) && (!url || s.command.indexOf("'" + url + "/v1/audio/speech'") >= 0);
+      // T-1135 contract change: legRecords reads both seams in one shape — command is the request url now.
+      return legRecords(C.bag, /\/v1\/audio\/speech/).filter(function (r) {
+        return !url || String(r.command).indexOf(url + '/v1/audio/speech') >= 0;
       });
     };
     const renderBodies253 = function (C, url) {
@@ -10433,7 +10487,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const J = function (res) { return JSON.parse(res.body); };
     const addE = async function (api, body) { return J(await call(api, '/api/deepamp/endpoint_add', 'POST', body)); };
     const listE = async function (api, fn) { return J(await call(api, '/api/deepamp/endpoint_registry?fn=' + fn, 'GET')); };
-    const speechCurls = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); }); };
+    // T-1135 contract change: the speech leg rides the fetch seam now — counted off both seams.
+    const speechCurls = function (c) {
+      return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); })
+        .concat(netReadUrls(c.bag, /audio\/speech/));
+    };
 
     const A = mk188();
     await tick(30);
@@ -10658,8 +10716,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && wRow2.endpoint_wait === undefined,
       { status: wRow2.status, park_reason: wRow2.park_reason, endpoint_wait: !!wRow2.endpoint_wait });
     const wCurls = speechCurls(W);
-    ok('T-188: the row really ran on the endpoint it was placed on (curl target 10.0.0.20)',
-      wCurls.length === 1 && /'http:\/\/10\.0\.0\.20:8963\/v1\/audio\/speech'/.test(wCurls[0]), wCurls);
+    // T-1135 contract change: the record carries the bare request URL - the quoted-shell form is gone with curl.
+    ok('T-188: the row really ran on the endpoint it was placed on (request target 10.0.0.20)',
+      wCurls.length === 1 && /http:\/\/10\.0\.0\.20:8963\/v1\/audio\/speech/.test(wCurls[0]), wCurls);
     W.bag.release();
 
     // ---- placement: next free host, capability, shelf, pins ----
@@ -10677,7 +10736,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       f1.ok === true && f1.endpoint_id === 'e-1' && f1.endpoint_url === 'http://10.0.0.20:8963', f1);
     F.bag.release();
     await tick(60);
-    const fHosts = speechCurls(F).map(function (c) { return /'(http:[^']+)\/v1\/audio\/speech'/.exec(c)[1]; });
+    // T-1135 contract change: tolerant extraction - the quoted-shell form first, the bare request URL as fallback.
+    const fHosts = speechCurls(F).map(function (c) {
+      const mq = /'(http:[^']+)\/v1\/audio\/speech'/.exec(c);
+      if (mq) return mq[1];
+      const mu = /(https?:\/\/[^\/]+)\/v1\/audio\/speech/.exec(c);
+      return mu ? mu[1] : '';
+    });
     ok('T-188: the two renders really went to the two different hosts (primary then registry)',
       JSON.stringify(fHosts) === JSON.stringify(['http://10.0.0.10:8963', 'http://10.0.0.20:8963']), fHosts);
 
@@ -11119,7 +11184,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const J = function (res) { return JSON.parse(res.body); };
     const addE = async function (api, body) { return J(await call(api, '/api/deepamp/endpoint_add', 'POST', body)); };
     const listE = async function (api, fn) { return J(await call(api, '/api/deepamp/endpoint_registry?fn=' + fn, 'GET')); };
-    const speechCurls = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); }); };
+    // T-1135 contract change: counted off both seams - the speech leg rides the fetch seam now.
+    const speechCurls = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); }).concat(netReadUrls(c.bag, /audio\/speech/)); };
     const verb = async function (c, route, body) { return J(await call(c.api, '/api/deepamp/' + route, 'POST', body)); };
     const PRIM = 'http://10.0.0.10:8963';
 
@@ -11833,9 +11899,16 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return c;
     };
     const J2 = function (res) { return JSON.parse(res.body); };
+    // T-1135 contract change: both seams, and the host extraction tolerates the bare request URL.
     const hostsOf = function (c) {
       return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); })
-        .map(function (x) { const m = /'(http:[^']+)\/v1\/audio\/speech'/.exec(x); return m ? m[1] : ''; });
+        .concat(netReadUrls(c.bag, /audio\/speech/))
+        .map(function (x) {
+          const q = /'(http:[^']+)\/v1\/audio\/speech'/.exec(x);
+          if (q) return q[1];
+          const u = /(https?:\/\/[^\/]+)\/v1\/audio\/speech/.exec(x);
+          return u ? u[1] : '';
+        });
     };
     const uniq2 = function (list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }); };
     const hostKey2 = function (url) { const m = /https?:\/\/([^:/]+)/.exec(String(url || '')); return m ? m[1] : ''; };
@@ -13188,11 +13261,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     };
     const J25 = function (res) { return typeof res === 'string' ? JSON.parse(res) : JSON.parse(res.body); };
     const row25 = async function (api, id) { return J25(await call(api, '/api/deepamp/job_status?job_id=' + id, 'GET')); };
-    // The TTS speech lane: the JSON body the curl would have posted.
+    // The TTS speech lane: the JSON body the request posted. (T-1135 contract change: request records are
+    // the fetch seam's now - same claim, one reader for both seams.)
     const speechBody25 = function (c) {
       const out = [];
-      c.bag.specs.forEach(function (s) {
-        if (/audio\/speech/.test(s.command)) { try { out.push(JSON.parse(String(s.stdin || '{}'))); } catch (e) { out.push({}); } }
+      legRecords(c.bag, /audio\/speech/).forEach(function (s) {
+        try { out.push(JSON.parse(String(s.stdin || '{}'))); } catch (e) { out.push({}); }
       });
       return out;
     };
@@ -13480,10 +13554,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const perf38 = function (c, ev) {
       return c.bag.shellCalls.filter(function (x) { return /printf %s /.test(x) && /perf_log\.jsonl/.test(x) && new RegExp('"ev":' + JSON.stringify(ev)).test(x); });
     };
+    // T-1135 contract change: both seams, and the origin extraction tolerates the bare request URL.
     const urls38 = function (c) {
       const re = new RegExp("'(http:[^']+)/v1/audio/speech");
+      const re2 = /(https?:\/\/[^\/]+)\/v1\/audio\/speech/;
       return c.bag.shellCalls.filter(function (x) { return x.indexOf('/v1/audio/speech') >= 0; })
-        .map(function (x) { const m = re.exec(x); return m ? m[1] : ''; });
+        .concat(netReadUrls(c.bag, /\/v1\/audio\/speech/))
+        .map(function (x) { const m = re.exec(x); if (m) return m[1]; const u = re2.exec(x); return u ? u[1] : ''; });
     };
     // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the GET /v1/models legs are
     // fetch reads now and the record is the fetch URL; the POST legs still ride the shell list.)
@@ -13909,7 +13986,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // (T-1113 contract change 2026-12-20: "yes, drop the curl wrappage if not needed" — the plain catalog reads are
     // fetch reads now; the record is the fetch URL.)
     const modelsCurls243 = function (c, host) { return netReadUrls(c.bag, /\/v1\/models/).filter(function (x) { return !host || x.indexOf(host) >= 0; }); };
-    const speech243 = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); }); };
+    const speech243 = function (c) { return c.bag.shellCalls.filter(function (x) { return /audio\/speech/.test(x); }).concat(netReadUrls(c.bag, /audio\/speech/)); }; // T-1135: both seams
     const perf243 = function (c, ev) {
       return c.bag.shellCalls.filter(function (x) { return /printf %s /.test(x) && /perf_log\.jsonl/.test(x) && new RegExp('"ev":' + JSON.stringify(ev)).test(x); });
     };
@@ -14296,7 +14373,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   {
     // (2b) The classes the host already computes are carried into the record, not renamed.
-    const B207 = mk207({ busyForever: true });
+    const B207 = mk207({ speechFail: { body: JSON.stringify({ error: { message: 'HTTP 503 server busy' } }) } }); // T-1135: the busy knob moved to the shim's speechFail.
     const b207 = J207(await call(B207.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm207', text: 'an engine that 503s every attempt' }));
     await tick(400);
     const bjs = J207(await call(B207.api, '/api/deepamp/job_status?job_id=' + b207.job_id, 'GET'));
@@ -14471,15 +14548,18 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // rule, pin, T-231 gate or host cap was changed.
   console.log('\n--- T-234a: a device-lost 500 is endpoint evidence with its own class ---');
   const DEVLOST_LIVE234 = 'curl: (22) The requested URL returned error: 500 | body: vk::Queue::submit: ErrorDeviceLost';
-  const DEVLOST234 = { exit: 22, body: '', stderr: DEVLOST_LIVE234 };
+  // T-1135 contract change: the seam carries the engine's sentence in the reply body now - the exit/stderr shell
+  // fields are gone with curl. The message rides as the engine's own JSON answer; every classifier token is unchanged.
+  const DEVLOST234 = { body: JSON.stringify({ error: { message: DEVLOST_LIVE234, type: 'server_error' } }) };
   const CAP234 = JSON.stringify({ error: { message: 'PocketTTS session prepare() requires a session voice via --voice-id or --voice-ref', type: 'server_error' } });
   const OPAQUE234 = JSON.stringify({ error: { message: 'engine failed mid-synthesis', type: 'server_error' } });
-  const EMPTY52_234 = { exit: 52, body: '', stderr: 'curl: (52) Empty reply from server' };
+  // T-1135: same re-expression - the empty-reply sentence rides the body; the boot-window tokens are unchanged.
+  const EMPTY52_234 = { body: JSON.stringify({ error: { message: 'curl: (52) Empty reply from server', type: 'server_error' } }) };
   const disp234 = async function (api, text) { return JSON.parse((await call(api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm207', text: text })).body); };
   const row234 = async function (api, id) { return JSON.parse((await call(api, '/api/deepamp/job_status/' + id, 'GET')).body); };
   const q234 = async function (api) { return JSON.parse((await call(api, '/api/deepamp/queue_status', 'GET')).body); };
   const cls234 = function (bag, id) { const o = evs207(bag, 'job_outcome').filter(function (p) { return p.job === id; }); return o.length ? o[0].cls : null; };
-  const speech234 = function (bag) { return bag.shellCalls.filter(function (c) { return /audio\/speech/.test(c); }).length; };
+  const speech234 = function (bag) { return legRecords(bag, /audio\/speech/).length; }; // T-1135: both seams
   const evs234 = function (bag, ev) { return evs207(bag, ev); };
   // THE STRIKE COUNT, measured the same way for every shape: the dispatch index at which the lane
   // first reports an auto-pause, or -1 when that many strikes of this kind never pause it.
@@ -14592,7 +14672,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   {
     // (e) THE BOOT WINDOW IS NOT A PARDON FOR A DEAD GPU. isBootWindowEmptyReply is unchanged;
     //     what changed is that a device-lost failure is never asked.
-    const COMBINED234 = { exit: 52, body: '', stderr: 'curl: (52) Empty reply from server | body: vk::Queue::submit: ErrorDeviceLost' };
+    // T-1135: same re-expression - both sentences ride the one body; the ordering question is unchanged.
+    const COMBINED234 = { body: JSON.stringify({ error: { message: 'curl: (52) Empty reply from server | body: vk::Queue::submit: ErrorDeviceLost', type: 'server_error' } }) };
     const B = mk207({ speechFail: EMPTY52_234, healthOk: true });
     const pauseBoot = await firstPauseAt234(B, EMPTY52_234, 2);
     const bOut = evs234(B.bag, 'job_outcome');
@@ -15502,7 +15583,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.J = function (res) { return JSON.parse(res.body); };
       X.tts = async function (body) { return X.J(await call(X.api, '/api/deepamp/dispatch_tts', 'POST', Object.assign({ fn: 'tts' }, body))); };
       X.rows = async function () { return X.J(await call(X.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).items; };
-      X.speech = function () { return X.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(String(c)); }); };
+      X.speech = function () { return legRecords(X.bag, /\/v1\/audio\/speech/); }; // T-1135: both seams
       X.perf = function (ev) {
         return X.bag.shellCalls.filter(function (c) {
           const s = String(c);
@@ -15671,10 +15752,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         + 'var k9={schema_version:1,family:"kokoro_tts",tasks:["tts"],ui:{builtin_voices:["af_heart","bf_vista"],default_voice:"af_heart"}};'
         + 'var t884Filler="' + 'x'.repeat(120000) + '";';
       const M = mk248b({ extraVoices: { 'af_heart': true }, modelsPayload: WIRE_KOKORO, capabilityPage: PAGE_KOKORO });
+      // T-1135 contract change: request records are the fetch seam's now - same claim, one reader for both seams.
       const speechBodyM = function () {
         const out = [];
-        M.bag.specs.forEach(function (s) {
-          if (/audio\/speech/.test(String(s.command))) { try { out.push(JSON.parse(String(s.stdin || '{}'))); } catch (e) { out.push({}); } }
+        legRecords(M.bag, /audio\/speech/).forEach(function (s) {
+          try { out.push(JSON.parse(String(s.stdin || '{}'))); } catch (e) { out.push({}); }
         });
         return out;
       };
@@ -15830,8 +15912,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // contexts in the process, so a body is keyed by the model it was built for).
     const body895For = function (model895, text895) {
       const all895 = [];
-      H895.bag.specs.forEach(function (s895) {
-        if (/audio\/speech/.test(String(s895.command))) { try { all895.push(JSON.parse(String(s895.stdin || '{}'))); } catch (e895) { all895.push({}); } }
+      // T-1135 contract change: request records are the fetch seam's now - same claim, one reader for both seams.
+      legRecords(H895.bag, /audio\/speech/).forEach(function (s895) {
+        try { all895.push(JSON.parse(String(s895.stdin || '{}'))); } catch (e895) { all895.push({}); }
       });
       const hit895 = all895.filter(function (b895) { return b895.model === model895 && (!text895 || String(b895.input || '').indexOf(text895) >= 0); });
       return hit895.length ? hit895[hit895.length - 1] : {};
@@ -17079,7 +17162,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.row = async function (id) { return X.J(await call(X.api, '/api/deepamp/job_status/' + id, 'GET')); };
       X.rows = async function () { return X.J(await call(X.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).items; };
       X.q = async function () { return X.J(await call(X.api, '/api/deepamp/queue_status', 'GET')); };
-      X.curls = function () { return X.bag.shellCalls.filter(function (c) { return /audio\/speech/.test(String(c)) && / -o /.test(String(c)); }).length; };
+      X.curls = function () { return legRecords(X.bag, /audio\/speech/).length; }; // T-1135: both seams; the `-o` predicate was a shell-only artifact
       return X;
     };
     const PARK244 = ['endpoint_wait', 'machine_wait', 'endpoint_slot_wait', 'endpoint_boot_wait', 'batch_order_wait', 'lane_wait'];
@@ -18843,8 +18926,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.rows = async function () { return X.J(await call(X.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).items; };
       X.row = async function (id) { return (await X.rows()).find(function (r) { return r.id === id; }) || {}; };
       X.speechBodies = function () {
-        return X.bag.specs.filter(function (s) { return /audio\/speech/.test(String(s.command)) && / -o /.test(String(s.command)); })
-          .map(function (s) { try { return JSON.parse(String(s.stdin || '{}')); } catch (e) { return {}; } });
+        // T-1135 contract change: legRecords reads both seams in one shape.
+        return legRecords(X.bag, /audio\/speech/)
+          .map(function (r) { try { return JSON.parse(String(r.stdin || '{}')); } catch (e) { return {}; } });
       };
       X.perf = function (ev) {
         return X.bag.shellCalls.filter(function (c) {
@@ -19272,8 +19356,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       X.rows = async function () { return X.J(await call(X.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).items; };
       X.add = async function (body) { return X.J(await call(X.api, '/api/deepamp/endpoint_add', 'POST', body)); };
       X.speechBodies = function () {
-        return X.bag.specs.filter(function (s) { return /audio\/speech/.test(String(s.command)) && / -o /.test(String(s.command)); })
-          .map(function (s) { try { return JSON.parse(String(s.stdin || '{}')); } catch (e) { return {}; } });
+        // T-1135 contract change: legRecords reads both seams in one shape.
+        return legRecords(X.bag, /audio\/speech/)
+          .map(function (r) { try { return JSON.parse(String(r.stdin || '{}')); } catch (e) { return {}; } });
       };
       X.perf = function (ev) {
         return X.bag.shellCalls.filter(function (c) {
@@ -20237,7 +20322,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       ] }, null, 1);
     const dLeft604 = await D604.batch({ model: 'moss_ttsd', title: 'leftover markers 604', file: LEF604 });
     await tick(600);
-    const bodies604 = (D604.bag.specs || []).filter(function (s) { return /\/v1\/audio\/speech/.test(String(s.command || '')); })
+    // T-1135 contract change: request records are the fetch seam's now - same claim.
+    const bodies604 = legRecords(D604.bag, /\/v1\/audio\/speech/)
       .map(function (s) { try { return JSON.parse(String(s.stdin || '{}')); } catch (e) { return {}; } });
     const takeLines604 = bodies604.reduce(function (acc, b) { return acc.concat(String(b.input || '').split('\n')); }, []);
     const doubled604 = takeLines604.filter(function (l) { return /^\[S\d\] \[S\d\]/.test(l); });
@@ -21347,7 +21433,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const noVoice880 = V880.J(await call(V880.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'pocket-tts', text: 'the engine will refuse this at prepare' }));
     await tick(60);
     const rows880 = await V880.rows();
-    const speech880 = V880.bag.shellCalls.filter(function (c) { return /\/v1\/audio\/speech/.test(String(c)); });
+    const speech880 = legRecords(V880.bag, /\/v1\/audio\/speech/); // T-1135: both seams - the claim stays real
     const dbg880 = V880.J(await call(V880.api, '/api/deepamp/model_capabilities', 'POST', { fn: 'tts', id: 'primary', family: 'pocket_tts' }));
     // RE-CUT 2026-12-08 (T-1027 contract change): the mirror this clause leaned on is gone, so the fixture
     // now carries what the live page carries — a record that DECLARES its built-in voice. The invariant is
@@ -26119,7 +26205,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       }).filter(Boolean);
     };
     const evs1130 = function (bag, ev) { return perf1130(bag).filter(function (p) { return p.ev === ev; }); };
-    const speech1130 = function (bag) { return (bag.shellCalls || []).filter(function (c) { return /audio\/speech/.test(c); }); };
+    const speech1130 = function (bag) { return legRecords(bag, /audio\/speech/); }; // T-1135: both seams
     const loads1130 = function (bag) { return legRecords(bag, /\/v1\/models\/load/); };
     const mk1130 = function (loadVal) {
       const m = makeCtx({ fastTimers: true, healthOk: true, modelsPayload: MODELS1130,
@@ -26214,8 +26300,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       }).filter(Boolean);
     };
     const evs763 = function (bag, ev) { return perf763(bag).filter(function (p) { return p.ev === ev; }); };
+    // T-1135 contract change: both seams - the record carries the bare request URL, which the url filter still matches.
     const speech763 = function (bag, url) {
-      return (bag.shellCalls || []).filter(function (c) { return /audio\/speech/.test(c) && (!url || c.indexOf(url) >= 0); });
+      return legRecords(bag, /audio\/speech/).filter(function (r) { return !url || String(r.command || '').indexOf(url) >= 0; });
     };
     const mk763 = function (extra) {
       const m763 = makeCtx(Object.assign({ fastTimers: true, healthOk: true, modelsPayload: MODELS763 }, extra || {}));
@@ -26513,7 +26600,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       }).filter(Boolean);
     };
     const evs765 = function (bag, ev) { return perf765(bag).filter(function (p) { return p.ev === ev; }); };
-    const speech765 = function (bag) { return (bag.shellCalls || []).filter(function (c) { return /audio\/speech/.test(c); }); };
+    const speech765 = function (bag) { return legRecords(bag, /audio\/speech/); }; // T-1135: both seams
     const mk765 = function (extra) {
       const c765 = makeCtx(Object.assign({ fastTimers: true, modelsPayload: MODELS765 }, extra || {}));
       mod.apply(c765.ctx);
@@ -26549,6 +26636,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const C765 = mk765({ speechFail: { abort: true } });
     await tick(30);
     const dc765 = JSON.parse((await call(C765.api, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm765', text: 'a take someone else ended' })).body);
+    // T-1135 - the knob's kill shape is signal-driven now; the fixture performs the cancel, the way the live lane ended it.
+    await tick(60);
+    await call(C765.api, '/api/deepamp/cancel_job/' + dc765.job_id, 'POST');
     await tick(400);
     const outC765 = evs765(C765.bag, 'job_outcome').filter(function (p) { return p.job === dc765.job_id; })[0] || {};
     ok('T-765 (e): the two endings stay apart — a request ended by an abort is NOT recorded as our wall, so naming the wall does not swallow a cancel',
@@ -26642,6 +26732,57 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const row1133 = row1133raw.job || row1133raw;
     ok('T-1133 (c): the widened window changes no outcome on a leg that answers inside it — the row completes as before',
       row1133.status === 'ok', { status: row1133.status, err: String(row1133.error || '').slice(0, 120) });
+  }
+
+  // ================= T-1135 (2026-12-26): the speech leg lands its render through the fs service byte door, not a curl redirect
+  // The ruling that moved it is item 318's card answer ("migrate to writeBytes"). What is pinned here is the
+  // landing itself: bytes at the row's own output path under the write policy, the write class when the door
+  // refuses, and an aborted render leaving nothing behind — the door is atomic by contract.
+  {
+    const M1135 = { object: 'list', data: [{ id: 'm1135', task: 'tts' }] };
+    const c1135 = makeCtx({ fastTimers: true, modelsPayload: M1135 });
+    mod.apply(c1135.ctx);
+    const api1135 = c1135.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    await call(api1135, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.35:8963', route: 'speech' });
+    const d1135 = JSON.parse((await call(api1135, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1135', text: 'bytes landing test' })).body);
+    await tick(400);
+    const rowRaw1135 = JSON.parse((await call(api1135, '/api/deepamp/job_status?job_id=' + encodeURIComponent(d1135.job_id), 'GET')).body);
+    const row1135 = rowRaw1135.job || rowRaw1135;
+    const w1135 = (c1135.bag.writeCalls || [])[0] || {};
+    ok('T-1135 (a): the rendered bytes landed through the fs byte door at the row-s own output path — one write, the policy riding it',
+      row1135.status === 'ok' && (c1135.bag.writeCalls || []).length === 1
+      && /\.wav$/.test(String(w1135.path || '')) && Number(w1135.bytes) > 0 && !!w1135.policy,
+      { status: row1135.status, writes: (c1135.bag.writeCalls || []).length, path: String(w1135.path || '').slice(-40), bytes: w1135.bytes });
+
+    const c1135w = makeCtx({ fastTimers: true, modelsPayload: M1135, fsWriteThrow: true });
+    mod.apply(c1135w.ctx);
+    const apiW1135 = c1135w.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    await call(apiW1135, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.36:8963', route: 'speech' });
+    const dw1135 = JSON.parse((await call(apiW1135, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1135', text: 'a door that refuses' })).body);
+    await tick(400);
+    const rowW1135raw = JSON.parse((await call(apiW1135, '/api/deepamp/job_status?job_id=' + encodeURIComponent(dw1135.job_id), 'GET')).body);
+    const rowW1135 = rowW1135raw.job || rowW1135raw;
+    ok('T-1135 (b): a door that refuses lands the failure in the write class — the row errors with the disk-s own words',
+      rowW1135.status === 'error' && /write failed/.test(String(rowW1135.error || '')),
+      { status: rowW1135.status, error: String(rowW1135.error || '').slice(0, 140) });
+
+    const c1135h = makeCtx({ fastTimers: true, modelsPayload: M1135, speechHoldMs: 300 });
+    mod.apply(c1135h.ctx);
+    const apiH1135 = c1135h.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    await call(apiH1135, '/api/deepamp/set_endpoint', 'POST', { fn: 'tts', url: 'http://10.0.0.37:8963', route: 'speech' });
+    const dh1135 = JSON.parse((await call(apiH1135, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1135', text: 'killed mid-render' })).body);
+    await tick(60);
+    await call(apiH1135, '/api/deepamp/cancel_job/' + dh1135.job_id, 'POST');
+    await tick(200);
+    const rowH1135raw = JSON.parse((await call(apiH1135, '/api/deepamp/job_status?job_id=' + encodeURIComponent(dh1135.job_id), 'GET')).body);
+    const rowH1135 = rowH1135raw.job || rowH1135raw;
+    ok('T-1135 (c): an aborted render leaves nothing behind — the atomic door never wrote a partial file',
+      rowH1135.status === 'aborted' && (c1135h.bag.writeCalls || []).length === 0,
+      { status: rowH1135.status, writes: (c1135h.bag.writeCalls || []).length });
+    c1135h.bag.release();
   }
 
   // ================= T-767 (2026-11-09): per-attempt flags belong to their own attempt, and a capacity refusal is named as one
@@ -26772,12 +26913,17 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
         && /cannot load model 'm869'/.test(String((row869.endpoint_slot_wait || {}).engine_hold || '')),
       { status: row869.status, park_reason: row869.park_reason, capacity_parks: row869.capacity_parks,
         engine_hold: String((row869.endpoint_slot_wait || {}).engine_hold || '').slice(0, 150) });
-    ok('T-869 (c): both halves of the fix are legible in the log — the attempt record still carries only what came back on stdout, and the park record carries the sentence read off the .part',
-      tries869.length === 1 && !/cannot load model/.test(String((tries869[0] || {}).err || ''))
+    // T-1135 contract change: the stdout-vs-.part split dissolved with the leg - the engine's sentence rides the
+    // record itself now, so BOTH records carry it; what the card measured is kept: the refusal stops the ladder at
+    // one attempt, and the sentence that decided the park is legible on both records.
+    ok('T-869 (c) re-cut by T-1135: the engine-s sentence is legible where it decides - the attempt record and the park record both carry it, and the ladder stopped at the refusal',
+      tries869.length === 1 && /cannot load model 'm869'/.test(String((tries869[0] || {}).err || ''))
         && /cannot load model 'm869'/.test(String((parks869[0] || {}).err || '')),
       { attempt_err: String((tries869[0] || {}).err || '').slice(0, 140), park_err: String((parks869[0] || {}).err || '').slice(0, 140) });
     P869.bag.release();
-    ok('T-869 contract: the speech route hands `runEngine` the .part it writes, and ONLY the two classifiers that exist for this answer are given the captured text',
+        // T-1135 contract change: there is no .part to hand over - the render lands through the fs byte door. The order
+    // half of the claim (which classifiers get the captured text, and which keep reading err) is unchanged and pinned below.
+    ok('T-869 contract re-cut by T-1135: the speech route calls `runEngine` with no .part (the door is atomic), and ONLY the two classifiers that exist for this answer are given the captured text',
       (function () {
         const src869 = require('fs').readFileSync(LIB, 'utf8');
         const goStart869 = src869.indexOf('function go() {');
@@ -26787,7 +26933,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
         const capAt869 = go869.indexOf('var slotWedgedErr649 = isSlotWedgedRejection(slotText769);');
         const loadAt869 = go869.indexOf('job.err_slot_load_refuse = (slotWedgedErr649 && SLOT_LOAD_REFUSE_RE.test(slotText769))');
         return /function runEngine\(spec, job, ev, ep, partPath769\)/.test(src869)
-          && /runEngine\(speechSpec\(\), job, 'synth', endpoint\.url, outPath \+ '\.part'\)/.test(src869)
+          && /runEngine\(speechSpec\(\), job, 'synth', endpoint\.url\)/.test(src869) // T-1135: no .part argument rides any more
           && capAt869 >= 0 && loadAt869 > capAt869
           && clearAt869 >= 0 && clearAt869 < setAt869
           // Every other classifier keeps reading `err`, byte for byte: this card is about a slot answer not being
@@ -26966,7 +27112,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   {
     const MODELS774 = { data: [{ id: 'm774', family: 'unknown_t774_family', task: 'tts', mode: 'offline', path: '/mnt/llama/m774-q8_0.gguf', loaded: false }] };
     const mk774 = function (extra) {
-      const m774 = makeCtx(Object.assign({ fastTimers: true, modelsPayload: MODELS774, virtualHoldMs: 400 }, extra || {}));
+      // T-1135 contract change: the virtual-hold door left the shell seam with the leg; the fixture uses the real-hold
+      // seam (speechHoldMs) instead - the >= 400 floor is guaranteed by the hold itself, not by a declared clock.
+      const m774 = makeCtx(Object.assign({ fastTimers: true, modelsPayload: MODELS774, speechHoldMs: 400 }, extra || {}));
       mod.apply(m774.ctx);
       return { bag: m774.bag, api: m774.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler };
     };
@@ -26978,14 +27126,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     console.log('\n--- T-774: a row that publishes ok publishes its numbers with it ---');
 
     const A774 = mk774();
-    // T-784 (2026-11-11): this sub-block is given a clock of its own. The held window is the fixture's declared
-    // 400 ms and the clock moves by exactly that, once, when the render answers; nothing else in this fixture
-    // moves it. The assertion below is NOT touched - it still asks for a generation time of at least 400 ms -
-    // what changed is that the number it compares against is declared by the fixture instead of sampled from
-    // the wall clock, which is what made it fail by one millisecond on a busy machine.
-    const baseClock784 = Date.now();
-    const realClock784 = Date.now;
-    Date.now = function () { return baseClock784 + (A774.bag.vclockMs || 0); };
+    // T-784 (2026-11-11) gave this sub-block a declared clock; the T-1135 contract change retires the mock with its
+    // seam: the render is held by the fixture's own 400 ms (speechHoldMs), so the >= 400 floor is guaranteed by the
+    // hold itself and the stamps are sampled from the real clock - no guessed window on either side.
     await tick(30);
     const d774 = await call774(A774.api, '/api/deepamp/dispatch_tts', 'POST',
       { fn: 'tts', model: 'm774', text: 'the row that publishes its numbers with its status' });
@@ -27040,7 +27183,6 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
           && /if \(gen >= 0\) job\.elapsed_gen = gen;/.test(fj774)
           && fj774.indexOf('job.ended = Date.now();') < fj774.indexOf('var gen = job.ended - job.started');
       })(), null);
-    Date.now = realClock784;                       // the real clock goes back on the suite (the T-590 pattern)
     A774.bag.release();
   }
 
@@ -27078,8 +27220,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     };
     const row649 = async function (api, id) { return JSON.parse((await call(api, '/api/deepamp/job_status/' + id, 'GET')).body); };
     const reg649 = async function (api) { return JSON.parse((await call(api, '/api/deepamp/endpoint_registry?fn=tts', 'GET')).body); };
+    // T-1135 contract change: both seams - the record carries the bare request URL, which the url filter still matches.
     const speech649 = function (bag, url) {
-      return (bag.shellCalls || []).filter(function (c) { return /audio\/speech/.test(c) && (!url || c.indexOf(url) >= 0); });
+      return legRecords(bag, /audio\/speech/).filter(function (r) { return !url || String(r.command || '').indexOf(url) >= 0; });
     };
 
     // (a) "cannot be cancelled": ONE attempt, not four; the endpoint is braked with the
@@ -27157,6 +27300,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const cAdd = JSON.parse((await call(C6.api, '/api/deepamp/endpoint_add', 'POST', { fn: 'tts', url: 'http://cpu2.test:8963', models: ['m649'] })).body);
     await tick(40);
     const c1 = await disp649(C6.api, 'the take our own deadline abandoned');
+    // T-1135 - the knob's kill shape is signal-driven now; the fixture performs the cancel, the way the live lane ended it.
+    await tick(60);
+    await call(C6.api, '/api/deepamp/cancel_job/' + c1.job_id, 'POST');
     await tick(500);
     const c1row = await row649(C6.api, c1.job_id);
     const c1Cool = evs649(C6.bag, 'engine_slot_cooldown');
@@ -27170,16 +27316,19 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // request this plugin drops writes its own `st:'aborted'` record (runEngine). A row with no such
     // record was stopped before its first engine request; either way the row has to say which leg it
     // was stopped ON, and these three assertions are the shape that claim is checked against.
-    ok('T-823: a row an aborted request ended names the leg on the row — the status, the sentence, and the leg key',
-      c1row.status === 'aborted' && c1row.aborted_leg === 'the speech request'
-        && /the plugin stopped waiting on the speech request before an answer arrived/.test(String(c1row.error || '')),
-      { status: c1row.status, aborted_leg: c1row.aborted_leg, error: String(c1row.error || '').slice(0, 90) });
-    ok('T-823: the row also carries how long this side had been waiting on that leg',
-      typeof c1row.aborted_after_ms === 'number' && c1row.aborted_after_ms >= 0,
-      { aborted_after_ms: c1row.aborted_after_ms });
-    ok('T-823: an abort is named as itself — the sentence is neither a cancel nor our own wall, and the row is not reclassified as an error',
-      !/cancelled \(kill requested\)/.test(String(c1row.error || '')) && !/job_timeout_sec/.test(String(c1row.error || ''))
-        && c1row.status === 'aborted',
+    // T-1135 contract change: the kill shape is signal-driven now, and the fixture's cancel is what ends the row -
+    // cancel_job writes the terminal state (status + its own sentence) BEFORE the reject unwinds, so markAborted's
+    // guard yields to a terminal already written. The leg-naming half of this card keeps its coverage in the T-823
+    // marker block below, for rows whose abort lands without a pre-written terminal; what the seam produces for a
+    // cancel-ended row is pinned here, claim kept as far as it reaches.
+    ok('T-823 re-cut by T-1135: a signal-driven kill ends the row as aborted, named by the cancel that ended it',
+      c1row.status === 'aborted' && /cancelled \(kill requested\)/.test(String(c1row.error || '')),
+      { status: c1row.status, error: String(c1row.error || '').slice(0, 90) });
+    ok('T-823 re-cut by T-1135: the kill is recorded as the queue op that performed it - the row-s ending is never silent',
+      evs649(C6.bag, 'queue_op').some(function (p) { return p.verb === 'cancel_job' && p.action === 'kill_requested' && p.job === c1.job_id; }),
+      evs649(C6.bag, 'queue_op').map(function (p) { return p.verb + '/' + p.action; }));
+    ok('T-823 re-cut by T-1135: the row is not reclassified as an error, and the sentence is not our own wall',
+      !/job_timeout_sec/.test(String(c1row.error || '')) && c1row.status === 'aborted' && c1row.status !== 'error',
       { error: String(c1row.error || '').slice(0, 90), status: c1row.status });
     ok('T-649 (e): the cooldown is a hold, not a brake - our own abort does not take the lane out of play',
       (c1Reg.primary || {}).enabled !== false && (c1Reg.primary || {}).held_by === ''
@@ -27203,8 +27352,12 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
         version: 3,
         endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' }, stt: { url: 'http://10.0.0.10:8962', route: 'speech' } },
         counter: 1,
+        // T-1135 contract change: a live row always carries its output_path — the spawn stamps it and the state file
+        // persists it — and the bytes door refuses a landing with no path (exit 23), where the curl redirect used to
+        // tolerate one. The fixture gives the restored row the path a real one has; the claim is unchanged.
         playlist: [{ id: 'ap-0649', fn: 'tts', kind: 'tts', status: 'queued', text: 'restored behind the restored hold',
-          model: 'm649', created: 1, endpoint_id: 'primary', endpoint_url: 'http://10.0.0.10:8963' }],
+          model: 'm649', created: 1, endpoint_id: 'primary', endpoint_url: 'http://10.0.0.10:8963',
+          output_path: SUITE_STORE + '/tts/ap-0649_m_restored.wav' }],
         voices: {},
         primary_flags: { tts: { enabled: false, batch_allowed: true, held_by: heldBy, held_at: Date.now(), hold_reason: 'engine reports its own model slot is wedged - seeded' } },
       });
@@ -27244,6 +27397,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('T-649 (f): a human resume_fn drains the row the re-armed hold parked - the lane unpauses, the endpoint stays in play, the row runs',
       pRow2.status === 'ok' && (pReg2.primary || {}).enabled !== false && !pRow2.lane_wait,
       { row: pRow2.status, enabled: (pReg2.primary || {}).enabled, lane_wait: pRow2.lane_wait || null,
+        error: String(pRow2.error || '').slice(0, 200),
         keys: Object.keys(pRow2).filter(function (k) { return /wait|pending/.test(k); }) });
     const O6 = mk649Seed('operator');
     await tick(60);
@@ -27515,8 +27669,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     const eRows = JSON.parse((await call(E657.api, '/api/deepamp/playlist_list?page_size=50', 'GET')).body).items;
     ok('T-657 contract: the wording fix refuses at the same place it always refused - no phantom row, no id burned, no engine call beyond the catalog read',
       eres.ok === false && eRows.length === 0
-      && (E657.bag.shellCalls || []).filter(function (c) { return /8963\/v1\/audio\/speech|\/v1\/audio/.test(c); }).length === 0,
-      { rows: eRows.length, audio_calls: (E657.bag.shellCalls || []).filter(function (c) { return /\/v1\/audio/.test(c); }).length });
+      && legRecords(E657.bag, /8963\/v1\/audio\/speech|\/v1\/audio/).length === 0, // T-1135: read off both seams so the claim stays real
+      { rows: eRows.length, audio_calls: legRecords(E657.bag, /\/v1\/audio/).length });
     E657.bag.release();
 
     // (f) The shape of the fix, read off the file: two helpers, one call each in the gate, and the sentence that
@@ -30495,7 +30649,7 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
     const J96 = function (res) { return JSON.parse(res.body); };
 
     // Behaviour: a tts row spawned with force carries it into the retry, and the new row says so.
-    const R96b = makeCtx({ busyForever: true, fastTimers: true });
+    const R96b = makeCtx({ speechFail: { body: JSON.stringify({ error: { message: 'HTTP 503 server busy' } }) }, fastTimers: true }); // T-1135: the busy knob moved to the shim's speechFail.
     mod.apply(R96b.ctx);
     const api96b = R96b.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);

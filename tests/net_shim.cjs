@@ -60,8 +60,9 @@ function parseUrl(url) {
   return { url: s, origin: origin, path: path || '/', query: query };
 }
 
-function fakeRes(status, body, contentLength) {
+function fakeRes(status, body, contentLength, bytes) {
   var txt = (body === null || body === undefined) ? '' : String(body);
+  var raw = bytes !== null && bytes !== undefined ? Uint8Array.from(bytes) : Uint8Array.from(Buffer.from(txt, 'utf8'));
   return {
     status: status,
     headers: {
@@ -71,12 +72,15 @@ function fakeRes(status, body, contentLength) {
       },
     },
     text: function () { return Promise.resolve(txt); },
+    // T-1135: a bytes leg lands its reply through the fs service, so the fake response also carries
+    // arrayBuffer() — the raw bytes when the answer supplies them, else the text's own utf8 bytes.
+    arrayBuffer: function () { return Promise.resolve(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); },
   };
 }
 
 function toPromise(ans) {
   if (ans && typeof ans.reject === 'string') return Promise.reject(new Error(ans.reject));
-  return Promise.resolve(fakeRes(ans.status, ans.body, ans.contentLength));
+  return Promise.resolve(fakeRes(ans.status, ans.body, ans.contentLength, ans.bytes));
 }
 
 // Route by path suffix + query + reader label. Suffix matching keeps a lane url that carries a
@@ -86,6 +90,7 @@ function routeOf(path, query, reader, method) {
   // chain seams inside tasks/run are told apart by the body, which the dispatcher carries along.
   if (method !== 'GET') {
     if (/\/v1\/tasks\/run$/.test(path)) return 'tasksRun';
+    if (/\/v1\/audio\/speech$/.test(path)) return 'speech';   // T-1135: the render leg rides fetch now
     if (/\/v1\/batches\/transcriptions$/.test(path)) return 'diarBatches';
     if (/audio\/transcriptions/.test(path)) return 'asrFeed';
     if (/\/v1\/ui\/upload$/.test(path)) return 'upload';
@@ -242,6 +247,7 @@ function tasksRunAnswer(bag, info) {
   // T-1114 stage C: the speechHoldMs seam held the first speech OR tasks/run leg once per bag — the
   // tasks leg is a net leg now, so the hold rides here, on the bag's own flag (the shell seam and this
   // one share it: whichever leg fires first holds, the other does not, exactly as before).
+  // T-1135: the speech leg rides fetch now and holds in speechAnswer on the same shared flag.
   if (opts.speechHoldMs && !bag.speechHeldOnce) {
     bag.speechHeldOnce = true;
     var msHold = Number(opts.speechHoldMs) || 0;
@@ -309,13 +315,104 @@ function asrFeedAnswer(bag) {
   if (bag.failBody) return { status: 500, body: String(bag.failBody) };
   // T-1114 stage C: the holdShell knob parked the speech AND transcription curls until release — the
   // transcription leg is a net leg now, so it parks here, with the released answer in the shell
-  // branch's own shape. The speech half stays on the shell seam and keeps parking there.
+  // branch's own shape. T-1135: the speech half left the shell seam too and parks in speechAnswer.
   if (opts.holdShell) {
     return heldAnswer(bag, { status: 200, body: JSON.stringify(Object.assign({ text: 'released take transcript words' }, opts.asrPayload || {})) });
   }
   if (bag.holdNext > 0) { bag.holdNext -= 1; return heldAnswer(bag, okAns); }
   if (bag.hold) return heldAnswer(bag, okAns);
   return okAns;
+}
+// T-1135: the speech render leg answers at this seam now, so the knobs its shell branch consumed are
+// consumed here in their order, and the ok answer carries BYTES — what the leg lands through the fs
+// service instead of a curl redirect. The release shape mirrors the shell branch's own.
+function speechAnswer(bag, info) {
+  var opts = bag.opts || {};
+  if (opts.speechHoldMs && !bag.speechHeldOnce) {
+    bag.speechHeldOnce = true;
+    var msHold = Number(opts.speechHoldMs) || 0;
+    return new Promise(function (res) { setTimeout(function () { res(speechBytesAnswer(opts)); }, msHold); });
+  }
+  // T-206/T-767 family: the failure knobs this leg's shell branch consumed, in its own order — opts read at
+  // call time, so one instance can flip answers between dispatches. The shapes map onto what the fetch seam
+  // expresses; T-869's partOnly distinction dissolved with the leg (the body rides the record itself).
+  if (opts.speechFail) {
+    var sf = (Array.isArray(opts.speechFail) && opts.speechFail.length > 1)
+      ? opts.speechFail[Math.min((bag.speechCallIdx767 = (bag.speechCallIdx767 === undefined ? -1 : bag.speechCallIdx767) + 1), opts.speechFail.length - 1)]
+      : opts.speechFail;
+    // T-649 kill shape: the signal-aware reject — lib reads outer.aborted off its own row signal at the seam,
+    // so the record lands {aborted:true} exactly as the shell branch's did. Fixtures using this knob end the
+    // row with cancel_job, which is how the live lane ended it too.
+    if (sf.abort) {
+      return new Promise(function (_res, rej) {
+        var sig = info.init && info.init.signal;
+        var fire = function () { rej(new Error('This operation was aborted')); };
+        if (sig) { if (sig.aborted === true) fire(); else sig.addEventListener('abort', fire); }
+      });
+    }
+    // T-765 wall shape: the seam's own rejection vocabulary for a call this plugin ended — lib reads the
+    // timedOut flag, where every classifier looked before too.
+    if (sf.timeout) return { reject: 'This operation was aborted' };
+    var sfPre = (typeof sf.sleepMs === 'number' && sf.sleepMs > 0)
+      ? new Promise(function (r) { setTimeout(r, sf.sleepMs); }) : Promise.resolve();
+    return sfPre.then(function () {
+      if (sf.conn) return { reject: 'curl: (7) Failed to connect to host 10.0.0.10 port 8963: Connection refused' };
+      if (bag.connFail) return { reject: 'curl: (7) Failed to connect to host 10.0.0.10 port 8963: Connection refused' };
+      if (opts.speechErr) return { status: 500, body: String(opts.speechErr) };
+      return { status: 500, body: (sf.body === undefined ? '' : String(sf.body)) };
+    });
+  }
+  if (bag.connFail) return { reject: 'curl: (7) Failed to connect' };
+  if (opts.speechErr) return { status: 500, body: String(opts.speechErr) };
+  // T-245/T-253 session knobs moved here with the leg (T-1135): the shell branch parsed the command
+  // string; the record carries the same facts — the body text and the origin.
+  if (opts.engineSession || opts.engineSessionAt) {
+    var esBody = {};
+    try { esBody = JSON.parse(String(info.bodyText || '{}')); } catch (e) { esBody = {}; }
+    bag.speechBodies = bag.speechBodies || [];
+    bag.speechBodies.push(esBody);
+    bag.speechUrls = bag.speechUrls || [];
+    bag.speechUrls.push(info.origin || '');
+    var esPaths = [];
+    if (esBody.voice_ref && typeof esBody.voice_ref === 'object' && esBody.voice_ref.path) esPaths.push(String(esBody.voice_ref.path));
+    else if (typeof esBody.voice_ref === 'string') esPaths.push(esBody.voice_ref);
+    if (esBody.options && typeof esBody.options.voice_samples === 'string') {
+      esBody.options.voice_samples.split(',').forEach(function (x) { if (x.trim()) esPaths.push(x.trim()); });
+    }
+    var esDir = function (p) { var i = String(p).lastIndexOf('/'); return i > 0 ? String(p).slice(0, i) : ''; };
+    if (opts.engineFailAlways) return { status: 500, body: opts.engineFailAlways };
+    var esStale = esPaths.filter(function (p) {
+      var ec253 = (opts.engineSessionAt && info.origin) ? opts.engineSessionAt(info.origin, false) : opts.engineSession;
+      return opts.enginePoison || esDir(p) !== ec253.dir;
+    });
+    if (esStale.length) {
+      return { status: 500, body: JSON.stringify({ error: { message: 'could not open WAV input: ' + esStale[0], type: 'server_error' } }) };
+    }
+    return speechBytesAnswer(opts);
+  }
+  // T-1135: the bag-level knobs the speech leg's shell branch consumed, mirrored from asrFeedAnswer's own
+  // order and from the suite families' shell branches (connFail reads first, above): the empty-reply pair
+  // (one-shot slow, counting fast), then failBody. The single-consumer semantics are the shell matcher's:
+  // whichever leg fires first consumes the counter, speech and transcription alike. The empty reply rejects
+  // with the transport fact lib's T-1114 vocabulary maps to the exit-52 sentence unchanged.
+  if (bag.slowEmptyMs > 0) {
+    var msSE = bag.slowEmptyMs; bag.slowEmptyMs = 0;
+    return new Promise(function (res) { setTimeout(function () { res({ reject: 'fetch failed: other side closed' }); }, msSE); });
+  }
+  if (bag.bootReplies > 0) { bag.bootReplies -= 1; return { reject: 'fetch failed: other side closed' }; }
+  if (bag.failBody) return { status: 500, body: String(bag.failBody) };
+  // T-1114 holdShell knob: the speech half parks here now — it left the shell seam with T-1135.
+  if (opts.holdShell) return heldAnswer(bag, speechBytesAnswer(opts));
+  // T-1135: the bag-level hold family, in the shell branch's order — holdNext counts down first, then the
+  // standing hold; release() drains both lists, exactly as the held.push shape it replaces did.
+  if (bag.holdNext > 0) { bag.holdNext -= 1; return heldAnswer(bag, speechBytesAnswer(opts)); }
+  if (bag.hold) return heldAnswer(bag, speechBytesAnswer(opts));
+  return speechBytesAnswer(opts);
+}
+function speechBytesAnswer(opts) {
+  var raw = opts.speechBytes !== undefined ? opts.speechBytes : 'RIFFfakewavbytes';
+  var u = typeof raw === 'string' ? Uint8Array.from(Buffer.from(raw, 'utf8')) : Uint8Array.from(raw);
+  return { status: 200, bytes: u, contentLength: u.length };
 }
 function uploadAnswer(bag, info) {
   var opts = bag.opts || {};
@@ -432,6 +529,7 @@ function tryAnswer(entry, info) {
     case 'census': return censusAnswer(entry.bag, info);
     case 'installStatus': return installStatusAnswer(entry.bag);
     case 'tasksRun': return tasksRunAnswer(entry.bag, info);
+    case 'speech': return speechAnswer(entry.bag, info);
     case 'diarBatches': return diarBatchesAnswer(entry.bag, info);
     case 'asrFeed': return asrFeedAnswer(entry.bag);
     case 'upload': return uploadAnswer(entry.bag, info);
@@ -467,7 +565,10 @@ function record(bag, info) {
   if (!bag.netReads) bag.netReads = [];
   bag.netReads.push({ url: info.url, reader: info.reader, route: info.route,
     method: info.method || 'GET', bodyText: info.bodyText || '', source: info.source || '',
-    formFields: formFieldsOf(info.init), windowMs: windowMsOf(info.init) });
+    formFields: formFieldsOf(info.init), windowMs: windowMsOf(info.init),
+    // T-1135: the leg's own signal rides the record — a pin that used to read it off a shell spec reads it here now.
+    // The write policy is not a fetch field: it fences the landing door, and the door records it (bag.writeCalls).
+    hasSignal: !!(info.init && info.init.signal) });
   if ((info.route === 'capPage' || info.route === 'capRoot')) {
     if (!bag.capabilityCalls) bag.capabilityCalls = [];
     bag.capabilityCalls.push(info.url);
