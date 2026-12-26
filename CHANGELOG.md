@@ -232,6 +232,8 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.** After the press: one short real take on the primary node, transcribed for its word count (item 15's rule) — the objective check that the byte door delivered speech.
 
+**Verified live 2026-12-26 after the restart press:** ap-2136 (a preset voice on the primary node) rendered ok at 5.1 s / 244,844 bytes with body levels -26.5/-6.7 dB — bytes landed through the door — and ap-2137 transcribed it word-for-word ("After the harness restart, this take landed through the byte door on the primary node.", 15 words): item 15's objective check passed; the byte door delivered speech.
+
 ## The two captured engine pages leave the tree, and every capability page the host suite reads is built by the suite now (T-1134) (2026-12-26 — operator ruling verbatim: "we want to drop those")
 
 **Why.** TODOS item 261's three-way for the two captured engine index pages under `tests/fixture/` — drop, re-capture or keep. The ruling was the first. They were test inputs for the host suite's capability reader and nothing else: no `lib/` or `tools/` code reads them at runtime.
