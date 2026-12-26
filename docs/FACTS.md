@@ -1695,3 +1695,22 @@ voice via --voice-id or --voice-ref" — while the engine's page record declares
 Ruling-obedient, not a defect. The rule this file now carries: **every PocketTTS row names a voice** — the bundle
 record's built-in default or a registry clone; the campaign plan carries it for test runs. The proper fix is
 upstream — an engine that declares its built-in voices on the wire — tracked as `TODOS.md` item 305.
+
+## Family doors and package variants — what the wire merges, what only the loader knows (measured 2026-12-26 on the primary CPU node against its engine source; T-1136) — do not re-derive
+
+A family record on the served page MERGES its packages' doors: one Qwen3-TTS family row carries the tasks
+[tts, clone, design] and capability entries for both clone and design, and the package census propagates that
+merged list onto every variant's row. The engine itself enforces a per-variant matrix at LOAD time — the Base
+variant takes tts plus cloning, VoiceDesign takes tts plus design, CustomVoice takes tts only (read in the
+engine's own source at the fleet's pinned version, unchanged at its upstream tip) — and its custom-voice prefill
+demand a named preset base (`voice_id`, nine names, legacy `speaker` accepted, optional `instruct` description)
+that no served surface declares as required. The measured consequence: a clone dispatch onto a CustomVoice
+package was faithfully offered the family's clone door, staged and sent, and answered by the engine with
+"custom voice prefill requires speaker" — an enforcement its own record never declared. What the loader knows is
+not servable per package today; the per-package signals that ARE served are each model entry's `task` field and
+the model's own `voice_id` enumeration, read through the deep params query. Ruling 2026-12-26 (operator, verbatim):
+"go with the most stable and long term recommended solution", with "we do not want to do any upstream filing" —
+so the plugin states both authorities beside each other (T-1136: the model's own-record fact on the clone and
+design legs of the modes answer, and on the row of such a dispatch before the engine sees it) instead of waiting
+on a serving change. Do not reconstruct the variant matrix from served data, and do not file upstream on this
+without a new word.

@@ -4530,6 +4530,104 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     dPlain1040.ok === true && CT4.bag.capabilityCalls.length - coldReads1040 === 1,
     { reads: CT4.bag.capabilityCalls.length - coldReads1040 });
 
+  // ---- T-1136 (2026-12-26, operator rulings verbatim: "go with the most stable and long term recommended
+  // solution" and "we do not want to do any upstream filing"; earlier in the round: "giving better error
+  // description and tipps in the refusals/errors sounds like the best way"): a family record merges its
+  // packages' doors while the model's own record speaks per package. The modes answer states both beside each
+  // other on the clone and design legs, and such a dispatch carries the package fact on its row before the
+  // engine sees it. A silent record stays silent - permissive as always - and clean families answer unchanged. ----
+  // The pad is the T-781 fixture's own trick: a params-table page under the reader's byte floor
+  // (2048) is refused before it is parsed, so the fixture carries the same top-level filler that
+  // fixture uses to clear it.
+  const PAGE836 = JSON.stringify({ object: 'list', pad: 'x'.repeat(1500), data: [
+    { id: 'mmdoor-custom', family: 'mmdoor_tts', task: 'tts', params: [
+      { name: 'voice_id', type: 'enum', required: false, values: ['aiden', 'ryan', 'serena'], description: 'Named preset speaker from the checkpoint.' },
+      { name: 'temperature', type: 'number', required: false, default: 1.0 } ] },
+    { id: 'mmdoor-default', family: 'mmdoor_tts', task: 'tts', params: [
+      { name: 'voice_id', type: 'enum', required: false, values: ['alpha', 'beta'], default: 'alpha' } ] },
+    { id: 'mmdoor-plain', family: 'mmdoor_tts', task: 'tts', params: [
+      { name: 'temperature', type: 'number', required: false, default: 1.0 } ] },
+    // The two door-bearing members: a family record's task list is the union of its models' entries, so the
+    // clone and design doors the pins ask about only exist when members name them. Empty params keep the
+    // channel analysis quiet - these members declare nothing about a reference voice.
+    { id: 'mmdoor-clon', family: 'mmdoor_tts', task: 'clone', params: [] },
+    { id: 'mmdoor-vdes', family: 'mmdoor_tts', task: 'design', params: [] },
+    { id: 'mmflat-tts', family: 'mmflat_tts', task: 'tts', params: [
+      { name: 'temperature', type: 'number', required: false, default: 1.0 } ] },
+    // The clone-shaped second family the dispatch pins ride: its custom member's voice_id declares an EMPTY
+    // values list - a record saying "this checkpoint has no built-in voices" - so the family's built-in list
+    // stays empty and a registry-voice dispatch passes the existing built-in gate exactly as a real clone
+    // family passes it. The silent member names no voice parameter at all: no record, no fact, permissive.
+    { id: 'mmdoor2-custom', family: 'mmdoor2_tts', task: 'tts', params: [
+      { name: 'voice_id', type: 'enum', required: false, values: [], description: 'No built-in voices on this checkpoint.' },
+      { name: 'temperature', type: 'number', required: false, default: 1.0 } ] },
+    { id: 'mmdoor2-clon', family: 'mmdoor2_tts', task: 'clone', params: [] },
+    { id: 'mmdoor2-silent', family: 'mmdoor2_tts', task: 'tts', params: [
+      { name: 'temperature', type: 'number', required: false, default: 1.0 } ] } ] });
+  const C836 = makeCtx({ fastTimers: true, healthOk: true,
+    capabilityPage: PAGE836,
+    modelsPayload: { object: 'list', data: [
+      { id: 'mmdoor-custom', family: 'mmdoor_tts', task: 'tts', mode: 'offline', loaded: false },
+      { id: 'mmdoor-default', family: 'mmdoor_tts', task: 'tts', mode: 'offline', loaded: false },
+      { id: 'mmdoor-plain', family: 'mmdoor_tts', task: 'tts', mode: 'offline', loaded: false },
+      { id: 'mmflat-tts', family: 'mmflat_tts', task: 'tts', mode: 'offline', loaded: false },
+      { id: 'mmdoor2-custom', family: 'mmdoor2_tts', task: 'tts', mode: 'offline', loaded: false },
+      { id: 'mmdoor2-clon', family: 'mmdoor2_tts', task: 'clone', mode: 'offline', loaded: false },
+      { id: 'mmdoor2-silent', family: 'mmdoor2_tts', task: 'tts', mode: 'offline', loaded: false } ] },
+    fsSeed: { [STATE]: JSON.stringify({ version: 3,
+      endpoints: { tts: { url: 'http://cpu1.test:8963', route: 'speech' } },
+      voices: { mmvoice836: { ref_wav: '', ref_text: 'a fixture reference sentence for the door note pin' } } }) } });
+  mod.apply(C836.ctx);
+  const api836 = apiOf953(C836);
+  await tick(40);
+  await call(api836, '/api/deepamp/get_models?fn=tts', 'GET');
+  await tick(40);
+  // The record cache is warmed through the door T-781 proves reads it: a modes answer about a model whose
+  // family record was never read states no doors at all, and that silence is not what these pins measure.
+  await call(api836, '/api/deepamp/model_capabilities?fn=tts', 'GET');
+  await tick(40);
+  const becauseOf836 = function (ans, mode) {
+    return (((ans.voice_modes || []).filter(function (m) { return m.mode === mode; })[0]) || {}).because || '';
+  };
+  const vmCustom836 = JSON.parse((await call(api836, '/api/deepamp/voice_modes?fn=tts&model=mmdoor-custom', 'GET')).body);
+  const vmDefault836 = JSON.parse((await call(api836, '/api/deepamp/voice_modes?fn=tts&model=mmdoor-default', 'GET')).body);
+  const vmPlain836 = JSON.parse((await call(api836, '/api/deepamp/voice_modes?fn=tts&model=mmdoor-plain', 'GET')).body);
+  const vmFlat836 = JSON.parse((await call(api836, '/api/deepamp/voice_modes?fn=tts&model=mmflat-tts', 'GET')).body);
+  ok('T-1136: the clone and design offers state the model-s own record beside the family-s merged door',
+    vmCustom836.ok === true
+    && /names 3 speakers with no default of its own/.test(becauseOf836(vmCustom836, 'clone_sample'))
+    && /names 3 speakers/.test(becauseOf836(vmCustom836, 'voice_design')),
+    { clone: becauseOf836(vmCustom836, 'clone_sample'), design: becauseOf836(vmCustom836, 'voice_design') });
+  ok('T-1136: a record that names its default says so in the same clause',
+    /names 2 speakers and defaults to "alpha"/.test(becauseOf836(vmDefault836, 'clone_sample')),
+    { clone: becauseOf836(vmDefault836, 'clone_sample') });
+  ok('T-1136: a silent record stays silent — the answer carries no fact clause anywhere',
+    vmPlain836.ok === true && !/this model-s own record/.test(JSON.stringify(vmPlain836)),
+    { modes: JSON.stringify(vmPlain836.voice_modes || []).slice(0, 240) });
+  ok('T-1136: a clean family (no merged door to state) offers no clone or design leg and carries no fact clause',
+    vmFlat836.ok === true && !/own record names/.test(JSON.stringify(vmFlat836))
+    && !(vmFlat836.voice_modes || []).some(function (m) { return m.mode === 'clone_sample' || m.mode === 'voice_design'; }),
+    { modes: (vmFlat836.voice_modes || []).map(function (m) { return m.mode; }) });
+  const dNote836 = JSON.parse((await call(api836, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'mmdoor2-custom', text: 'door note pin', voice: 'mmvoice836', voice_mode: 'clone_sample' })).body);
+  await tick(400);
+  const rowNote836 = JSON.parse((await call(api836, '/api/deepamp/job_status/' + dNote836.job_id, 'GET')).body);
+  ok('T-1136: the clone dispatch carries the package-s own fact on its row before the engine sees it',
+    dNote836.ok === true && rowNote836.voice_mode === 'clone_sample'
+    && /this model-s own record declares no built-in voice of its own/.test(rowNote836.note || '')
+    && /family record-s door for mmdoor2_tts/.test(rowNote836.note || ''),
+    { dispatch_ok: dNote836.ok, error: String(dNote836.error || '').slice(0, 240), job_id: dNote836.job_id || null,
+      note: rowNote836.note || null, voice_mode: rowNote836.voice_mode || null });
+  ok('T-1136: the fact appears once on the row — the content guard holds',
+    (rowNote836.note || '').indexOf('declares no built-in voice') >= 0
+    && (rowNote836.note || '').indexOf('declares no built-in voice') === (rowNote836.note || '').lastIndexOf('declares no built-in voice'),
+    { note: rowNote836.note || null, error: String(dNote836.error || '').slice(0, 240) });
+  const dSilent836 = JSON.parse((await call(api836, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'mmdoor2-silent', text: 'silent package pin', voice: 'mmvoice836', voice_mode: 'clone_sample' })).body);
+  await tick(400);
+  const rowSilent836 = JSON.parse((await call(api836, '/api/deepamp/job_status/' + dSilent836.job_id, 'GET')).body);
+  ok('T-1136: a dispatch onto a silent package carries no door fact — permissive as always',
+    dSilent836.ok === true && !/this model-s own record/.test(rowSilent836.note || ''),
+    { dispatch_ok: dSilent836.ok, error: String(dSilent836.error || '').slice(0, 240), note: rowSilent836.note || null });
+
   // ---- a stopped endpoint must not look like a healthy catalog ------------------
   // 2026-09-17: both audio.cpp services were stopped and the panel still showed all
   // 9 models, because fetchModels silently falls back to its cache. It still falls

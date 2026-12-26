@@ -220,6 +220,26 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## The modes answer and the row state which model serves what — the model's own speaker declaration beside its family's merged door (T-1136) (2026-12-26 — operator rulings verbatim: "go with the most stable and long term recommended solution"; "we do not want to do any upstream filing")
+
+Origin: a clone dispatch onto the primary node's CustomVoice package answered the engine's "custom voice
+prefill requires speaker" after the lane had faithfully offered the family's clone door — an enforcement the
+engine's served record never declares, and filing it upstream is ruled out. The shape ruled earlier in the round:
+"giving better error description and tipps in the refusals/errors sounds like the best way" — the tip-centric,
+mismatch-conditional variant. Built: one pure fact-builder (the model's own speaker declaration, from the record
+the deep params read already holds) consumed by BOTH the modes answer's clone and design legs and a
+content-guarded note on such a dispatch's row before the engine sees it — the T-895 same-function rule. Cache-only:
+no page read is added to a render; a silent record stays silent and a clean family answers byte-identically. The
+`clone_required` legs are deliberately untouched: their premise (a family with zero built-ins) cannot coexist with
+a declaring model record. Xref: the engine's per-variant task matrix (Base tts+cloning, VoiceDesign tts+design,
+CustomVoice tts-only) and its custom-voice option mapping were read at the fleet's pinned version and are unchanged
+at its upstream tip; the served page merges doors per family and the census propagates the merge — recorded in
+docs/FACTS.md. Measured: host suite 3064 -> 3071 assertions, 0 fail (7 new pins; run logs under scratch/); full
+matrix RC=0 across every suite. Fixture notes from the rounds: a params-table page under the reader's 2048-byte
+floor is refused before parsing (the T-781 pad trick applies), and a family whose record names built-in speakers
+refuses a non-built-in voice before the row exists — the dispatch pins ride a clone-shaped family for exactly that
+reason. **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
+
 ## The speech render leg lands its bytes through the fs service's byte door, and curl leaves the render lane with it (T-1135) (2026-12-26 — operator's ruling verbatim: "Migrate to writeBytes", given at an agenda card on item 318)
 
 **Why.** Item 318 had filed the speech leg as the last write leg riding curl, pending a fence ruling. Inspection found the premise stale: the runtime fs contract carries `writeBytes(target, data, expected, signal, sandboxPolicy)` — exact bytes published atomically, the per-call sandbox policy putting the fence inside the service call, and AbortSignal cancellation — while no presence audit existed anywhere in the tree: a host without curl failed every speech render at spawn, its cause far away. The operator ruled: migrate now.
