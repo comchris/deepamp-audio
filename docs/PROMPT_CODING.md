@@ -36,9 +36,10 @@ docs as PROMPT_... and point at it from AGENTS.md").
 2. One suite: `node tests/<name>.test.cjs`. Run the affected suite while working, and the whole set before a chunk
    is called done.
 3. Two files outside `tests/` are read with a real `readFileSync` and are part of the package: `MODELS_TABLE.md` and
-   `MODEL_PROVENANCE.md` in this directory. The two captured engine pages the host suite reads are inside the tests
-   tree at `tests/fixture/…` since 2026-11-12 (T-816) and are part of the package in exactly the same way. A copy
-   that leaves any of them out fails. Editing those two documents is a code-adjacent change.
+   `MODEL_PROVENANCE.md` in this directory. A copy that leaves either out fails. Editing those two documents is a
+   code-adjacent change. (The two captured engine pages the host suite used to read at `tests/fixture/…` left the
+   tree on 2026-12-26 — `CHANGELOG.md` T-1134, operator ruling: "we want to drop those"; the suite builds its
+   capability pages synthetically now.)
 4. Full-run logs, pre-change copies and measured dumps go to `scratch/`. Never into the old working tree
    (operator ruling 2026-11-06), and never into `docs/`.
 5. `tests/tooltips.test.cjs` prints a hover-length measure over the panel. A measure is not a failure. `tests/

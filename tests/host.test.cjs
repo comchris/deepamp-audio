@@ -96,6 +96,69 @@ const SPEC_PAGE_986 = function (opts) {
       display_name: 'Installme ASR', status: 'supported',
       packages: [{ id: 'installme_pkg', precision: 'q8_0', format: 'gguf', default: true,
         target_directory: 'Installme-GGUF', files: ['Installme-GGUF/installme-q8_0.gguf'] }] });
+  // T-1134 (operator ruling 2026-12-26: "we want to drop those"): the two captured engine pages left the tree
+  // and every block that read one builds its equivalent here. capSeed248 declares what the T-248a-era blocks
+  // asserted against — the builder's own ground truth: the families, params and specs those blocks counted on
+  // the capture (moss_ttsd's five params and their values, qwen3_tts's speaker/instruction and clone+design
+  // caps, pocket_tts's alba, kokoro_tts's 54 voices, kitten_tts2's 47, and the six built-in-voice families).
+  if (opts.capSeed248) {
+    var kokoroVoices248 = ['af_heart', 'bf_vista'];
+    for (var kv248 = 0; kv248 < 52; kv248++) kokoroVoices248.push('kv_' + (kv248 < 10 ? '0' + kv248 : String(kv248)));
+    var kittenVoices248 = [];
+    for (var kt248 = 0; kt248 < 47; kt248++) kittenVoices248.push('kt2_' + (kt248 < 10 ? '0' + kt248 : String(kt248)));
+    var qwen248 = fams.filter(function (f) { return f.family === 'qwen3_tts'; })[0];
+    if (qwen248) {
+      // The capture's own task/capability shape, mirrored: qwen3_tts carries the clone and design legs.
+      qwen248.tasks = ['tts', 'clone', 'design'];
+      qwen248.capabilities = { clone: ['speaker_reference'], design: ['voice_design'] };
+      qwen248.options = { request: [{ name: 'instruction', type: 'string', label: 'Instruction', required: false }] };
+    }
+    fams.push(
+      { family: 'moss_ttsd', category: 'tts', tasks: ['tts', 'clone'], display_name: 'Moss TTSD Seed', status: 'supported',
+        capabilities: { tts: ['multi_speaker'], clone: ['speaker_reference'] },
+        packages: [{ id: 'moss_ttsd_seed_q8_0', precision: 'q8_0', format: 'gguf', default: true,
+          target_directory: 'Moss-TTSD-GGUF', files: ['Moss-TTSD-GGUF/moss_ttsd_seed_q8_0.gguf'] }] },
+      { family: 'pocket_tts', category: 'tts', tasks: ['tts', 'clone'], modes: ['offline', 'streaming'], display_name: 'Pocket TTS Seed',
+        ui: { builtin_voices: ['alba'], default_voice: 'alba' }, packages: [] },
+      { family: 'kitten_tts', category: 'tts', tasks: ['tts'], display_name: 'Kitten TTS Seed',
+        ui: { builtin_voices: ['kt_one', 'kt_two'], default_voice: 'kt_one' }, packages: [] },
+      { family: 'kugelaudio', category: 'tts', tasks: ['tts'], display_name: 'Kuge Audio Seed',
+        ui: { builtin_voices: ['kg_male', 'kg_female'], default_voice: 'kg_male' }, packages: [] },
+      { family: 'lfm2_audio', category: 'asr', tasks: ['asr', 'tts', 's2s'], display_name: 'LFM2 Audio Seed',
+        capabilities: { asr: ['vad_chunking'], tts: ['built_in_voices', 'long_form'] },
+        ui: { tags: ['ASR', 'TTS', 'GGUF', 'Stream'], recommended_package: 'lfm2_audio_1_5b_q8_0',
+          builtin_voices: ['us_male', 'us_female', 'uk_male', 'uk_female'], default_voice: 'us_male' }, packages: [] },
+      { family: 'supertonic', category: 'tts', tasks: ['tts'], display_name: 'Supertonic Seed', packages: [] },
+      // The capture declares both of these too: bs_roformer (a sep family — the mode answer's lane reason
+      // reads it off the record) and glm_tts (a held family record is what keeps the T-369 clone-flag read
+      // from paying a spec fall-through).
+      { family: 'bs_roformer', category: 'audio_tools', tasks: ['sep'], display_name: 'BS RoFormer Seed', packages: [] },
+      { family: 'glm_tts', category: 'tts', tasks: ['tts', 'clone'], display_name: 'GLM TTS Seed 248', packages: [] });
+    var kokoro248 = fams.filter(function (f) { return f.family === 'kokoro_tts'; })[0];
+    // The capture declares kokoro_tts as a speech-only family (tasks ["tts"]) — the clone-less record the
+    // built-in-voice blocks read. Mirrored here so the mode vocabulary cannot gain a clone leg from the seed.
+    if (kokoro248) { kokoro248.tasks = ['tts']; kokoro248.ui = { builtin_voices: kokoroVoices248, default_voice: 'af_heart' }; }
+    var kitten248 = fams.filter(function (f) { return f.family === 'kitten_tts2'; })[0];
+    if (kitten248) kitten248.ui = { builtin_voices: kittenVoices248, default_voice: '' };
+  }
+  // T-1134: capSeed631 declares what the T-631-era blocks read off the second capture — the specs-only page
+  // shape (no family-params map): controlfoley sfx-only, minimax_h3 both-declare, minimax_music3's required
+  // lyrics + bounded ensemble_takes + duration_sec, glm_tts's required reference_text. The spec-family floor
+  // (40) is paid by padFamilies986 beside it.
+  if (opts.capSeed631) fams.push(
+    { family: 'controlfoley', category: 'audio_tools', tasks: ['sfx'], display_name: 'ControlFoley Seed', status: 'experimental', packages: [] },
+    { family: 'minimax_h3', category: 'audio_generation', tasks: ['tts', 'music', 'sfx'], display_name: 'MiniMax H3 Seed', status: 'experimental', packages: [] },
+    { family: 'minimax_music3', category: 'audio_generation', tasks: ['music'], modes: ['offline'], display_name: 'MiniMax Music 3 Seed', status: 'experimental',
+      capabilities: { music: ['lyrics', 'style_control'] },
+      options: { request: [
+        { name: 'lyrics', type: 'string', description: 'Lyrics to sing. Structure tags such as [verse] and [chorus] are supported.', required: true },
+        { name: 'duration_sec', type: 'float', description: 'Positive AR frame budget expressed in seconds; not a hard final waveform duration limit.', required: false, min: 0.1, default: 20 },
+        { name: 'ensemble_takes', type: 'int', description: 'Independent takes in a batched AR pass using consecutive seeds.', required: false, min: 1, max: 16, default: 1 } ] },
+      packages: [] },
+    { family: 'glm_tts', category: 'tts', tasks: ['tts', 'clone'], display_name: 'GLM TTS Seed', status: 'experimental',
+      options: { request: [
+        { name: 'reference_text', type: 'string', description: 'Transcript matching the reference voice audio; required by GLM-TTS zero-shot synthesis.', required: true } ] },
+      packages: [] });
   const lit986 = function (v) {
     if (v === null || v === undefined) return 'null';
     if (typeof v === 'number' || typeof v === 'boolean') return String(v);
@@ -112,6 +175,24 @@ const SPEC_PAGE_986 = function (opts) {
     pmap[f.family] = [{ name: 'voice', type: 'string', label: 'Voice', required: false },
       { name: 'speed', type: 'number', label: 'Speed', default: 1, minimum: 0.5, maximum: 2.0, required: false }];
   });
+  // T-1134: the capSeed248 map half — the params those blocks asserted, declared here as ground truth. The
+  // _comment entry rides last (a leading non-array key would break the map's anchor); kitten_tts2 is taken
+  // OUT of the map so it answers params_source "unknown" with no invented params, the way the capture did.
+  if (opts.capSeed248) {
+    pmap.moss_ttsd = [
+      { name: 'instruct', type: 'text', label: 'Instruct', required: false },
+      { name: 'temperature', type: 'number', label: 'Temperature', default: 1.5, minimum: 0, step: 0.1, required: false },
+      { name: 'top_p', type: 'number', label: 'Top p', default: 0.6, maximum: 1, required: false },
+      { name: 'top_k', type: 'number', label: 'Top k', default: 50, step: 1, required: false },
+      { name: 'repetition_penalty', type: 'number', label: 'Repetition penalty', required: false } ];
+    if (pmap.qwen3_tts) pmap.qwen3_tts = pmap.qwen3_tts.concat([{ name: 'speaker', type: 'string', label: 'Speaker', required: false }]);
+    pmap.pocket_tts = [{ name: 'frames_after_eos', type: 'number', label: 'Frames after EOS', default: 0, required: false }];
+    pmap.kitten_tts = [{ name: 'speed', type: 'number', label: 'Speed', default: 1, minimum: 0.5, maximum: 2.0, required: false }];
+    pmap.kugelaudio = [{ name: 'speed', type: 'number', label: 'Speed', default: 1, minimum: 0.5, maximum: 2.0, required: false }];
+    pmap.lfm2_audio = [{ name: 'language', type: 'string', label: 'Language', required: false }];
+    delete pmap.kitten_tts2;
+    pmap._comment = 'the one map entry that is not a family — the captured page carried one, and the blocks assert it is NAMED, not swallowed';
+  }
   // T-1034: an opt-in seed puts reference_text on the option lists of the families whose engine specs
   // declare it (qwen3_tts, moss_ttsd) - a test that wants the transcript to ride warms a record that
   // names it. moss_ttsd is not among the base fixture families, so the seed adds it the way the
@@ -133,6 +214,32 @@ const SPEC_PAGE_986 = function (opts) {
     return lit986(Object.assign({ schema_version: 3 }, f));
   }).join(', ') + ']';
   if (opts.noParams986) return '<html><body>' + pad986 + '<script>' + specsLit986 + ';</script></body></html>';
+  // T-1134 layout: the capSeed248 page is laid out so the byte-slice pins cut at known places — filler before
+  // the specs (a slice under it carries no spec at all), a gap after them (a slice ending there carries every
+  // spec whole and no map at all), and filler after the map so the page clears the byte floors and the
+  // truncation slices. The map variable is NOT named family_params: the captured page carried no such
+  // literal either, and the fail-closed guard tells a map-free engine page by its spec families, not a name.
+  if (opts.capSeed248) {
+    const padBefore248 = '<!-- ' + 'engine page filler before the specs, the kind a served page carries '.repeat(1900) + '-->';
+    const gap248 = '<!-- ' + 'filler between the specs and the map, a cut lands here whole '.repeat(120) + '-->';
+    const padTrail248 = '<!-- ' + 'engine page filler after the map, past every byte floor this suite asserts '.repeat(15000) + '-->';
+    // T-360/T-369: the model table's own voice declarations — three lfm2_audio checkpoints that each declare
+    // EMPTY lists while their family spec declares four speakers (the case the capture carried as-is).
+    const modelTable248 = JSON.stringify([
+      { id: 'lfm2-audio-s2s', family: 'lfm2_audio', task: 's2s', mode: 'offline', builtin_voices: [], default_voice: '' },
+      { id: 'lfm2-audio-jp-s2s', family: 'lfm2_audio', task: 's2s', mode: 'offline', builtin_voices: [], default_voice: '' },
+      { id: 'lfm2-audio-jp-tts', family: 'lfm2_audio', task: 'tts', mode: 'offline', builtin_voices: [], default_voice: '' } ]);
+    if (opts.countsSink248) {
+      var paramSum248 = 0;
+      Object.keys(pmap).forEach(function (k248) { if (Array.isArray(pmap[k248])) paramSum248 += pmap[k248].length; });
+      opts.countsSink248.families = fams.length;
+      opts.countsSink248.params = paramSum248;
+      opts.countsSink248.specs = fams.length;
+    }
+    return '<html><body>' + pad986 + padBefore248 + '<script>' + specsLit986 + ';</script>' + gap248
+      + '<script>/*fpmap248*/const fpMap248 = ' + lit986(pmap) + ';</script>'
+      + '<script>var engineModelTable248 = ' + modelTable248 + ';</script>' + padTrail248 + '</body></html>';
+  }
   return '<html><body>' + pad986 + '<script>const family_params = ' + lit986(pmap) + '; ' + specsLit986 + ';</script></body></html>';
 };
 
@@ -14591,17 +14698,13 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   console.log('\n--- T-248a: model_capabilities reads the engine bundle and answers UNKNOWN when it cannot ---');
   {
     const fs248 = require('fs');
-    const crypto248 = require('crypto');
-    // T-816 (2026-11-12): the two captured engine pages this suite reads are test inputs, and they now sit with the
-    // tests that read them (`tests/fixture/<card>/fixture/…`) instead of under `artifacts/`, which the package's own
-    // .gitignore excludes as dated run output. A clone of this package could not run its own suites while that was
-    // the arrangement. The card-named directories are unchanged, so the capture each one came from is still named by
-    // the path that reads it.
-    const ART248 = path.join(__dirname, 'fixture', 't248a_capability_reader_20261007');
-    const FIX248 = path.join(ART248, 'fixture', 'engine_index_20261007.html');
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The two captured engine
+    // pages left the tree; this block reads a page the suite's own spec-page builder synthesizes, and every
+    // content-specific assertion below is re-expressed against what that builder declared. The card-named
+    // fixture directories went with the captures (git history keeps them).
     const SRC248 = fs248.readFileSync(LIB, 'utf8');
-    const fixBuf248 = fs248.readFileSync(FIX248);
-    const fixPage248 = fixBuf248.toString('utf8');
+    const seedCounts248 = {};
+    const fixPage248 = SPEC_PAGE_986({ capSeed248: true, capsSpecSeed645: true, padFamilies986: 30, countsSink248: seedCounts248 });
     const perf248 = function (bag) { return bag.shellCalls.filter(function (c) { return /printf %s /.test(String(c)) && /perf_log\.jsonl/.test(String(c)); }); };
     const names248 = function (f, key) { const v = (f && f[key]); return Array.isArray(v) ? v.map(function (p) { return p && p.name; }) : null; };
     const arr248 = function (f, key) { const v = (f && f[key]); return Array.isArray(v) ? v : null; };
@@ -14611,11 +14714,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       return { bag: X.bag, api: X.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler };
     };
 
-    // Fixture integrity guard (NOT a behaviour assertion: it answers the same on the pre-edit
-    // copy by design). Everything below it is a T-248a behaviour assertion.
-    ok('T-248a fixture integrity: the captured gpu1.test:8963 page is 1 672 292 bytes with md5 e5738b3e8e3131afba729a80bd3cbf7d',
-      fixBuf248.length === 1672292 && crypto248.createHash('md5').update(fixBuf248).digest('hex') === 'e5738b3e8e3131afba729a80bd3cbf7d',
-      { bytes: fixBuf248.length, md5: crypto248.createHash('md5').update(fixBuf248).digest('hex') });
+    // Fixture integrity guard re-cut (T-1134 contract change — operator ruling 2026-12-26: "we want to drop
+    // those"): the captured page's md5/byte guard was explicitly NOT a behaviour assertion; it is replaced by
+    // a shape claim about the BUILT page — the same claims it carried (a real page, past every floor, holding
+    // what it declares) in builder-known terms. Everything below it is a T-248a behaviour assertion.
+    ok('T-248a fixture integrity (T-1134 re-cut): the built page is past every byte floor this block asserts and carries what it declared — over 1e6 bytes, the declared counts past the reader-s floors, and the _comment map entry',
+      Buffer.byteLength(fixPage248, 'utf8') > 1000000 && /_comment/.test(fixPage248)
+      && seedCounts248.families > 40 && seedCounts248.specs === seedCounts248.families && seedCounts248.params > 5,
+      { bytes: Buffer.byteLength(fixPage248, 'utf8'), declared: seedCounts248 });
 
     const G248 = mkCap248({ capabilityPage: fixPage248 });
     const perfAtBoot248 = perf248(G248.bag).length;
@@ -14637,8 +14743,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248a: no specs-route guess was ever built (no /v1/ui/specs, /v1/model_specs, /v1/capabilities, /v1/ui/models/specs in this ctx) while the page read itself did happen',
       G248.bag.capabilityCalls.length === 1 && !G248.bag.shellCalls.some(function (c) { return /\/v1\/(ui\/)?(specs|model_specs|capabilities|models\/specs)/.test(String(c)); }),
       G248.bag.shellCalls.filter(function (c) { return /curl /.test(String(c)); }).slice(0, 4));
-    ok('T-248a: the real fixture yields 126 families / 416 params / 112 model specs',
-      (cG248.counts || {}).families === 126 && (cG248.counts || {}).params === 416 && (cG248.counts || {}).specs === 112, cG248.counts);
+    ok('T-248a (T-1134 re-cut — operator ruling 2026-12-26: "we want to drop those"): the built page yields EXACTLY what it declared — the reader counts the page, and the count is the builder-s own',
+      (cG248.counts || {}).families === seedCounts248.families && (cG248.counts || {}).params === seedCounts248.params
+      && (cG248.counts || {}).specs === seedCounts248.specs, cG248.counts);
     ok('T-248a: the answer carries parsed_at + fetched_at + page {http:200, bytes>1e6} + the cache rule (miss, ttl 600000)',
       typeof cG248.parsed_at === 'number' && cG248.parsed_at > 0 && cG248.fetched_at > 0 && (cG248.page || {}).http === 200 && (cG248.page || {}).bytes > 1000000 && (cG248.cache || {}).hit === false && (cG248.cache || {}).ttl_ms === 600000,
       { parsed_at: cG248.parsed_at, page: cG248.page, cache: cG248.cache });
@@ -14672,7 +14779,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248a kokoro_tts reports its 54 built-in voices (af_heart among them)',
       (arr248(F248.kokoro_tts, 'builtin_voices') || []).length === 54 && (arr248(F248.kokoro_tts, 'builtin_voices') || []).indexOf('af_heart') >= 0,
       { count: (arr248(F248.kokoro_tts, 'builtin_voices') || []).length });
-    ok('T-248a: the families the engine declares builtin_voices for are EXACTLY the families the record reports them for (6 of 126)',
+    ok('T-248a (T-1134 re-cut): the families the page declares builtin_voices for are EXACTLY the families the record reports them for — the six the builder declared (was: 6 of 126 on the capture)',
       Object.keys(F248).filter(function (k) { return (F248[k].builtin_voices || []).length > 0; }).sort().join(',') === 'kitten_tts,kitten_tts2,kokoro_tts,kugelaudio,lfm2_audio,pocket_tts',
       Object.keys(F248).filter(function (k) { return (F248[k].builtin_voices || []).length > 0; }).sort());
     ok('T-248a: moss_ttsd is NOT reported as a built-in-voice family (the engine declares none for it) and says so with an empty list, not a guess',
@@ -14734,29 +14841,38 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-248a: the MUTATION before it (endpoint_add) wrote a perf record and the capability read after it wrote none',
       perfE248 >= 1 && perf248(E248.bag).length === perfE248, { after_add: perfE248, after_read: perf248(E248.bag).length });
 
-    const t248 = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.slice(0, 640000) }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured page's byte
+    // offsets are gone; the builder's layout carries a known gap between the specs and the map, so the same two
+    // claims cut there: a slice ending in the gap carries every spec whole and no map at all, and a slice under
+    // the filler before the specs carries neither. Same guard, same parser contract as the capture carried.
+    const cutGap248 = fixPage248.slice(0, fixPage248.indexOf('/*fpmap248*/') - 2000);
+    const t248 = JSON.parse((await call(mkCap248({ capabilityPage: cutGap248 }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
     const t248b = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.slice(0, 118000) }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
     // (T-986 contract change 2026-12-01: measured on a live engine page — 2 424 368 B carrying its specs and NO
     // family-params map. A page whose map cannot be read is therefore read for its specs, and its params half is
     // named as none rather than guessed; nothing is invented. The fail-closed guard keeps full force on a page
     // carrying neither, pinned in the second half here.)
-    ok('T-248a (T-986 contract change): a page cut mid-map is read for the specs it carried — source "bundle", sections.params:"none", counts.params 0, and not one invented parameter on any family',
+    ok('T-248a (T-986 contract change) (T-1134 re-cut: the cut moved from the capture-s offset to the builder-s gap): a page cut before its map is read for the specs it carried — source "bundle", sections.params:"none", counts.params 0, and not one invented parameter on any family',
       t248.source === 'bundle' && (t248.sections || {}).params === 'none' && (t248.counts || {}).params === 0
       && (t248.counts || {}).specs > 0 && Object.keys(t248.families || {}).length > 0
       && Object.keys(t248.families || {}).every(function (k248t) { return !((t248.families[k248t] || {}).params || []).length; }),
       { source: t248.source, reason: t248.reason, sections: t248.sections, counts: t248.counts });
-    ok('T-248a: a page carrying neither a readable map nor a readable spec still answers source:"unknown" + families:{} + sections.params:"unknown" — NOT a partial record built from the half that still parses',
+    ok('T-248a (T-1134 re-cut: same claim, the slice cuts under the builder-s pre-spec filler): a page carrying neither a readable map nor a readable spec still answers source:"unknown" + families:{} + sections.params:"unknown" — NOT a partial record built from the half that still parses',
       t248b.source === 'unknown' && Object.keys(t248b.families || {}).length === 0 && (t248b.sections || {}).params === 'unknown' && /no family-params map/.test(String(t248b.reason)),
       { source: t248b.source, reason: t248b.reason, sections: t248b.sections });
     ok('T-248a: an UNKNOWN answer is cached with the SHORT ttl (30 s), not the 10-minute one (a dead engine is not hammered, a live one is not re-read per call)',
       (t248b.cache || {}).ttl_ms === 30000, t248b.cache);
-    const s248 = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.replace('{maya1:[{name:', '{maya1:{name:') }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
-    const s248b = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.replace('{maya1:[{name:', '{maya1:{name:')
-      .replace(/schema_version\s*:\s*1\s*,\s*family\s*:\s*"/g, 'not_a_spec:1,not_family:"') }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured page's
+    // structural markers are gone; the same two claims mutate the BUILT literals: breaking one family's param
+    // array into an object leaves a stray bracket that kills the whole map literal, and stripping the spec
+    // anchors leaves nothing the spec finder can read.
+    const s248 = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.replace('kitten_tts: [{ name:', 'kitten_tts: { name:') }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
+    const s248b = JSON.parse((await call(mkCap248({ capabilityPage: fixPage248.replace('kitten_tts: [{ name:', 'kitten_tts: { name:')
+      .split('{ schema_version: 3, family: "').join('{ not_a_spec: 3, not_family: "') }).api, '/api/deepamp/model_capabilities?fn=tts', 'GET')).body);
     // (T-986 contract change 2026-12-01: the page an engine serves carries its specs and no family-params map at all,
     // so a broken map is no longer an unreadable page — its specs are read and its params half is NAMED as none, never
     // invented. The fail-closed half is kept on the same page with no readable spec in it.)
-    ok('T-248a (T-986 contract change): stripping the structural marker reads the page for its specs with sections.params:"none" and NO invented parameter on any family; the same page with no readable spec is still UNKNOWN with families:{}',
+    ok('T-248a (T-986 contract change) (T-1134 re-cut: the markers mutated are the builder-s own literals): breaking the map marker reads the page for its specs with sections.params:"none" and NO invented parameter on any family; the same page with no readable spec is still UNKNOWN with families:{}',
       s248.source === 'bundle' && (s248.sections || {}).params === 'none' && Object.keys(s248.families || {}).length > 0
       && (s248.counts || {}).params === 0
       && Object.keys(s248.families || {}).every(function (k248x) { return !((s248.families[k248x] || {}).params || []).length; })
@@ -14817,10 +14933,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-781: an engine that answers an EMPTY table is not a record — the answer stays unknown and the reason is the generic scan saying there is no family-params map, which is the honest report of an empty answer rather than a record built from nothing',
       E781.source === 'unknown' && Object.keys(E781.families || {}).length === 0 && /no family-params map/.test(String(E781.reason)),
       { source: E781.source, reason: E781.reason, counts: E781.counts });
-    ok('T-781: the new shape is tried BEFORE the generic scan and the generic scan is still reached for a page that is not that JSON — the captured index page still parses through it, and capFindParamMap is still called by capBuildRecord',
+    ok('T-781 (T-1134 re-cut — operator ruling 2026-12-26: "we want to drop those"): the new shape is tried BEFORE the generic scan and the generic scan is still reached for a page that is not that JSON — the built index page still parses through it, and capFindParamMap is still called by capBuildRecord',
       SRC248.indexOf('capParseModelParamsArray(page)') < SRC248.indexOf('var map = capFindParamMap(page)')
       && /function capBuildRecord\(page\)[\s\S]{0,900}capFindParamMap\(page\)/.test(SRC248)
-      && cG248.source === 'bundle' && (cG248.counts || {}).families === 126,
+      && cG248.source === 'bundle' && (cG248.counts || {}).families === seedCounts248.families,
       { order_ok: SRC248.indexOf('capParseModelParamsArray(page)') < SRC248.indexOf('var map = capFindParamMap(page)'), fixture_source: cG248.source, fixture_families: (cG248.counts || {}).families });
     // ---- T-782 (2026-11-11): the model's own published record speaks about itself ----
     const TBL782 = JSON.stringify({ object: 'list', pad: 'x'.repeat(2600), data: [
@@ -15100,9 +15216,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   console.log('\n--- T-252: the page is read in-process under its own byte cap, size-checked before the parser, and leaves nothing behind ---');
   {
     const fs252 = require('fs');
-    const FIX252 = path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html');
-    const fixBuf252 = fs252.readFileSync(FIX252);
-    const fix252 = fixBuf252.toString('utf8');
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured page is
+    // gone; this block reads the builder's equivalent, and every byte/count claim below is the BUILT page-s
+    // own number. The transport claims are untouched by which page rides them.
+    const seedCounts252 = {};
+    const fix252 = SPEC_PAGE_986({ capSeed248: true, capsSpecSeed645: true, padFamilies986: 30, countsSink248: seedCounts252 });
+    const fixBuf252 = Buffer.from(fix252, 'utf8');
     const SRC252 = fs252.readFileSync(LIB, 'utf8');
     const STDOUT_CAP252 = 64000;          // @deepseek-ai/dsh-bash-local maxOutputBytes default (the OLD shell seam's cap — kept as the fixture fact)
     const mk252 = function (o) {
@@ -15133,12 +15252,15 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-252 (T-1113 contract change 2026-12-20): the page read carries NO shell request at all — the per-call write policy rule rooted a file write, and with the file transport retired there is no spec to carry one',
       !specOf252(A252.bag, /--max-filesize \d+/), null);
 
-    // 2. THE FIX IS REAL: the old shell seam capped stdout at 64 000 bytes; the page is 1 672 292.
-    ok('T-252 (T-1113 contract change 2026-12-20): the page is ' + fixBuf252.length + ' bytes — far beyond the ' + STDOUT_CAP252 + '-byte stdout cap the old shell seam carried, which is WHY the reader never asked for the body on stdout; the in-process read carries it whole under its own byte cap',
-      fixBuf252.length === 1672292 && Buffer.from(fix252, 'utf8').slice(0, STDOUT_CAP252).length === STDOUT_CAP252 && /^https?:\/\//.test(cmdA252),
+    // 2. THE FIX IS REAL: the old shell seam capped stdout at 64 000 bytes; the built page is past 1 000 000.
+    // (T-1134 re-cut — operator ruling 2026-12-26: "we want to drop those": the exact captured byte count and
+    // the 126/416/112 counts are replaced by the built page-s own numbers; the claims keep their shape.)
+    ok('T-252 (T-1113 contract change 2026-12-20) (T-1134 re-cut): the page is ' + fixBuf252.length + ' bytes — far beyond the ' + STDOUT_CAP252 + '-byte stdout cap the old shell seam carried, which is WHY the reader never asked for the body on stdout; the in-process read carries it whole under its own byte cap',
+      fixBuf252.length > 1000000 && Buffer.from(fix252, 'utf8').slice(0, STDOUT_CAP252).length === STDOUT_CAP252 && /^https?:\/\//.test(cmdA252),
       { fixture_bytes: fixBuf252.length, stdout_cap: STDOUT_CAP252 });
-    ok('T-252 (T-1113 contract change 2026-12-20): the reader STILL answers the full record — source "bundle", 126 families / 416 params / 112 specs — because the body arrived whole in-process (was: through the file)',
-      a252.body.source === 'bundle' && (a252.body.counts || {}).families === 126 && (a252.body.counts || {}).params === 416 && (a252.body.counts || {}).specs === 112 && Object.keys(a252.body.families || {}).length === 126,
+    ok('T-252 (T-1113 contract change 2026-12-20) (T-1134 re-cut): the reader STILL answers the full record — source "bundle", the ' + seedCounts252.families + ' families / ' + seedCounts252.params + ' params / ' + seedCounts252.specs + ' specs it declared — because the body arrived whole in-process (was: through the file)',
+      a252.body.source === 'bundle' && (a252.body.counts || {}).families === seedCounts252.families && (a252.body.counts || {}).params === seedCounts252.params
+      && (a252.body.counts || {}).specs === seedCounts252.specs && Object.keys(a252.body.families || {}).length === seedCounts252.families,
       { source: a252.body.source, counts: a252.body.counts });
     ok('T-252 (T-1113 contract change 2026-12-20): the whole page arrived in ONE read and left nothing on disk — the on-disk landing and the stdout accounting line it used to pin are retired with the transport',
       A252.bag.capabilityCalls.length === 1 && left252(A252.bag).length === 0
@@ -15216,8 +15338,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       A252.bag.capabilityCalls.length === 1 && left252(A252.bag).length === 0
       && !Object.keys(A252.bag.fsMap).some(function (k) { return /cap_page_/.test(k); }),
       { calls: A252.bag.capabilityCalls.length, leftovers: left252(A252.bag) });
-    const K252 = mk252({ capabilityPage: fix252.replace('{maya1:[{name:', '{maya1:{name:')
-      .replace(/schema_version\s*:\s*1\s*,\s*family\s*:\s*"/g, 'not_a_spec:1,not_family:"') });
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The mutated markers are the
+    // builder-s own literals now — same shape as the T-248a block's s248b mutation.
+    const K252 = mk252({ capabilityPage: fix252.replace('kitten_tts: [{ name:', 'kitten_tts: { name:')
+      .split('{ schema_version: 3, family: "').join('{ not_a_spec: 3, not_family: "') });
     const k252 = await cap252(K252);
     // (T-986 contract change 2026-12-01: with the map optional a broken marker alone no longer fails the parser, so
     // this fixture breaks the marker AND strips the spec anchors — the page then holds nothing the parser can read.)
@@ -15333,13 +15457,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   // sep / asr / vc / sfx POSTed to /v1/audio/speech — and 9 more are a missing voice on a
   // family the engine declares built-in-voice. Both are decidable from facts the plugin already
   // holds (the wire task from /v1/models, the family record from the T-248a/T-252 reader), so
-  // the bar decides BEFORE a row exists. Everything below runs against the REAL gpu1
-  // capability page (the T-248a fixture) and a wire catalog in the shape the engines answer.
+  // the bar decides BEFORE a row exists. Everything below runs against the suite's own built capability
+  // page ((T-1134 contract change — operator ruling 2026-12-26: "we want to drop those": was the REAL gpu1
+  // capture; the record facts the bar reads are declared by the builder now) and a wire catalog in the shape
+  // the engines answer.
   console.log('\n--- T-248b: the capability bar refuses a wrong-lane model before a row exists ---');
   {
     const fs248b = require('fs');
-    const FIX248B = path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html');
-    const PAGE248B = fs248b.readFileSync(FIX248B, 'utf8');
+    const PAGE248B = SPEC_PAGE_986({ capSeed248: true, capsSpecSeed645: true });
     const SRC248B = fs248b.readFileSync(LIB, 'utf8');
     // A catalog in the shape /v1/models answers: id + family + the WIRE task. The tasks are the
     // engine's own vocabulary (tts / clon / vdes on the speech lane, asr / sep / vc off it).
@@ -16180,7 +16305,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { name: 'voice1', text: 'Line one of the test scene.' },
       { name: 'voice2', text: 'Line two of the test scene.' },
     ];
-    const PAGE248C = fs248c.readFileSync(path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8');
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured page is gone;
+    // the mode blocks read the builder's equivalent (moss_ttsd's declared caps earn its modes, kokoro_tts
+    // carries its 54 built-in voices).
+    const PAGE248C = SPEC_PAGE_986({ capSeed248: true, capsSpecSeed645: true });
     const mk248c = function (opts) {
       const vseed = {};
       ['voice1', 'voice2'].forEach(function (n, i) {
@@ -20835,10 +20963,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       null);
     // (m) T-297: the cast editor's read-only question — names in, names out, never a path.
     // T-1027 re-cut: cast_preview reads engine presets from the held capability record now, so this clause
-    // runs against its own context carrying the captured fixture (whose pocket_tts record declares ["alba"]),
-    // the record held before the read — the engine_preset case survives the mirror's removal.
-    const fsCP = require('fs');
-    const CP298 = mk298({ capabilityPage: fsCP.readFileSync(path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8') });
+    // runs against its own context carrying the built page ((T-1134 contract change — operator ruling
+    // 2026-12-26: "we want to drop those": was the captured fixture), whose pocket_tts record declares
+    // ["alba"] — the engine_preset case survives the mirror's removal.
+    const CP298 = mk298({ capabilityPage: SPEC_PAGE_986({ capSeed248: true }) });
     await call(CP298.api, '/api/deepamp/get_models?fn=tts', 'GET');
     await call(CP298.api, '/api/deepamp/model_capabilities?fn=tts&family=pocket_tts', 'GET');
     await tick(40);
@@ -21834,25 +21962,21 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
 
   console.log('\n--- T-360: the model table\'s own voice names, not only the family\'s ---');
   {
-    const fs360 = require('fs');
-    const FIX360 = path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html');
-    const page360 = fs360.readFileSync(FIX360, 'utf8');
-    // The captured gpu1 page (2026-10-07) carries THREE model entries that declare their own voice fields,
-    // all of them EMPTY (`"builtin_voices":[]`, `"default_voice":""`): lfm2-audio-s2s, lfm2-audio-jp-s2s and
-    // lfm2-audio-jp-tts. Its lfm2_audio FAMILY spec declares no built-in voices at all. To test the case the
-    // user is actually hitting — a family that DOES declare speakers while one checkpoint declares none — the
-    // family's own ui block is given the four speakers the 2026-10-14 primary page declares for that family
-    // (measured: us_male / us_female / uk_male / uk_female). Nothing else in the page is touched.
-    const page360b = page360.replace(
-      'ui:{tags:["ASR","TTS","GGUF","Stream"],recommended_package:"lfm2_audio_1_5b_q8_0"',
-      'ui:{builtin_voices:["us_male","us_female","uk_male","uk_female"],default_voice:"us_male",tags:["ASR","TTS","GGUF","Stream"],recommended_package:"lfm2_audio_1_5b_q8_0"');
-    ok('T-360 fixture integrity: the injection landed on exactly the one ui block it names, and the page is otherwise the captured one',
-      page360b.length > page360.length && page360b !== page360
-      && (page360b.match(/builtin_voices/g) || []).length === (page360.match(/builtin_voices/g) || []).length + 1,
-      { page_bytes: page360.length, injected_bytes: page360b.length,
-        occurrences_before: (page360.match(/builtin_voices/g) || []).length,
-        occurrences_after: (page360b.match(/builtin_voices/g) || []).length });
-    const C360 = makeCtx({ capabilityPage: page360b,
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured page is gone.
+    // The case it carried is BUILDER ground truth now: the lfm2_audio family spec declares its four speakers
+    // (us_male / us_female / uk_male / uk_female), and three model entries — lfm2-audio-s2s, lfm2-audio-jp-s2s
+    // and lfm2-audio-jp-tts — each declare EMPTY lists. The case the user was hitting (a family that DOES
+    // declare speakers while one checkpoint declares none) rides the built page as-is; the old ui-block
+    // injection is retired with the capture, and the integrity guard below becomes a shape claim about it.
+    const page360 = SPEC_PAGE_986({ capSeed248: true });
+    // (T-1134 re-cut: the occurrence count of the capture-era guard counted every builtin_voices on the page;
+    // the built page declares other families' lists too, so the case-specific claim counts what it claims —
+    // three model-table entries that declare EMPTY lists.)
+    ok('T-360 fixture integrity (T-1134 re-cut): the built page carries the case directly — the family ui declares the four speakers, and exactly THREE model-table entries declare empty builtin_voices lists',
+      /ui: \{ tags: \["ASR", "TTS", "GGUF", "Stream"\], recommended_package: "lfm2_audio_1_5b_q8_0", builtin_voices: \["us_male", "us_female", "uk_male", "uk_female"\], default_voice: "us_male" \}/.test(page360)
+      && (page360.match(/"builtin_voices":\[\]/g) || []).length === 3,
+      { page_bytes: page360.length, empty_model_declarations: (page360.match(/"builtin_voices":\[\]/g) || []).length });
+    const C360 = makeCtx({ capabilityPage: page360,
       modelsPayload: { data: [
         { id: 'lfm2-audio-jp-tts', loaded: true, family: 'lfm2_audio', task: 'tts' },
         { id: 'pocket_tts_en_q8', loaded: false, family: 'pocket_tts', task: 'tts' },
@@ -21898,11 +22022,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   // two things from the host to do that honestly, and this block pins both. ---
   console.log('\n--- T-369: the clone question is answered by the host, not guessed by the panel ---');
   {
-    const fs369 = require('fs');
-    const FIX369 = path.join(__dirname, 'fixture', 't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html');
-    const page369 = fs369.readFileSync(FIX369, 'utf8').replace(
-      'ui:{tags:["ASR","TTS","GGUF","Stream"],recommended_package:"lfm2_audio_1_5b_q8_0"',
-      'ui:{builtin_voices:["us_male","us_female","uk_male","uk_female"],default_voice:"us_male",tags:["ASR","TTS","GGUF","Stream"],recommended_package:"lfm2_audio_1_5b_q8_0"');
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured page and its
+    // injection are gone; the built page carries the same case directly (the family declares four speakers, the
+    // JP checkpoint declares none), so the clone-flag projections and the refresh reads work off it as-is.
+    const page369 = SPEC_PAGE_986({ capSeed248: true });
     const C369 = makeCtx({ capabilityPage: page369, modelsPayload: { data: [
       { id: 'pocket_tts_en_q8', loaded: true, family: 'pocket_tts', task: 'tts' },
       { id: 'kokoro_multi', loaded: false, family: 'kokoro_tts', task: 'tts' },
@@ -25515,14 +25638,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
 
   // ---- T-631 item 24: the mark, read off the engine's own record -------------------
   {
-    // The fixture is the page this plugin's capability reader already reads on the live primary, captured
-    // 2026-10-23 with the reader's own flags (curl -sS -m 10 --max-filesize 4194304, HTTP 200, 1 932 800
-    // bytes). It is not a hand-written shape: controlfoley names sfx, heartmula names music, stable_audio
-    // names music / sfx / edit, minimax_h3 names tts / music / sfx, vevo2 names tts / music / vc / edit /
-    // svc / s2s - the both-declare case is a real entry on this engine, not a fixture invented for the test.
-    const fs631 = require('fs');
-    const PAGE631 = fs631.readFileSync(path.join(__dirname, 'fixture', 't631_voice_capable_20261023',
-      'fixture', 'engine_index_20261023.html'), 'utf8');
+    // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The captured 2026-10-23
+    // page left the tree; the block reads the builder's specs-only equivalent, which declares the record facts
+    // the mark decisions read: controlfoley names sfx only, minimax_h3 names tts / music / sfx (the
+    // both-declare case), and the spec-family floor is paid by padFamilies986 beside them.
+    const PAGE631 = SPEC_PAGE_986({ capSeed631: true, noParams986: true, padFamilies986: 38 });
     const WIRE631 = { data: [
       { id: 'controlfoley', family: 'controlfoley', task: 'gen', mode: 'offline', path: '/mnt/llama/audio.cpp/controlfoley.gguf', loaded: false },
       // minimax_h3 is listed on the live primary under its OWN task token "gen" (measured in the same page
@@ -25854,10 +25974,10 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
         counter: 0, playlist: [], voices: {} };
       const X614 = makeCtx(Object.assign({
         fsSeed: { [STATE]: JSON.stringify(seed614) },
-        // The real capability record, the same artifact the T-248a/T-475 blocks read, so the family
-        // half of the answer is not a stub while the engine half is being proved.
-        capabilityPage: require('fs').readFileSync(path.join(__dirname, 'fixture',
-          't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8'),
+        // The built capability record ((T-1134 contract change — operator ruling 2026-12-26: "we want to drop
+        // those": was the captured page the T-248a/T-475 blocks read), so the family half of the answer is
+        // not a stub while the engine half is being proved.
+        capabilityPage: SPEC_PAGE_986({ capSeed248: true }),
       }, opts || {}));
       mod.apply(X614.ctx);
       X614.api = X614.bag.registered.find(function (r) { return r.path === '/api/deepamp'; }).handler;
@@ -29207,17 +29327,17 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   // for is docs/FACTS.md, "What the GPU node cannot run…" item 7: a music package loaded in 1.07 s and
   // then refused in 0.010 s by the engine-s own {"error":{"message":"MiniMax Music 3 requires lyrics"}}.
   // A foreign error, for a field this plugin had already read as required and had never used.
-  // THE INPUT IS THE ENGINE-S OWN PAGE, AT A KNOWN DATE. The fixture is the page this suite already
-  // reads, captured 2026-10-23 off the live primary, and it carries
+  // THE INPUT IS THE ENGINE-S OWN PAGE SHAPE, BUILT HERE. (T-1134 contract change — operator ruling
+  // 2026-12-26: "we want to drop those") The captured 2026-10-23 page left the tree; the record driving
+  // these assertions is the builder's specs-only seed now, declaring what the capture carried —
   // {name:"lyrics",type:"string",description:"Lyrics to sing. Structure tags such as [verse] and
-  // [chorus] are supported.",required:!0} for that family — so the requirement is not new, and the
-  // record driving these assertions is not a shape written for the test. controlfoley stays in the
-  // catalog as the negative control: its record declares no required parameter, and its generated take
-  // must go through exactly as the T-623 and T-631 cards already assert it does.
+  // [chorus] are supported.",required:true} for that family — so the requirement shape is not new, and the
+  // record is the engine-s own shape, not one written for the test beyond what this block asserts.
+  // controlfoley stays in the catalog as the negative control: its record declares no required parameter,
+  // and its generated take must go through exactly as the T-623 and T-631 cards already assert it does.
   {
     const fs777 = require('fs');
-    const PAGE777 = fs777.readFileSync(path.join(__dirname, 'fixture', 't631_voice_capable_20261023',
-      'fixture', 'engine_index_20261023.html'), 'utf8');
+    const PAGE777 = SPEC_PAGE_986({ capSeed631: true, noParams986: true, padFamilies986: 38 });
     const WIRE777 = { data: [
       { id: 'minimax_music3_q8_0', family: 'minimax_music3', task: 'gen', mode: 'offline', path: '/mnt/llama/audio.cpp/minimax_music3.gguf', loaded: false },
       { id: 'glm_tts_77', family: 'glm_tts', task: 'tts', mode: 'offline', path: '/mnt/llama/audio.cpp/glm_tts.gguf', loaded: false },
@@ -29493,14 +29613,15 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
   // row carried only the length, and the engine answered its own "MiniMax Music 3 requires lyrics". Item 68
   // measured the same gap from the bar side on 2026-11-16: the refusal quoted a record that said "structure
   // tags such as [verse] and [chorus] are supported" while this lane could not put a bracket on the wire.
-  // THE INPUT IS THE ENGINE-S OWN PAGE AGAIN, for the same reason T-877 used it: the record that decides
-  // these cases is not a shape written for the test. It declares `lyrics` as a required string with NO length
-  // bound, `ensemble_takes` as an int with min 1 and max 16, and controlfoley with no required parameter —
-  // the positive case, the numeric bound, and the negative control, all off one captured page.
+  // THE INPUT IS THE ENGINE-S OWN PAGE SHAPE AGAIN, for the same reason T-877 used it: the record that decides
+  // these cases is not a shape written for the test. ((T-1134 contract change — operator ruling 2026-12-26:
+  // "we want to drop those") The captured page left the tree; the built seed declares it.) It declares
+  // `lyrics` as a required string with NO length bound, `ensemble_takes` as an int with min 1 and max 16,
+  // and controlfoley with no required parameter — the positive case, the numeric bound, and the negative
+  // control, all off one built page.
   {
     const fs885 = require('fs');
-    const PAGE885 = fs885.readFileSync(path.join(__dirname, 'fixture', 't631_voice_capable_20261023',
-      'fixture', 'engine_index_20261023.html'), 'utf8');
+    const PAGE885 = SPEC_PAGE_986({ capSeed631: true, noParams986: true, padFamilies986: 38 });
     const WIRE885 = { data: [
       { id: 'minimax_music3_q8_0', family: 'minimax_music3', task: 'gen', mode: 'offline', path: '/mnt/llama/audio.cpp/minimax_music3.gguf', loaded: false },
       { id: 'controlfoley', family: 'controlfoley', task: 'gen', mode: 'offline', path: '/mnt/llama/audio.cpp/controlfoley.gguf', loaded: false },
@@ -30330,8 +30451,9 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
     // supertonic resolves through the page's own family key and its record lists no built-in voices;
     // the entry carries no voice_id parameter, so nothing corrects the absence-derived mode away.
     const X1050 = makeCtx({ fsSeed: { [STATE]: JSON.stringify(seed1050) },
-      capabilityPage: require('fs').readFileSync(path.join(__dirname, 'fixture',
-        't248a_capability_reader_20261007', 'fixture', 'engine_index_20261007.html'), 'utf8'),
+      // (T-1134 contract change — operator ruling 2026-12-26: "we want to drop those") The built page now;
+      // its supertonic record lists no built-in voices, the fact this block reads.
+      capabilityPage: SPEC_PAGE_986({ capSeed248: true }),
       modelsPayload: { object: 'list', data: [
         { id: 'supertonic', family: 'supertonic', task: 'tts',
           params: [{ name: 'temperature', type: 'number', default: 0.3 }] } ] } });

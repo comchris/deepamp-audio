@@ -192,7 +192,7 @@ removed:
   the boot audit as retired, not silently ignored.
 - Complexity drops and the count has one source: the node's census, not a local catalog that can drift from it.
 
-The two captured engine pages in `tests/fixture/` stay — they are test inputs, not a runtime index.
+The two captured engine pages in `tests/fixture/` stay — they are test inputs, not a runtime index. **(Superseded 2026-12-26, `CHANGELOG.md` T-1134 — operator ruling: "we want to drop those"): the two pages left the tree and the suite builds them synthetically; "not a runtime index" stands.**
 
 ---
 

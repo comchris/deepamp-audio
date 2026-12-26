@@ -64,10 +64,12 @@ open instead of reading a file it does not have — the same shape as item 1 of 
 4. `tools/locale/en.json` — the title and description the Bundle page shows for that component row.
 5. `cordis.patch.yml` — two composition rows: `deepamp-host` and `tool-deepamp-audio`.
 6. `tests/` — 25 suites (26 until the matrix suite left with its subject, `CHANGELOG.md` T-1092). `npm test` runs them all.
-7. `tests/fixture/<card>/fixture/` — the two captured engine index pages the host suite reads as fixtures. They are
-   test inputs and they sit with the tests that read them. `artifacts/` is dated run output and is excluded by this
-   package's `.gitignore`; these two were moved out of it on 2026-11-12 (T-816) because a clone of the package could
-   not run its own suites while they lived there.
+7. `tests/fixture/<card>/fixture/` — where a fixture a suite depends on sits, with the tests that read it. The two
+   captured engine index pages that lived here left the tree on 2026-12-26 (`CHANGELOG.md` T-1134, operator ruling:
+   "we want to drop those"); the host suite builds its capability pages synthetically now, so clone runnability
+   rests on the suite's own builders. `artifacts/` is dated run output and is excluded by this package's
+   `.gitignore`; the two pages were moved out of it on 2026-11-12 (T-816) because a clone could not run its own
+   suites while they lived there — the reason they are no longer needed at all.
 8. `docs/` — the dated measurement records (`MODELS_TABLE.md`, `MODELS_REMOTE.md`,
    `MODEL_PROVENANCE.md`, `MODELS_TEST_MATRIX.csv`, `FACTS.md`), the section guides (`DETAILS_*.md`, each with its own
    full-resolution screenshot and its guide text), the three prompt files (`PROMPT_DOC_UPDATE.md`,
@@ -540,8 +542,10 @@ is started, and no test writes into a real store. Every suite resolves the file 
    `docs/MODEL_PROVENANCE.md`, and `docs/VERBS.md` — `tests/verb_contract.test.cjs` compares that file's table rows
    against the routes it reads out of the host and fails when the two disagree (`CHANGELOG.md` T-893; this line said
    TWO until the pre-freeze sanity pass, `CHANGELOG.md` T-900). The two captured engine pages the host suite reads
-   live inside the tests tree at `tests/fixture/…` since 2026-11-12 (T-816) and are part of the package in exactly
-   the same way. A copy that leaves any of them out fails. Editing those `docs/` records is a code-adjacent change.
+   lived inside the tests tree at `tests/fixture/…` since 2026-11-12 (T-816) — they left on 2026-12-26
+   (`CHANGELOG.md` T-1134, operator ruling: "we want to drop those"); the suite builds its capability pages
+   synthetically now. A copy that leaves any of the three out fails. Editing those `docs/` records is a
+   code-adjacent change.
 2. One assertion reads a real chapter file from another project, inside a `try`; when it is not there the
    suite prints that it was skipped, not passed.
 3. `tests/react_shim.cjs` is the React stand-in the client suites render against. A fixture, not a
