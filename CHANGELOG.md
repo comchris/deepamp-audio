@@ -235,6 +235,18 @@ one's lit ink; window 4b's wrap is seven presses now); matrix RC=0. Geometry pre
 bytes with the builder's own subdivision: scratch/nixie_glyphs_T1138.png — not a panel screenshot.
 **State: COMMITTED 2026-12-27 — confirmed in the browser by the operator before the commit, as the ruling requires; a client-only change, live on a browser refresh and no harness restart rides with it.**
 
+## The take kind carries one optional speed knob, riding only where the model's own record declares it (T-1137) — postscript: the live ride, measured 2026-12-27 after the operator's restart
+
+Three kokoro dispatches on the primary slot and one probe. The named-speed take (ap-2143) rendered 3.63 s at
+mean -26.7 dB with the row carrying options.speed "1.2" sourced from the model's own params; two unset takes of
+the same text and voice (ap-2144, ap-2145) each rendered 4.15 s and 199 244 bytes, byte-for-byte the same shape,
+no options key on either - the engine's default pace, reproducible. The ratio 4.15/3.63 = 1.14 is the engine's
+own scaling of a 1.2 request: faster speech, shorter audio, the direction and magnitude the knob promises. The
+probe against the qwen3 family was refused before any row existed, in words naming the family and every key it
+does declare. One placement note measured on the way: a second take dispatched while the first ran sorted behind
+the zero-job held machine and parked endpoint_disabled for one beat, then placed on the primary slot when the
+pump re-evaluated at the first row's end - the documented park shape working as written, not a defect.
+
 ## The take kind carries one optional speed knob, riding only where the model's own record declares it (T-1137) (2026-12-27 — operator's answers on the item-338 cards, verbatim: "Expose optional speed in audio_render"; "State speed only when it rides"; "Leave the honest silence")
 
 Origin: item 338's full analysis found the reported rows were never touched by this package (the fast/short audio
