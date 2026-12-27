@@ -243,6 +243,11 @@ function renderTool715(audioPlay) {
         description:
           'For generate: how long the take should be, in seconds. Leave it out and the length comes from that model\'s own capability record, named on the row; a length you name is never replaced.',
       },
+      speed: {
+        type: 'number',
+        description:
+          'For take: speech speed multiplier, e.g. 1.2. It rides only where the model\'s own record declares a speed option; elsewhere the dispatch is refused before a row exists and names why. Leave it out and the model\'s own default pace applies.',
+      },
       model: {
         type: 'string',
         description:
@@ -285,10 +290,16 @@ function renderTool715(audioPlay) {
     execute: function (args) {
       var kind = args.kind;
       if (kind === 'take') {
-        return lane(audioPlay, 'dispatch_tts', { method: 'POST', body: {
+        var takeBody1137 = {
           text: args.text, voice: args.voice, model: args.model, instructions: args.instructions,
           endpoint_id: args.endpoint_id,
-        } }).then(laneAnswer715);
+        };
+        // T-1137: a named speed rides under options — the key the host's option gate reads; unset sends nothing.
+        var spd1137 = Number(args.speed);
+        if (args.speed !== undefined && args.speed !== null && isFinite(spd1137) && spd1137 > 0) {
+          takeBody1137.options = { speed: String(args.speed) };
+        }
+        return lane(audioPlay, 'dispatch_tts', { method: 'POST', body: takeBody1137 }).then(laneAnswer715);
       }
       // A generated take goes to the task route, not the speech route: it is the one lane where the
       // plugin's own placement, ceilings and option rules apply. A length is sent only when one was named,

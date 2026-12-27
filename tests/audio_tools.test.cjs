@@ -245,8 +245,11 @@ function makeToolCtx(lane, agents) {
   // T-1131 contract change (2026-12-24, operator's card answers on TODOS item 330: "a but usable for all endpoints ? why just primary?"
   // + "Build now — uniform door"): the primary-s url/route move through endpoint_update and the audio_registry description names it -
   // raises the ceiling from 18 300 to 18 400 - counted here and not assumed; measured at the re-cut: 18 379 bytes.
-  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118 then T-1120 then T-1131, counted here): the model-facing text stays under the ceiling this card set for itself',
-    bytes715 + sectionBytes715 < 18400, { bytes: bytes715 + sectionBytes715 });
+  ok('T-715 d6 (ceiling re-raised by T-1098 then T-1116 then T-1118 then T-1120 then T-1131 then T-1137 for the take speed knob, counted here): the model-facing text stays under the ceiling this card set for itself',
+    bytes715 + sectionBytes715 < 18700, { bytes: bytes715 + sectionBytes715 });
+  // T-1137 contract change (2026-12-27): ceiling 18 400 -> 18 700 for one optional parameter on the take
+  // kind. Operator ruling, verbatim: "Expose optional speed in audio_render". Measured after the addition:
+  // 18 658 bytes; the +300 keeps the headroom shape of the earlier raises.
 
   // ---- 5. every call goes to the verb the panel would use, marked as an agent call ----------
   console.log('--- T-715 e: the verbs a tool actually asks for ---');
@@ -637,6 +640,40 @@ function makeToolCtx(lane, agents) {
 
   // ---- 9. T-852: the four descriptions read against the host, and the facts put where they belong ----
   {
+    // ---- T-1137 (2026-12-27, the operator-s answers on the item-338 cards: "Expose optional speed in audio_render",
+    // "State speed only when it rides", "Leave the honest silence"): the speed knob joins the take kind as one
+    // optional parameter. It rides under options - the key the host's option gate reads - and only when a positive
+    // number was named; unset sends nothing, so the model-s own default pace applies. ----
+    console.log('--- T-1137: the optional speed knob on a voice take ---');
+    const laneK37 = makeLane715();
+    const K37 = makeToolCtx(laneK37);
+    K37.bag.newAgent('k37');
+    mod.apply(K37.ctx, allOn715);
+    const runK37 = function (name, args) { return K37.bag.byName(name).execute(args, {}); };
+    const rDef37 = K37.bag.byName('audio_render');
+    ok('T-1137 a: the speed parameter sits with the other optional knobs and its rule is on it - declared-only riding, refusal before a row, default pace untouched when unset',
+      !!rDef37.parameters.speed && rDef37.parameters.speed.type === 'number'
+      && /For take: speech speed multiplier/.test(String(rDef37.parameters.speed.description || ''))
+      && /rides only where the model's own record declares a speed option/.test(String(rDef37.parameters.speed.description || ''))
+      && /Leave it out and the model's own default pace applies/.test(String(rDef37.parameters.speed.description || '')),
+      rDef37.parameters.speed);
+    const lastCall37 = function () { return laneK37.calls[laneK37.calls.length - 1] || {}; };
+    await runK37('audio_render', { kind: 'take', model: 'a_tts_model', text: 'a sentence for the speed pin', voice: 'af_heart', speed: 1.2 });
+    const body37 = (lastCall37().opts && lastCall37().opts.body) || {};
+    ok('T-1137 b1: a named speed reaches the speech verb under options.speed, and the rest of the take is unchanged',
+      lastCall37().verb === 'dispatch_tts' && body37.options && body37.options.speed === '1.2'
+      && body37.model === 'a_tts_model' && body37.text === 'a sentence for the speed pin' && body37.voice === 'af_heart',
+      { verb: lastCall37().verb, options: body37.options });
+    await runK37('audio_render', { kind: 'take', model: 'a_tts_model', text: 'an ordinary take', voice: 'af_heart' });
+    const body37b = (lastCall37().opts && lastCall37().opts.body) || {};
+    ok('T-1137 b2: an unset speed sends nothing - the body carries no options key at all, so the model-s own default pace applies',
+      body37b.options === undefined && body37b.text === 'an ordinary take',
+      { options: body37b.options });
+    await runK37('audio_render', { kind: 'take', model: 'a_tts_model', text: 'a zero-speed probe', voice: 'af_heart', speed: 0 });
+    const body37c = (lastCall37().opts && lastCall37().opts.body) || {};
+    ok('T-1137 b3: a speed of zero is not a speed - it is not sent, exactly as a length of zero is not a length',
+      body37c.options === undefined, { options: body37c.options });
+
     console.log('--- T-852: the pre-release read of the tool text, and the sentences it corrected ---');
     const laneJ9 = makeLane715();
     const J9 = makeToolCtx(laneJ9);
@@ -809,8 +846,11 @@ function makeToolCtx(lane, agents) {
     // T-1120 contract change (2026-12-22, operator's "1,2,3, do as recommended" on the source-import unification):
     // the import door on audio_render raises this from 11 200 to 11 500 - counted here and not assumed; measured
     // at the re-cut: 11 479 bytes handed to one agent.
-    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls; T-1116 raises 11 000 to 11 200 for the lane action; T-1120 raises 11 200 to 11 500 for the import door - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
-      shownJ9 > 7000 && shownJ9 < 11500, { bytes_handed_to_one_agent: shownJ9 });
+    // T-1137 contract change (2026-12-27): ceiling 11 500 -> 11 800 for one optional parameter on the take
+    // kind. Operator ruling, verbatim: "Expose optional speed in audio_render". Measured after the addition:
+    // 11 720 bytes handed to one agent; the +300 keeps the headroom shape of the earlier raises.
+    ok('T-852 (T-899 raised 9 000 to 10 000 for the conversion door; T-1098 raises 10 000 to 11 000 for the row controls; T-1116 raises 11 000 to 11 200 for the lane action; T-1120 raises 11 200 to 11 500 for the import door; T-1137 raises 11 500 to 11 800 for the take speed knob - counted here and not assumed): the overhead rule this component is built to keep still holds after the additions — what these four tools and their prompt section hand one agent, counted here',
+      shownJ9 > 7000 && shownJ9 < 11800, { bytes_handed_to_one_agent: shownJ9 });
 
     ok('T-852: no verb, no route, no parameter name, no enum value and no tool name moved — the calls still land where they landed before',
       (function () {

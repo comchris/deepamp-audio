@@ -220,6 +220,20 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## The take kind carries one optional speed knob, riding only where the model's own record declares it (T-1137) (2026-12-27 — operator's answers on the item-338 cards, verbatim: "Expose optional speed in audio_render"; "State speed only when it rides"; "Leave the honest silence")
+
+Origin: item 338's full analysis found the reported rows were never touched by this package (the fast/short audio
+was another session's own pitch-test pipeline, plus the panel-wide play rate having been set), that the player
+slider is playback-only by design, and that a gated verb-side speed door already existed — dispatch_tts options
+through speechOptionsGate, rows surfacing what rode, unset defaulting to the engine's own 1.0. What was missing
+was the agent-facing door. Built: one optional number parameter on audio_render's take kind, mapped to
+options.speed with the generation kind's own guard shape (a non-positive or non-finite value is not sent); the
+host's option gate keeps enforcing declaration — an undeclared family is refused before a row exists and names
+why. Both token-budget ceilings were re-cut per the established pattern with the ruling quoted on the pins:
+18 400 -> 18 700 and 11 500 -> 11 800, each +300 keeping the headroom shape (measured after the addition:
+18 658 and 11 720). Measured: audio_tools suite 137 pass / 0 fail including four new pins; full matrix RC=0
+across every suite. **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
+
 ## The modes answer and the row state which model serves what — the model's own speaker declaration beside its family's merged door (T-1136) (2026-12-26 — operator rulings verbatim: "go with the most stable and long term recommended solution"; "we do not want to do any upstream filing")
 
 Origin: a clone dispatch onto the primary node's CustomVoice package answered the engine's "custom voice
