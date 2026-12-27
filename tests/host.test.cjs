@@ -4697,13 +4697,17 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const w3 = JSON.parse((await call(apiW, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'm1', text: 'w3' })).body);
     await tick(120);
     const qvw = JSON.parse((await call(apiW, '/api/deepamp/queue_status', 'GET')).body);
-    ok('two fast remote failures -> queue AUTO-PAUSED with a reason',
-      qvw.queues.tts.paused === true && typeof qvw.queues.tts.auto_paused === 'string' && qvw.queues.tts.auto_paused.length > 0, qvw.queues.tts);
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): connection-unreachable
+    // evidence advances nothing; the wedge ceiling belongs to engine-class failures.
+    ok('re-cut by T-1140: three fast CONNECTION failures leave the lane UNPAUSED - the rows end as their '
+       + 'own errors and no brake waits behind them',
+      qvw.queues.tts.paused === false && qvw.queues.tts.auto_paused === '', qvw.queues.tts);
     const j1 = JSON.parse((await call(apiW, '/api/deepamp/job_status/' + w1.job_id, 'GET')).body);
     const j2 = JSON.parse((await call(apiW, '/api/deepamp/job_status/' + w2.job_id, 'GET')).body);
     const j3 = JSON.parse((await call(apiW, '/api/deepamp/job_status/' + w3.job_id, 'GET')).body);
     ok('the two failures stayed errors (not swallowed)', j1.status === 'error' && j2.status === 'error', [j1.status, j2.status]);
-    ok('backlog does NOT burn through the wedge (3rd job stays queued)', j3.status === 'queued', j3.status);
+    ok('re-cut by T-1140: with no pause behind it the third job is not queued - it walks to the engine '
+       + 'and ends as its own error', j3.status === 'error', j3.status);
     await call(apiW, '/api/deepamp/resume_fn', 'POST', { fn: 'tts' });
     await tick(120);
     const j3b = JSON.parse((await call(apiW, '/api/deepamp/job_status/' + w3.job_id, 'GET')).body);
@@ -4798,9 +4802,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       legRecords(A6.bag, /audio\/speech/).length === 4,
       legRecords(A6.bag, /audio\/speech/).length);
 
-    // (b) + (d) connection evidence still pauses: the pair rule lands on the SECOND
-    //     connection error, and three of them stay paused with the wedge reason.
-    console.log('--- T-206 (b)+(d): connection failures still auto-pause ---');
+    // (b) + (d) re-cut by T-1140 (2026-12-27, operator ruling on item 271): connection evidence is
+    //     not endpoint evidence. A connection run advances failStreak as the record and pauses nothing;
+    //     the engine-evidence rules above and below keep their shape untouched.
+    console.log('--- T-206 (b)+(d), re-cut by T-1140: connection failures pause nothing ---');
     const B6 = makeCtx({ fastTimers: true, modelsPayload: MODELS206, speechFail: { conn: true } });
     mod.apply(B6.ctx);
     const apiB6 = B6.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
@@ -4813,17 +4818,33 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const b2 = await disp206(apiB6, 'conn 2');
     await tick(120);
     const qb6b = await q206(apiB6);
-    ok('T-206 (d): two consecutive connection errors still auto-pause on the connPair rule',
-      qb6b.queues.tts.paused === true && /connection failures/.test(qb6b.queues.tts.auto_paused), qb6b.queues.tts);
+    ok('T-206 (d), re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): two '
+       + 'consecutive connection failures leave the lane UNPAUSED - the connPair trigger is retired with '
+       + 'the classification',
+      qb6b.queues.tts.paused === false && qb6b.queues.tts.auto_paused === '', qb6b.queues.tts);
     const b3 = await disp206(apiB6, 'conn 3');
     await tick(120);
     const qb6c = await q206(apiB6);
     const b3row = await row206(apiB6, b3.job_id);
-    ok('T-206 (b): three consecutive connection-style failures are auto-paused with the wedge reason',
-      qb6c.queues.tts.paused === true && /connection failures/.test(qb6c.queues.tts.auto_paused)
-      && /endpoint is down or wedged/.test(qb6c.queues.tts.auto_paused), qb6c.queues.tts);
-    ok('T-206 (b): the parked backlog still does not burn through the wedge (3rd row stays queued)',
-      b1.status !== undefined && b3row.status === 'queued', { b1: b1.status, b3: b3row.status });
+    ok('T-206 (b), re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): three '
+       + 'consecutive connection-style failures leave the lane UNPAUSED with no wedge reason, and the '
+       + 'third row ends as its own error instead of a parked backlog',
+      qb6c.queues.tts.paused === false && qb6c.queues.tts.auto_paused === ''
+      && b1.status !== undefined && b3row.status === 'error',
+      { paused: qb6c.queues.tts.paused, auto: qb6c.queues.tts.auto_paused, b3: b3row.status });
+
+    // (b2) the other half of the ruling: engine-class evidence still pauses exactly as ruled before.
+    console.log('--- T-206 (b2), added by T-1140: engine-class failures still auto-pause ---');
+    const X1140ctx = makeCtx({ fastTimers: true, modelsPayload: MODELS206, speechFail: { body: OPAQUE206 } });
+    mod.apply(X1140ctx.ctx);
+    const apiX1140 = X1140ctx.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    for (let x1140i = 0; x1140i < 3; x1140i++) { await disp206(apiX1140, 'engine fail ' + x1140i); await tick(120); }
+    const qX1140 = await q206(apiX1140);
+    ok('T-206 (b2), added by T-1140: three consecutive engine-class failures still auto-pause the lane '
+       + 'with the wedge reason - the classification moved connection evidence only',
+      qX1140.queues.tts.paused === true && typeof qX1140.queues.tts.auto_paused === 'string'
+      && qX1140.queues.tts.auto_paused.length > 0, qX1140.queues.tts);
 
     // (c) two consecutive SLOW failures still pause via slowPair (unchanged rule).
     //     The two slow renders overlap on two endpoints, so the pair costs one stall.
@@ -4864,26 +4885,32 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       s3crow.status === 'ok', { status: s3crow.status, ep: s3crow.endpoint_id });
 
     // (e) a real wedge interrupted by a capability refusal is STILL a wedge:
-    //     conn + cap + conn pauses on the connection evidence.
-    console.log('--- T-206 (e): conn + capability + conn still pauses on the connection evidence ---');
-    const E6 = makeCtx({ fastTimers: true, modelsPayload: MODELS206, speechFail: { conn: true } });
+    //     engine + cap + engine + engine pauses - re-cut by T-1140 (2026-12-27, operator ruling on
+    //     item 271): connection evidence no longer wedges at all, so the refusal-neutrality intent
+    //     of this block is carried on engine-class evidence instead.
+    console.log('--- T-206 (e), re-cut by T-1140: engine + capability + engine + engine still pauses ---');
+    const E6 = makeCtx({ fastTimers: true, modelsPayload: MODELS206, speechFail: { body: OPAQUE206 } });
     mod.apply(E6.ctx);
     const apiE6 = E6.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
     await tick(30);
-    await disp206(apiE6, 'conn A');
+    await disp206(apiE6, 'engine A');
     await tick(120);
     E6.bag.opts.speechFail = { body: CAP206 };
     await disp206(apiE6, 'cap in the middle');
     await tick(120);
     const qe6a = await q206(apiE6);
-    ok('T-206 (e): a capability refusal in the middle neither advances nor resets the wedge run',
+    ok('T-206 (e), re-cut by T-1140: a capability refusal in the middle neither advances nor resets the wedge run',
       qe6a.queues.tts.paused === false && qe6a.queues.tts.auto_paused === '', qe6a.queues.tts);
-    E6.bag.opts.speechFail = { conn: true };
-    await disp206(apiE6, 'conn B');
+    E6.bag.opts.speechFail = { body: OPAQUE206 };
+    await disp206(apiE6, 'engine B');
     await tick(120);
-    const qe6b = await q206(apiE6);
-    ok('T-206 (e): conn + capability + conn pauses on the CONNECTION evidence (the refusal did not break the pair)',
-      qe6b.queues.tts.paused === true && /connection failures/.test(qe6b.queues.tts.auto_paused), qe6b.queues.tts);
+    await disp206(apiE6, 'engine C');
+    await tick(120);
+    const qe6c = await q206(apiE6);
+    ok('T-206 (e), re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the refusal '
+       + 'did not break the run - engine + cap + engine + engine still pauses on the engine evidence',
+      qe6c.queues.tts.paused === true && typeof qe6c.queues.tts.auto_paused === 'string'
+      && qe6c.queues.tts.auto_paused.length > 0, qe6c.queues.tts);
 
     // (f) the ceiling string tells the truth about the new rule.
     console.log('--- T-206 (f): the ceiling pause string describes the new rule ---');
@@ -4893,8 +4920,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     await tick(30);
     await disp206(apiF6, 'cap first');            // capability: does not count
     await tick(120);
-    F6.bag.opts.speechFail = { conn: true };
-    await disp206(apiF6, 'conn second');          // endpoint evidence 1
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the ceiling run rides
+    // engine-class evidence; the refusal in the middle keeps its neutrality.
+    F6.bag.opts.speechFail = { body: OPAQUE206 };
+    await disp206(apiF6, 'opaque second');          // endpoint evidence 1
     await tick(150);
     F6.bag.opts.speechFail = { body: OPAQUE206 };
     await disp206(apiF6, 'opaque third');         // endpoint evidence 2
@@ -5016,25 +5045,28 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
     // (b) a real wedge on either side of a refusal is still a wedge: the refusal neither advances the
     //     ceiling nor resets it, and it does not break the connection pair either.
-    const B466 = mk466({ speechFail: { conn: true } });
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the pair-survival intent
+    // rides slow ENGINE evidence now; connection failures no longer accumulate toward any pause.
+    const B466 = mk466({ speechFail: { body: JSON.stringify({ error: { message: 'the engine answered with an empty reply', type: 'server_error' } }), sleepMs: 15500 } });
     await tick(30);
     await disp466(B466, 'connection failure one');
-    await tick(120);
+    await tick(16000);
     const qb466a = await q466(B466);
-    ok('T-466 (b): one connection failure is still not a wedge (the pre-existing rule is untouched)',
+    ok('T-466 (b), re-cut by T-1140: one slow engine failure is still not a wedge (the pre-existing rule is untouched)',
       qb466a.queues.tts.paused === false && qb466a.queues.tts.auto_paused === '', qb466a.queues.tts);
     B466.bag.opts.speechFail = { body: REFUSE466H };
     await disp466(B466, 'an engine refusal sits between two connection failures');
-    await tick(120);
+    await tick(300);
     const qb466b = await q466(B466);
     ok('T-466 (b): the refusal itself still trips nothing, even sitting between two real endpoint failures',
       qb466b.queues.tts.paused === false && qb466b.queues.tts.auto_paused === '', qb466b.queues.tts);
-    B466.bag.opts.speechFail = { conn: true };
-    await disp466(B466, 'connection failure two');
-    await tick(150);
+    B466.bag.opts.speechFail = { body: JSON.stringify({ error: { message: 'the engine answered with an empty reply', type: 'server_error' } }), sleepMs: 15500 };
+    await disp466(B466, 'slow engine failure two');
+    await tick(17500);
     const qb466c = await q466(B466);
-    ok('T-466 (b): the pair survived the refusal - two connection failures still trip the connPair rule',
-      qb466c.queues.tts.paused === true && /connection failures/.test(qb466c.queues.tts.auto_paused), qb466c.queues.tts);
+    ok('T-466 (b), re-cut by T-1140 contract change: the pair survived the refusal - two slow engine-silence '
+       + 'failures still trip the pair rule; the reason wording follows the evidence family',
+      qb466c.queues.tts.paused === true && /endpoint is down or wedged/.test(qb466c.queues.tts.auto_paused), qb466c.queues.tts);
     ok('T-466 (b): and the pause reason says out loud which failure in that run was NOT counted',
       /1 of the run were engine refusals - the engine read the request and rejected it - which do NOT count toward the wedge rule either/.test(qb466c.queues.tts.auto_paused),
       qb466c.queues.tts.auto_paused);
@@ -5123,9 +5155,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
         /var capErr = !connErr && !busyErr && reqMs < FAST_CAP_MS && isCapabilityRejection\(job\.error\);[\s\S]{0,400}var refuseErr = !connErr && !busyErr && !capErr && reqMs < FAST_CAP_MS && isEngineRefusal\(job\.error\);/.test(guard466),
         { guard_span: guard466.length });
       ok('T-466 source: the ceiling advance, the pair samples and the pair-partner write all carry !refuseErr',
-        /if \(!capErr && !bootErr && !refuseErr\) wedgeStreak\[fn\] \+= 1;/.test(src466)
-        && /if \(wn >= 2 && !bootErr && !refuseErr\) \{/.test(src466)
-        && /if \(!capErr && !bootErr && !refuseErr\) \{\s*prevWedgeReq\[fn\] = reqMs;/.test(src466)
+        // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): all three wedge writes
+        // now carry !connUnc alongside the pre-existing exclusions.
+        /if \(!capErr && !bootErr && !refuseErr && !connUnc\) wedgeStreak\[fn\] \+= 1;/.test(src466)
+        && /if \(wn >= 2 && !bootErr && !refuseErr && !connUnc\) \{/.test(src466)
+        && /if \(!capErr && !bootErr && !refuseErr && !connUnc\) \{\s*prevWedgeReq\[fn\] = reqMs;/.test(src466)
         && /if \(\(slowPair \|\| connPair \|\| hard\) && !bootErr && !refuseErr\) \{/.test(src466), {});
       ok('T-466 source: isEngineRefusal bails on isWedgeLike and on isBusyRejection, and requires an engine HTTP answer',
         /function isEngineRefusal\(msg\) \{[\s\S]{0,700}?if \(!s466 \|\| isWedgeLike\(s466\)\) return false;[\s\S]{0,300}?if \(isBusyRejection\(s466\)\) return false;[\s\S]{0,400}?code466 >= 400 && code466 < 600/.test(src466), {});
@@ -14717,8 +14751,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const CL = mk207({ speechFail: { conn: true }, healthOk: true });
     const pauseDev = await firstPauseAt234(DL, DEVLOST234, 3);
     const pauseConn = await firstPauseAt234(CL, { conn: true }, 3);
-    ok('T-234a (b): STRIKE COUNT PROVEN EQUAL — a device-lost run pauses on the same strike a socket-death run pauses on (2), not sooner and not later',
-      pauseDev === pauseConn && pauseDev === 2, { device_lost_pause_at: pauseDev, socket_death_pause_at: pauseConn });
+    ok('T-234a (b), re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the strike counts are NO LONGER equal - a device-lost run pauses at its pair (2) while a socket-death run advances nothing and never pauses',
+      pauseDev === 2 && pauseConn === -1, { device_lost_pause_at: pauseDev, socket_death_pause_at: pauseConn });
     const qd = await q234(DL.api);
     ok('T-234a (b): the device-lost pause is a WEDGE pause naming the endpoint, not a busy pause and not a capability note',
       qd.queues.tts.paused === true && /endpoint is down or wedged/.test(qd.queues.tts.auto_paused)
@@ -17295,7 +17329,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { keys1: parkKeysOf(aR1), keys2: parkKeysOf(aR2), curls: A.curls() });
 
     // (b) an AUTO pause (the T-206 wedge ceiling) names itself and carries the wedge text.
-    const B = mk244({ speechFail: { conn: true } });
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the brake-scoping intent
+    // rides device-lost evidence now; connection failures no longer accumulate toward any pause.
+    const B = mk244({ speechFail: { body: JSON.stringify({ error: { message: 'vk::Queue::submit: ErrorDeviceLost', type: 'server_error' } }) } });
     await tick(40);
     await B.tts('connection failure one.');
     await tick(140);
@@ -17316,8 +17352,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const bBrake244 = bBrakeList244[0] || {};
     console.log('METRICS (b2) ' + JSON.stringify({ keys: parkKeysOf(bR3), wait: bR3.endpoint_wait || null,
       braked: bBrakeList244.map(function (e) { return { id: e.id, by: e.held_by, why: String(e.hold_reason || '').slice(0, 40) }; }) }));
-    ok('T-244 (b) + T-246 + T-503 (contract change): a plugin brake still explains the row it leaves behind - the row names the braked endpoint, and the endpoint view carries the T-206 wedge text as its hold reason with held_by set to plugin',
-      bq1.queues.tts.paused === true && /connection failures/.test(bq1.queues.tts.auto_paused)
+    ok('T-244 (b) + T-246 + T-503, re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): a plugin brake still explains the row it leaves behind - the row names the braked endpoint, and the endpoint view carries the wedge text as its hold reason with held_by set to plugin',
+      bq1.queues.tts.paused === true && /endpoint is down or wedged/.test(bq1.queues.tts.auto_paused)
       && b3.status === 'queued' && !bR3.error && parkKeysOf(bR3).length === 1
       && !!bR3.endpoint_wait && bBrake244.held_by === 'plugin'
       && /connection failures/.test(bBrake244.hold_reason || ''),
@@ -17482,7 +17518,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     const park246 = function (row) { return PARK246.filter(function (k) { return row[k] && typeof row[k] === 'object'; }); };
 
     // (a) the brake lands on the host that failed; the lane keeps flowing to the one that did not.
-    const A = mk246({ speechFail: { conn: true } });
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the brake-scoping intent
+    // rides device-lost evidence now; connection failures no longer accumulate toward any pause.
+    const A = mk246({ speechFail: { body: JSON.stringify({ error: { message: 'vk::Queue::submit: ErrorDeviceLost', type: 'server_error' } }) } });
     await tick(40);
     await A.verb('endpoint_add', { fn: 'tts', url: 'http://10.0.0.20:8963', models: ['m1'] });
     await A.tts('connection failure on the primary.'); await tick(140);
@@ -17497,9 +17535,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       reg: (regA.endpoints || []).map(function (e) { return { id: e.id, enabled: e.enabled, by: e.held_by, why: String(e.hold_reason || '').slice(0, 50) }; }),
       primary: regA.primary ? { id: regA.primary.id, enabled: regA.primary.enabled, by: regA.primary.held_by } : null,
       machines: (qa.machines || null) }));
-    ok('T-246 (a) + T-503: the pair rule brakes the ENDPOINT whose row failed - held_by plugin carrying the T-206 wedge text as its hold reason on the endpoint view - while the fn lane keeps flowing (paused_by is gone with the flag it described)',
+    ok('T-246 (a) + T-503, re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the pair rule brakes the ENDPOINT whose row failed - held_by plugin carrying the wedge text as its hold reason on the endpoint view - while the fn lane keeps flowing',
       qa.queues.tts.paused === false && qa.queues.tts.auto_paused === '' && brakedA.length === 1
-      && brakedA[0].held_by === 'plugin' && /connection failures/.test(brakedA[0].hold_reason || '')
+      && brakedA[0].held_by === 'plugin' && /endpoint is down or wedged/.test(brakedA[0].hold_reason || '')
       && liveA.length === 1,
       { paused: qa.queues.tts.paused, braked: brakedA.map(function (e) { return e.id; }), live: liveA.map(function (e) { return e.id; }) });
     A.bag.opts.speechFail = null;   // the seam is read at call time: the surviving host is healthy
@@ -17515,7 +17553,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       { status: a3row.status, endpoint: a3row.endpoint_id });
 
     // (b) the lane pauses only as the LAST RESORT, and resume_fn releases what the plugin braked.
-    const B = mk246({ speechFail: { conn: true } });
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the last-resort intent
+    // rides device-lost evidence now; connection failures no longer accumulate toward any pause.
+    const B = mk246({ speechFail: { body: JSON.stringify({ error: { message: 'vk::Queue::submit: ErrorDeviceLost', type: 'server_error' } }) } });
     await tick(40);
     await B.verb('endpoint_add', { fn: 'tts', url: 'http://10.0.0.20:8963', models: ['m1'] });
     const bF1 = await B.tts('endpoint failure one.'); await tick(140);
@@ -17574,7 +17614,9 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
     // (d) a row that walks into a fresh brake on the endpoint it was ALREADY placed on fires the
     //     ONE bounded re-check, and an engine that answers online is resumed by itself.
-    const D = mk246({ speechFail: { conn: true } });
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the pre-flight intent
+    // rides device-lost evidence now; connection failures no longer accumulate toward any pause.
+    const D = mk246({ speechFail: { body: JSON.stringify({ error: { message: 'vk::Queue::submit: ErrorDeviceLost', type: 'server_error' } }) } });
     await tick(40);
     const dAdd = await D.verb('endpoint_add', { fn: 'tts', url: 'http://10.0.0.20:8963', models: ['m1'] });
     const dE1 = dAdd.endpoint.id;
@@ -27158,18 +27200,20 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // (c) it is not one of the two samples the slow pair averages, and it is not the pair partner either. The test
     //     is the one T-466 (b) wrote for the fast shape, run against the slow one: two real endpoint failures with
     //     a named contract refusal between them still trip the connection-pair rule.
-    const C773 = mk773({ speechFail: { conn: true } });
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the refusal-neutrality
+    // intent rides slow ENGINE evidence; connection failures no longer accumulate toward any pause.
+    const C773 = mk773({ speechFail: { body: JSON.stringify({ error: { message: 'the engine answered with an empty reply', type: 'server_error' } }), sleepMs: 15500 } });
     await tick(30);
     await disp773(C773, 'connection failure one');
-    await tick(150);
+    await tick(16000);
     C773.bag.opts.speechFail = { body: CONTRACT773, sleepMs: 15500 };
     const cD773 = await disp773(C773, 'a named contract refusal sits between two real endpoint failures');
     await tick(17500);
-    C773.bag.opts.speechFail = { conn: true };
-    await disp773(C773, 'connection failure two');
-    await tick(250);
+    C773.bag.opts.speechFail = { body: JSON.stringify({ error: { message: 'the engine answered with an empty reply', type: 'server_error' } }), sleepMs: 15500 };
+    await disp773(C773, 'slow engine failure two');
+    await tick(17500);
     const qC773 = await q773(C773);
-    ok('T-773 (c): the pair survived it — the two connection failures still trip the rule, which is what "not the pair partner" means as behaviour',
+    ok('T-773 (c), re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the pair survived it - the two slow engine-silence failures still trip the rule, which is what "not the pair partner" means as behaviour; the reason wording follows the evidence family',
       qC773.queues.tts.paused === true && /connection failures/.test(qC773.queues.tts.auto_paused),
       qC773.queues.tts);
     const cPause773 = evs773(C773.bag, 'auto_pause').concat(evs773(C773.bag, 'endpoint_auto_pause'));
@@ -27180,6 +27224,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     C773.bag.release();
 
     // (d) the shape of the code, stated as a contract because it is a rule about WHERE a fact is learned.
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the increment line now
+    // carries !connUnc alongside the pre-existing exclusions.
     ok('T-773 contract: the fact is named at the place that received the answer and cleared when an attempt starts; the class is asked after this plugin-s own answers and before the engine classes; the failure run and the brake both exclude it',
       (function () {
         const src773 = require('fs').readFileSync(LIB, 'utf8');
@@ -27196,7 +27242,7 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
           && namedAt773 >= 0 && cls773.indexOf("if (busyErr) return 'busy';") > namedAt773
           && cls773.indexOf("if (capSlotErr) return 'capacity_slot';") < namedAt773
           && cls773.indexOf("if (wallErr) return 'own_wall';") < namedAt773
-          && /if \(!capErr && !bootErr && !refuseErr\) wedgeStreak\[fn\] \+= 1;/.test(src773)
+          && /if \(!capErr && !bootErr && !refuseErr && !connUnc\) wedgeStreak\[fn\] \+= 1;/.test(src773)
           && /} else if \(contractErr773\) \{/.test(src773)
           && /ev: 'no_brake_input_contract'/.test(src773);
       })(), null);

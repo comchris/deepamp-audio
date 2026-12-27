@@ -509,9 +509,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-236 (c): a slow empty reply sent ONE attempt only — it was not retried as a boot window',
       engineUrls(c).length === 1, engineUrls(c));
     // Its wedge standing: the NEXT connection-style failure completes the pair and pauses.
-    c.connFail = true;
-    const d2 = await tts(c, { text: 'a connection failure after the slow death' });
-    await tick(400);
+    // re-cut by T-1140 contract change (2026-12-27, operator ruling on item 271): the pair's second leg
+    // rides engine-side evidence - a connection failure no longer counts toward any pause. The knob is
+    // one-shot, so it is armed again for the second leg.
+    c.slowEmptyMs = BOOT_WINDOW_MAX_MS + 1500;
+    const d2 = await tts(c, { text: 'a second slow empty reply after the first' });
+    await tick(BOOT_WINDOW_MAX_MS + 3000);
     const r2 = await row(c, d2.job_id);
     const q = await qs(c);
     ok('T-236 (c): the slow empty reply kept its wedge standing — the pair pauses the lane',

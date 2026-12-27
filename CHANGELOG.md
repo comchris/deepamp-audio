@@ -220,6 +220,13 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## The wedge guard no longer pauses a lane on a refused connection, and engine-side evidence keeps its strikes (T-1140) (2026-12-27 — operator ruling on tracker item 271: "Fix classification now, close knob")
+
+1. **What moved.** One predicate, `isConnUnreachable`, names the connection-unreachable family apart from the wedge family in `lib/index.js`; the ceiling advance, the pair samples and the pair-partner write exclude it — and with it the T-1129 headers-window cut — so a refused or failed connect advances nothing. Device-lost and engine silence stay wedge members: a dead GPU still brakes at its pair. The conn-pair trigger that let two consecutive socket deaths pause is retired with the classification.
+2. **What was measured.** The 2026-12-12 regression run paused the TTS lane on three connection failures while both in-play slots answered healthy; this card removes that false positive and keeps every engine-side strike. Host suite 3 071 pass / 0 fail; full matrix RC=0 across every suite (scratch/host_T1140_run8.log, scratch/matrix_T1140_run3.log).
+3. **Suite recuts, none weakened.** Eight regions re-cut in tests/host.test.cjs with dated `(T-1140 contract change)` notes quoting the ruling, plus T-236(c) in tests/engine_boot.test.cjs whose pair second leg rides engine-side evidence; two pins added — engine-class failures still pause, and a refusal between engine failures neither advances nor resets.
+4. **State: BUILT and GREEN, host half live on the next harness restart.**
+
 ## A pin that drains its own budget, and the verification pass-s tracker dispositions (T-1139) (2026-12-27 — operator words: "do the recommended verifications" and "do suggested hygiene rounds")
 
 Hygiene round: the C953B install-poll pins expected a terminal install row on a fixed fast-timer budget that
