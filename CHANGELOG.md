@@ -220,6 +220,21 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## The tube digits are monoline round wires now, and the tube range carries three more gases (T-1138) (2026-12-27 — operator words verbatim: "the nixie clock faces need a rework : currently they show the letters in 'non round' font - in the form of an LED clock, but nixie tubes have 'round' letters and NO sharp edges"; "please propose a full overhaul accordingly"; then "while on it, extend nixie color ranges", answered on the scope card with "Add tube color variants")
+
+Build: the seven-wire segment skeleton (NIXIE_SEG684 / NIXIE_DIGITS684) is retired; digits come from a
+monoline glyph table in the same unit box — every digit spanning the full height as the skeleton did — drawn
+under round caps and joins, quadratics subdivided into a fixed ten-point polyline so every pass of one digit
+records the identical path. Pass structure, halo ladder, breath, strike, afterglow, sag and the separator tube
+are untouched. The family gate carries five words now, each naming an eleven-role palette: amber, neon green,
+red-orange (the classic tube look), ice blue, warm white. The walk carries eight faces — amber and green stay
+adjacent as T-737 ruled, the variants follow in the direction a person cycles.
+Measured: scope suite 509 pass / 0 fail — every struck-tube shape, breath-band and strike-curve pin green on
+the new geometry; two walk pins re-cut with dated notes (window 3 walks the variants through and measures each
+one's lit ink; window 4b's wrap is seven presses now); matrix RC=0. Geometry preview rendered from the table
+bytes with the builder's own subdivision: scratch/nixie_glyphs_T1138.png — not a panel screenshot.
+**State: COMMITTED 2026-12-27 — confirmed in the browser by the operator before the commit, as the ruling requires; a client-only change, live on a browser refresh and no harness restart rides with it.**
+
 ## The take kind carries one optional speed knob, riding only where the model's own record declares it (T-1137) (2026-12-27 — operator's answers on the item-338 cards, verbatim: "Expose optional speed in audio_render"; "State speed only when it rides"; "Leave the honest silence")
 
 Origin: item 338's full analysis found the reported rows were never touched by this package (the fast/short audio

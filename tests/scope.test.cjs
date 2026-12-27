@@ -1937,8 +1937,25 @@ async function mount(b, opts) {
       // clocks should be \"nixie orange -> nixie green\" while cycling". The green palette now sits beside the amber
       // one, where the two boards already sit. The same five faces, one direction, the same wrap: this pin asks what
       // it always asked, and now it asks it of a walked order.
-      && /var CLOCK_MODES681 = \["clock_led", "clock_nixie", "clock_nixie_green", "clock_flap", "clock_flap_light"\];/.test(src)
+      // RE-CUT AGAIN 2026-12-27 (T-1138): the operator asked to "extend nixie color ranges" and picked tube
+      // color variants on the card - red-orange, ice blue, warm white - so the walk carries eight faces. Amber
+      // and green stay adjacent as T-737 ruled; the variants follow in the direction a person cycles.
+      && /var CLOCK_MODES681 = \["clock_led", "clock_nixie", "clock_nixie_green", "clock_nixie_red", "clock_nixie_ice", "clock_nixie_white", "clock_flap", "clock_flap_light"\];/.test(src)
       && /scopeBandMap300\(binCount541, binHz541, cols541\)/.test(src), 'the ring or the mapping moved');
+
+  // T-1138 source facts (2026-12-27): the monoline overhaul replaced the segment skeleton with a glyph table
+  // drawn under round caps and joins, and the color-range extension added three tube words. The drawing itself
+  // is measured by the T-684/T-729 window; these pins say the build and the wiring are the build described.
+  check('T-1138 source: the tube digits come from a monoline glyph table under round caps and joins - the segment '
+      + 'skeleton is gone from the file - and each variant word carries a palette entry in the family table and '
+      + 'a place in the nixie word gate',
+    /var NIXIE_GLYPHS1138 = \{/.test(src) && !/var NIXIE_SEG684 = \{/.test(src)
+      && /g\.lineCap = "round";/.test(src) && /g\.lineJoin = "round";/.test(src)
+      && /clock_nixie_red: \{ lit: NIXIE_LIT_R1138/.test(src)
+      && /clock_nixie_ice: \{ lit: NIXIE_LIT_I1138/.test(src)
+      && /clock_nixie_white: \{ lit: NIXIE_LIT_W1138/.test(src)
+      && /w690 === "clock_nixie_red" \|\| w690 === "clock_nixie_ice" \|\| w690 === "clock_nixie_white"/.test(src),
+    'the glyph build or the variant wiring moved');
   // T-542: the same two facts for the second spectrogram mode. It reads the SAME cached chain shape (scopeBandMap300
   // with a count) and it must NOT be cleared per frame either, for the same reason the waterfall gave: a mode whose
   // canvas is wiped every frame has no history, and this mode's history is 128 columns of what was just heard.
@@ -3290,6 +3307,22 @@ async function mount(b, opts) {
   // and it is the operator's redo: four modules of HH:MM, white
   // glyphs on black cards, a split line across each card, and the hinge nicks at the edges. The falling letters are
   // retired - no white rain of glyphs, and the old word is not aliased to this one.
+  // T-1138 re-cut (2026-12-27): the operator's ask was to "extend nixie color ranges" and the card picked tube
+  // color variants - red-orange, ice blue, warm white - so the board is no longer one press from the green tube.
+  // The three variant faces are walked through first, each measured for its own lit ink on the way, and the
+  // measurement window opens on the last press so it still sees the board and nothing else.
+  let nVar677 = b.strokeLog.length;
+  m.strip().props.onClick(); m.commit(); await flush();
+  m.strip().props.onClick(); m.commit(); await flush();
+  m.strip().props.onClick(); m.commit(); await flush();
+  const varWin677 = b.strokeLog.slice(nVar677);
+  check('T-1138: the three tube variants walk between the green tube and the board, and each one draws in its own '
+      + 'lit ink - red-orange, ice blue and warm white are the palettes the word names',
+    ['#ff7a2f', '#6fc3ff', '#ffefcf'].every(function (h) {
+      return varWin677.some(function (c) { return String(c).slice(0, 7) === h; });
+    }),
+    { bases: varWin677.map(function (c) { return String(c).slice(0, 7); })
+        .filter(function (v, i, a) { return a.indexOf(v) === i; }) });
   let nFlap677 = b.rectLog.length, nTxt684 = b.textLog.length;
   m.strip().props.onClick();
   m.commit(); await flush(); b.frames(1);
@@ -3766,8 +3799,9 @@ async function mount(b, opts) {
       glass: clkWin689.filter(function (r689h) { return r689h[5] === '#150f08'; }).length,
       ring: clkWin689.filter(function (r689i) { return r689i[5] === '#a45f1c'; }).length,
       led: clkWin689.filter(function (r689j) { return r689j[5] === '#3fb950'; }).length, drawn: clkWin689.length });
-  // The walk back to the face the later windows stand on, still inside the same clock-answer: four further presses
-  // carry the clock walk Nixie -> neon green tube -> flap -> inverted board -> LED, which is the wrap that window 4
+  // The walk back to the face the later windows stand on, still inside the same clock-answer: seven further presses
+  // carry the clock walk Nixie -> neon green tube -> red-orange tube -> ice tube -> warm white tube -> flap ->
+  // inverted board -> LED, which is the wrap that window 4
   // pins in the other direction. (T-737 contract change, WM-31: the operator ruled that order - "order of clocks
   // should be 'nixie orange -> nixie green' while cycling" - and the press count is unchanged, because a five-face
   // walk started on its second face wraps in four presses whichever order the two tube palettes sit in.) The clock walk is not reached by pressing the row's control here, and the
@@ -3777,14 +3811,19 @@ async function mount(b, opts) {
   // (T-729 contract change, 2026-11-06: this walk was three presses long. The operator's ask - "add 'neon green
   // color variant'" - adds a fifth face to the walk, so it is four. The direction, the word and the delay rule
   // this window measures are unchanged.)
+  // (T-1138 contract change, 2026-12-27: the operator asked to "extend nixie color ranges" - three tube variants
+  // sit between the green tube and the boards now, so this walk is seven presses; direction, word, delay rule.)
   let shift689 = delayMs689 + 1000;
   Date.now = function () { return base689 + shift689; };
   shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
   shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
   shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
   shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
+  shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
+  shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
+  shift689 += delayMs689 + 1000; m.strip().props.onClick(); m.commit(); await flush();
   Date.now = realNow689;
-  check('T-689: and the walk keeps walking in one direction from that face - four more presses reach the LED face '
+  check('T-689: and the walk keeps walking in one direction from that face - seven more presses reach the LED face '
       + 'again, and the visualizer word never moved on any of them',
     b.store['deepamp:clock.mode681'] === 'clock_led' && b.store['deepamp:scope.mode'] === 'spectrum',
     { face: b.store['deepamp:clock.mode681'], vis: b.store['deepamp:scope.mode'] });
