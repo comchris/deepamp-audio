@@ -220,6 +220,21 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## A pin that drains its own budget, and the verification pass-s tracker dispositions (T-1139) (2026-12-27 — operator words: "do the recommended verifications" and "do suggested hygiene rounds")
+
+Hygiene round: the C953B install-poll pins expected a terminal install row on a fixed fast-timer budget that
+CPU contention starves (item 324, seen in a 24-way matrix run); the pin now drains in a bounded loop - 60
+passes, the terminal check on each - the same claim made contention-tolerant, with a true breakage still
+failing loudly once the budget runs out. Tracker dispositions from the verification pass: item 279 CLOSED by
+T-1051 (the reader floor already accepts the exact empty envelope; the line-s "NOT built" sentence was stale);
+item 298 CLOSED by T-1108 (censusClauseProbe715 shipped at the operator-s approval); items 64 and 200 verified
+as correctly closed on 2026-12-20, their stale mid-line State sentences corrected; item 312 flipped CLOSED on a
+record hunt (commits d5a0701 and 60fbbee, cards T-1109/T-1124); item 313 RE-FILED as a scoped analysis round at
+the operator-s card word after the hunt found no artifact; items 334 and 305 carry the ruling "we never do any
+upstream filings, list in chat" with the cluster listed in chat; item 195 narrowed (the cross-node join it
+describes predates the T-1061 per-target census redesign). Measured: host suite 3071 pass / 0 fail solo, full
+matrix RC=0. A test-only change - no restart owed. **State: COMMITTED 2026-12-27.**
+
 ## The tube digits are monoline round wires now, and the tube range carries three more gases (T-1138) (2026-12-27 — operator words verbatim: "the nixie clock faces need a rework : currently they show the letters in 'non round' font - in the form of an LED clock, but nixie tubes have 'round' letters and NO sharp edges"; "please propose a full overhaul accordingly"; then "while on it, extend nixie color ranges", answered on the scope card with "Add tube color variants")
 
 Build: the seven-wire segment skeleton (NIXIE_SEG684 / NIXIE_DIGITS684) is retired; digits come from a

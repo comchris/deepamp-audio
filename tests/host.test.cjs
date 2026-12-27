@@ -3340,8 +3340,14 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
   await tick(30);
   const api953B = apiOf953(C953B);
   const askB953 = JSON.parse((await call(api953B, '/api/deepamp/model_install', 'POST', { fn: 'stt', package_id: 'installme_pkg' })).body);
-  await tick(30);
-  const rowB953 = JSON.parse((await call(api953B, '/api/deepamp/job_status?job_id=' + askB953.job_id)).body);
+  // T-1138 hygiene (2026-12-27, item 324): the poll chain advances on real event-loop turns between
+  // fast-timer ticks; a fixed tick budget starves under CPU contention and the row is still running
+  // where these pins expect terminal. The drain is bounded, so a true breakage still fails loudly.
+  let rowB953 = JSON.parse((await call(api953B, '/api/deepamp/job_status?job_id=' + askB953.job_id)).body);
+  for (let d953 = 0; d953 < 60 && !(rowB953.install && rowB953.install.state === 'complete'); d953++) {
+    await tick(20);
+    rowB953 = JSON.parse((await call(api953B, '/api/deepamp/job_status?job_id=' + askB953.job_id)).body);
+  }
   const recsB953 = installRecs953(C953B);
   ok('T-953: the poll follows the engine to its own terminal state — the engine-s word stays in the row and this plugin-s row state ends with it, and polling stops with it',
     rowB953.status === 'ok' && rowB953.install.state === 'complete' && rowB953.install.progress_percent === 100
