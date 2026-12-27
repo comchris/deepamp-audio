@@ -240,6 +240,8 @@ floor is refused before parsing (the T-781 pad trick applies), and a family whos
 refuses a non-built-in voice before the row exists — the dispatch pins ride a clone-shaped family for exactly that
 reason. **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+**Verified live 2026-12-27 after the restart press:** the production modes answer for the CustomVoice model now states "this model-s own record names 9 speakers with no default of its own" beside the family's clone and design claims, and the clean-family control read is unchanged in shape — one door, no clause.
+
 ## The speech render leg lands its bytes through the fs service's byte door, and curl leaves the render lane with it (T-1135) (2026-12-26 — operator's ruling verbatim: "Migrate to writeBytes", given at an agenda card on item 318)
 
 **Why.** Item 318 had filed the speech leg as the last write leg riding curl, pending a fence ruling. Inspection found the premise stale: the runtime fs contract carries `writeBytes(target, data, expected, signal, sandboxPolicy)` — exact bytes published atomically, the per-call sandbox policy putting the fence inside the service call, and AbortSignal cancellation — while no presence audit existed anywhere in the tree: a host without curl failed every speech render at spawn, its cause far away. The operator ruled: migrate now.
