@@ -614,6 +614,14 @@ function makeCtx(opts) {
           delete bag.fsMap[spec.command.slice(7, -1)];
           return { exitCode: 0, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
         }
+        // T-1142 seam: the slice cut materialises its window in the world, like every other producing leg here.
+        // A row names the file its leg produced and the store holds it - a row-sourced reader that checks the
+        // store must see what the real ffmpeg leaves behind, or every window row reads as vanished.
+        const seamSlice1142 = /^ffmpeg -hide_banner -loglevel error -y -ss [0-9.]+ -t [0-9.]+ -i '([^']*)' -ac 1 -ar 48000 '([^']*)' && test -s '([^']*)'$/.exec(spec.command);
+        if (seamSlice1142) {
+          bag.fsMap[seamSlice1142[2]] = 'RIFFfakewavbytes';
+          return { exitCode: 0, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
+        }
         // T-450 seam: the ONE authorised station read. A live icecast stream never finishes, so the read is
         // ended by its own timeout and the PARTIAL body is what the plugin reads back through the byte-window
         // seam — that is the real shape of the operation, not a shortcut. Opt-in for the same reason as the
@@ -6442,8 +6450,12 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       && !(castModesPlain904.voice_modes || []).some(function (m) { return m.mode === 'dialogue_positional'; }),
       { voice_modes: (castModesPlain904 || {}).voice_modes || [], known: (castModesPlain904 || {}).known });
     const src904 = require('fs').readFileSync(LIB, 'utf8');
+    // Re-cut by T-1143 contract change (2026-12-29, operator ruling on item 343: "343 and 344 should be
+    // investigated and solved now please"): the node-first verdict layer borrows the SAME helper once for
+    // its divergence-note condition, so the count is four - one definition, two door bars, one shared
+    // reference inside castVerdict943. The claim stands: one answer to the cast question, no independent copy.
     ok('T-904: one helper answers the cast question and both doors ask it — the batch door and the speakers door, no third copy',
-      (src904.match(/capsCarryCast904/g) || []).length === 3
+      (src904.match(/capsCarryCast904/g) || []).length === 4
       && (src904.match(/function capsCarryCast904/g) || []).length === 1,
       { helper_mentions: (src904.match(/capsCarryCast904/g) || []).length });
 
@@ -25148,10 +25160,14 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
         && /Math\.min\(ends\[i\], dur\)/.test(src582)
         && /speech_note = /.test(src582) && /of it carries sound/.test(src582);
     })(), SRC582H.slice(SRC582H.indexOf('function probeSpeechStats582'), SRC582H.indexOf('function probeSpeechStats582') + 120));
+  // Re-cut by T-1142 contract change (2026-12-29, operator ruling on item 344: "343 and 344 should be
+  // investigated and solved now please"): both answers still run the rows through the measurement before
+  // they are sent, and the missing-file mark now rides FIRST - a vanished file is named on the row, not
+  // measured by ffmpeg. The wiring claim is unchanged; what sits in front of it is.
   ok('T-582 6.2 wiring: BOTH row answers run the rows through the measurement before they are sent — the playlist page and the single row a caller is watching (a status read is exactly when someone wants to know whether the take that just finished spoke):',
-    /items: await attachSpeech582\(playlist\.slice\(0, pageSize\)\.map\(rowOf\)\)/.test(SRC582H)
-    && /await attachSpeech582\(\[jsRow582\]\)/.test(SRC582H),
-    { playlist_wired: /items: await attachSpeech582/.test(SRC582H), job_status_wired: /attachSpeech582\(\[jsRow582\]\)/.test(SRC582H) });
+    /items: await attachSpeech582\(await attachMissingFile944\(playlist\.slice\(0, pageSize\)\.map\(rowOf\)\)\)/.test(SRC582H)
+    && /await attachSpeech582\(await attachMissingFile944\(\[jsRow582\]\)\)/.test(SRC582H),
+    { playlist_wired: /items: await attachSpeech582\(await attachMissingFile944/.test(SRC582H), job_status_wired: /attachSpeech582\(await attachMissingFile944\(\[jsRow582\]\)\)/.test(SRC582H) });
   ok('T-582 6.2 honesty: only a tts row that finished ok, holds a stored file, and runs at least 8 s is probed; a row that was NOT probed carries no key rather than a zero, and the sentence says the measurement is this plugin measuring its own stored file',
     (function () {
       const src582 = SRC582H.slice(SRC582H.indexOf('function speechProbeable582'), SRC582H.indexOf('function attachSpeech582'));
@@ -30853,6 +30869,181 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
       { retry: r96b.ok, note: String((n96b || {}).note || '').slice(0, 80) });
     R96b.bag.release && R96b.bag.release();
   }
+
+  // ---- T-1142 (TODOS item 344): a take file the store does not hold is said plainly -------------
+  console.log('\n--- T-1142: the missing-take door, the row mark and the download answer ---');
+  const J1142 = function (res) { return JSON.parse(res.body); };
+  const G1142 = makeCtx({
+    fsSeed: {
+      [STATE]: JSON.stringify({
+        version: 1, endpoints: LANE909, counter: 7,
+        playlist: [
+          { id: 'ap-3001', fn: 'tts', kind: 'tts', status: 'ok', model: 'moss-ttsd', text: 'gone take', output_path: SUITE_STORE + '/tts/ap-3001.wav', created: 1766995200000, ended: 1766995260000 },
+          { id: 'ap-3002', fn: 'tts', kind: 'tts', status: 'ok', model: 'supertonic-3', text: 'held take', output_path: SUITE_STORE + '/tts/ap-3002.wav', created: 1766995200000, ended: 1766995260000 },
+        ],
+      }),
+      [SUITE_STORE + '/tts/ap-3002.wav']: 'RIFFkeptbytes',
+    },
+  });
+  mod.apply(G1142.ctx);
+  const api1142 = G1142.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+  const aud1142 = G1142.bag.registered.find(function (x) { return x.path === '/deepamp'; }).handler;
+  await tick(30);
+
+  const pl1142 = J1142(await call(api1142, '/api/deepamp/playlist_list?page_size=50', 'GET'));
+  const rowGone1142 = (pl1142.items || []).find(function (r) { return r.id === 'ap-3001'; });
+  const rowHeld1142 = (pl1142.items || []).find(function (r) { return r.id === 'ap-3002'; });
+  ok('T-1142: playlist_list marks the row whose take file is gone - named, dated, with the render it was',
+    !!rowGone1142 && rowGone1142.file_missing === true
+    && /missing from the store/.test(String(rowGone1142.file_missing_note || ''))
+    && /ap-3001/.test(String(rowGone1142.file_missing_note || ''))
+    && /2025-12-29/.test(String(rowGone1142.file_missing_note || '')),
+    rowGone1142 && { fm: rowGone1142.file_missing, note: String(rowGone1142.file_missing_note || '').slice(0, 120) });
+  ok('T-1142: the row whose file is held carries no missing mark - the fact is written only when it is true',
+    !!rowHeld1142 && rowHeld1142.file_missing === undefined && rowHeld1142.file_missing_note === undefined,
+    rowHeld1142 && Object.keys(rowHeld1142).filter(function (k) { return /file/.test(k); }));
+
+  const jsGone1142 = J1142(await call(api1142, '/api/deepamp/job_status/ap-3001', 'GET'));
+  const jsHeld1142 = J1142(await call(api1142, '/api/deepamp/job_status/ap-3002', 'GET'));
+  ok('T-1142: job_status carries the same mark on the single row a caller is watching',
+    jsGone1142.file_missing === true && /missing from the store/.test(String(jsGone1142.file_missing_note || ''))
+    && jsHeld1142.file_missing === undefined,
+    { gone: jsGone1142.file_missing, held: jsHeld1142.file_missing });
+
+  const plBefore1142 = (J1142(await call(api1142, '/api/deepamp/playlist_list?page_size=50', 'GET')).items || []).length;
+  const sttGone1142 = J1142(await call(api1142, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'nemotron_3_diar', source_job_id: 'ap-3001' }));
+  ok('T-1142: a transcription of a gone take is refused at the door with the plain sentence - no engine leg, no row spent',
+    sttGone1142.ok === false && /missing from the store/.test(String(sttGone1142.error || ''))
+    && /ap-3001/.test(String(sttGone1142.error || '')),
+    String(sttGone1142.error || '').slice(0, 160));
+  const plAfter1142 = (J1142(await call(api1142, '/api/deepamp/playlist_list?page_size=50', 'GET')).items || []).length;
+  ok('T-1142: the refusal left the playlist untouched - no phantom row for a file that is not there',
+    plAfter1142 === plBefore1142, { before: plBefore1142, after: plAfter1142 });
+
+  const sttHeld1142 = J1142(await call(api1142, '/api/deepamp/dispatch_stt', 'POST', { fn: 'stt', model: 'nemotron_3_diar', source_job_id: 'ap-3002' }));
+  ok('T-1142: a transcription of a held take proceeds - the unknown-file door is permissive by design',
+    sttHeld1142.ok === true && /^ap-\d+$/.test(String(sttHeld1142.job_id || '')),
+    String(sttHeld1142.error || sttHeld1142.job_id || '').slice(0, 120));
+
+  const srvGone1142 = await call(aud1142, '/deepamp/ap-3001', 'GET');
+  const srvGoneBody1142 = J1142(srvGone1142);
+  ok('T-1142: the download of a gone take answers plainly - 404 naming the missing file, not a bare no-such-file',
+    srvGone1142.code === 404 && srvGoneBody1142.file_missing === true && srvGoneBody1142.job_id === 'ap-3001'
+    && /missing from the store/.test(String(srvGoneBody1142.error || '')),
+    { code: srvGone1142.code, body: String(srvGone1142.body || '').slice(0, 160) });
+  const srvHeld1142 = await call(aud1142, '/deepamp/ap-3002', 'GET');
+  ok('T-1142: the download of a held take is unchanged - 200 with the stored file',
+    srvHeld1142.code === 200, { code: srvHeld1142.code });
+  G1142.bag.release && G1142.bag.release();
+
+  // ---- T-1143 (TODOS item 343): capability decisions ask the node's own reads first ---------------
+  console.log('\n--- T-1143: node-first cast verdicts and the runtime-refusal ledger ---');
+  const J1143 = function (res) { return JSON.parse(res.body); };
+  const apiOf1143 = function (b) { return b.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler; };
+
+  // World A: the runtime's own unknown-option refusal, then the same endpoint asked for a cast again.
+  const K943 = JSON.stringify({ error: { message: 'unknown Kitten TTS request option: voice_samples. The option may be misspelled or require a newer audio.cpp runtime.', type: 'server_error' } });
+  const WA = makeCtx({ fastTimers: true,
+    modelsPayload: { data: [{ id: 'kitten_x_1143', family: 'kitten_tts_1143a', task: 'tts', mode: 'offline', path: '/mnt/llama/kx.gguf', loaded: false }] },
+    speechFail: { body: K943 } });
+  mod.apply(WA.ctx);
+  const apiA1143 = apiOf1143(WA.bag);
+  await tick(30);
+  // The lane list is read first, the way every panel-order fixture reads it: the boot read rides outside
+  // a bag context, so the in-context read is what puts the model (and its family) on the row at spawn.
+  await call(apiA1143, '/api/deepamp/get_models?fn=tts', 'GET');
+  await tick(20);
+  const dA943 = J1143(await call(apiA1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_x_1143', text: 'a line that meets the runtime refusal' }));
+  await tick(150);
+  const rA943 = J1143(await call(apiA1143, '/api/deepamp/job_status/' + dA943.job_id, 'GET'));
+  ok('T-1143: the first failure carries the engine-s own sentence - the row paid for knowledge no record held',
+    rA943.status === 'error' && /unknown Kitten TTS request option: voice_samples/.test(String(rA943.error || '')),
+    { s: rA943.status, e: String(rA943.error || '').slice(0, 90) });
+  const sA943 = J1143(await call(apiA1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'kitten_x_1143', text: '[S1] a [S2] b', speakers: ['', ''] }));
+  ok('T-1143: the cast asked again on that endpoint is refused by name - the runtime refusal outranks the wider cached claim',
+    sA943.ok === false && /runtime refused the option "voice_samples"/.test(String(sA943.error || ''))
+    && /kitten_tts_1143a/.test(String(sA943.error || '')),
+    String(sA943.error || '').slice(0, 160));
+
+  // World B: the model-s own warm parameter table names no cast channel - class (a) at the door.
+  const WB = makeCtx({ fastTimers: true,
+    modelsPayload: { data: [{ id: 'cosy_x_1143', family: 'cosy_tts_1143b', task: 'tts', mode: 'offline', path: '/mnt/llama/cx.gguf', loaded: false }] },
+    capabilityPage: JSON.stringify({ object: 'list', data: [
+      { id: 'cosy_x_1143', family: 'cosy_tts_1143b', task: 'tts', params: [
+        { name: 'voice_id', type: 'string', values: ['a', 'b'] }, { name: 'speed', type: 'float' },
+        // The reader-s own floor refuses a body under 2048 bytes as "not a real engine page"; the filler
+        // description carries the fixture past it honestly - a real table this size is never that small.
+        { name: 'long_note', type: 'string', description: 'x'.repeat(2100) } ] } ] }) });
+  mod.apply(WB.ctx);
+  const apiB1143 = apiOf1143(WB.bag);
+  await tick(30);
+  await call(apiB1143, '/api/deepamp/get_models?fn=tts', 'GET');
+  await tick(20);
+  await call(apiB1143, '/api/deepamp/model_capabilities', 'POST', { fn: 'tts', id: 'primary', family: 'cosy_tts_1143b' });
+  await tick(30);
+  const sB943 = J1143(await call(apiB1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'cosy_x_1143', text: '[S1] a [S2] b', speakers: ['', ''] }));
+  ok('T-1143: a substantive per-model read that names no cast channel refuses the positional cast, naming both readings',
+    sB943.ok === false && /per-model read for cosy_x_1143/.test(String(sB943.error || ''))
+    && /none of them is "voice_samples"/.test(String(sB943.error || '')),
+    String(sB943.error || '').slice(0, 160));
+
+  // World C: the node-s own read declares the channel and the plugin-s tables are silent - the rescue.
+  const WC = makeCtx({ fastTimers: true,
+    modelsPayload: { data: [{ id: 'pocket_x_1143', family: 'pocket_tts_1143c', task: 'tts', mode: 'offline', path: '/mnt/llama/px.gguf', loaded: false }] },
+    capabilityPage: JSON.stringify({ object: 'list', data: [
+      { id: 'pocket_x_1143', family: 'pocket_tts_1143c', task: 'tts', params: [
+        { name: 'voice_samples', type: 'string' }, { name: 'voice_id', type: 'string', values: ['a'] },
+        { name: 'long_note', type: 'string', description: 'x'.repeat(2100) } ] } ] }) });
+  mod.apply(WC.ctx);
+  const apiC1143 = apiOf1143(WC.bag);
+  await tick(30);
+  await call(apiC1143, '/api/deepamp/get_models?fn=tts', 'GET');
+  await tick(20);
+  await call(apiC1143, '/api/deepamp/model_capabilities', 'POST', { fn: 'tts', id: 'primary', family: 'pocket_tts_1143c' });
+  await tick(30);
+  const sC943 = J1143(await call(apiC1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'pocket_x_1143', text: '[S1] a [S2] b', speakers: ['', ''] }));
+  ok('T-1143: a model the family tables are silent about is admitted when its own read declares the channel - the node answered first',
+    sC943.ok === true && /^ap-\d+$/.test(String(sC943.job_id || '')), String(sC943.error || sC943.job_id || '').slice(0, 120));
+  await tick(60);
+  const rC943 = J1143(await call(apiC1143, '/api/deepamp/job_status/' + sC943.job_id, 'GET'));
+  ok('T-1143: the rescue says so on the row - the divergence is named, not decided silently',
+    /capability divergence/.test(String(rC943.note || '')) && /declares voice_samples/.test(String(rC943.note || '')),
+    String(rC943.note || '').slice(0, 160));
+
+  // World D: the runtime-s own demand for a reference route no record names - class (c).
+  const REF943 = JSON.stringify({ error: { message: 'Chatterbox prepare requires speaker reference audio', type: 'server_error' } });
+  const WD = makeCtx({ fastTimers: true,
+    modelsPayload: { data: [{ id: 'chatty_x_1143', family: 'chatterbox_1143d', task: 'tts', mode: 'offline', path: '/mnt/llama/dx.gguf', loaded: false }] },
+    speechFail: { body: REF943 } });
+  mod.apply(WD.ctx);
+  const apiD1143 = apiOf1143(WD.bag);
+  await tick(30);
+  await call(apiD1143, '/api/deepamp/get_models?fn=tts', 'GET');
+  await tick(20);
+  const dD943 = J1143(await call(apiD1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'chatty_x_1143', text: 'a line that meets the reference demand' }));
+  await tick(150);
+  const rD943 = J1143(await call(apiD1143, '/api/deepamp/job_status/' + dD943.job_id, 'GET'));
+  ok('T-1143: the first reference demand is recorded from the engine-s own sentence',
+    rD943.status === 'error' && /requires speaker reference audio/.test(String(rD943.error || '')),
+    { s: rD943.status, e: String(rD943.error || '').slice(0, 90) });
+  const sD943 = J1143(await call(apiD1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'chatty_x_1143', text: '[S1] a [S2] b', speakers: ['', ''] }));
+  ok('T-1143: the cast asked again is refused naming the demand the runtime already made',
+    sD943.ok === false && /demanded speaker reference audio for chatterbox_1143d/.test(String(sD943.error || '')),
+    String(sD943.error || '').slice(0, 160));
+  const sD2943 = J1143(await call(apiD1143, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'chatty_x_1143', text: '[S1] a [S2] b', speakers: ['', ''], options: { 'voice.speaker.audio': 'x.wav' } }));
+  ok('T-1143: a request carrying a name the demand answers is not refused by the ledger - the escape is open',
+    !/demanded speaker reference audio/.test(String(sD2943.error || '')), String(sD2943.error || sD2943.job_id || '').slice(0, 120));
+
+  // Source pins: the write seam and the order both doors ask in.
+  const SRC1143 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+  ok('T-1143 source: the completion guard writes the ledger from every errored row-s engine sentence',
+    /noteRuntimeRefusal943\(fn, job\.endpoint_id \|\| PRIMARY_ENDPOINT_ID, job\.family, job\.error, job\.id\);/.test(SRC1143), '');
+  ok('T-1143 source: both cast doors ask the node-first verdict before the family bar decides',
+    (SRC1143.match(/castVerdict943\(fn, body\.endpoint_id \|\| PRIMARY_ENDPOINT_ID,/g) || []).length === 2
+    && /!verdictCarriesSp943 && !capsCarryCast904\(caps\)/.test(SRC1143)
+    && /!verdictCarries943b && caps && !capsCarryCast904\(caps\)/.test(SRC1143), '');
+  WD.bag.release && WD.bag.release(); WA.bag.release && WA.bag.release(); WB.bag.release && WB.bag.release(); WC.bag.release && WC.bag.release();
+
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
