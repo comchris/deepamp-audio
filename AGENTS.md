@@ -308,8 +308,10 @@ a voice-set comparison had to be re-run because a 400-character preview had been
 "Installing model packages through the engine's own door"). A binary built without it serves no package install door, and a
 server config that then sets its model-management key makes the unit exit and crash-loop until the config is restored. So a
 build that drops the flag quietly removes a door a later session will assume is there, and the check before either change is
-the endpoint's own `/health`, which answers `ui_management` and `ui`. A config copy before the key, and a kept previous
-binary before the build, are what make either change one command to undo.
+the endpoint's own `/health`, which answers `ui_management` and `ui`. A config copy before the key is what makes a config edit
+one command to undo; **previous binaries are NOT kept on the nodes** (operator word 2026-12-29, verbatim: "we do not want to keep any
+build backups ON the nodes!") — an update keeps only the regenerable tree plus its git state, and rollback after a failed update is
+`git checkout` of the old stamp plus a rebuild: disk headroom outranks an instant-binary undo.
 16. **The auto-generation chain is the panel's; the host relays what the panel says about it.** The panel presses
     its own generator when a take of its own finishes, and nothing in `lib/index.js` runs a chain. The panel reports
     its chain state to the host, the host holds that report **in memory**, and answers it beside the reads a caller
