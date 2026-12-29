@@ -31044,6 +31044,81 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
     && /!verdictCarries943b && caps && !capsCarryCast904\(caps\)/.test(SRC1143), '');
   WD.bag.release && WD.bag.release(); WA.bag.release && WA.bag.release(); WB.bag.release && WB.bag.release(); WC.bag.release && WC.bag.release();
 
+  // ---- T-345 (2026-12-29): the batch door resolves the model from the AIMED slot's own record and fails closed
+  // when an aimed model is in no held list - a batch is dialogue cloning by definition, and wave 1 measured tagged
+  // dialogues reaching engines that never declared a cast channel through exactly this gap. Card: CHANGELOG T-345.
+  {
+    console.log('\n--- T-345 batch door: aimed resolution + fail-closed on an unresolvable cast ---');
+    const PRIMDOC345 = { object: 'list', data: [
+      { id: 'primaryonly_x_345', family: 'othercast_tts', task: 'tts', mode: 'offline', path: '/mnt/p/primary-only.gguf', loaded: false },
+    ] };
+    const SLOTDOC345 = { object: 'list', data: [
+      { id: 'plaincast-tts', family: 'plaincast_tts', task: 'tts', mode: 'offline', path: '/mnt/s/plaincast-q8_0.gguf', loaded: false },
+      { id: 'vibecast-tts', family: 'vibevoice', task: 'tts', mode: 'offline', path: '/mnt/s/vibecast-q8_0.gguf', loaded: false },
+    ] };
+    const VSEED345 = { version: 3, endpoints: { tts: { url: 'http://10.0.0.10:8963', route: 'speech' } }, counter: 5, playlist: [],
+      voices: {
+        voice1: { ref_text: 'the first reference line', ref_wav: `${SUITE_STORE}/voices/voice1.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+        voice2: { ref_text: 'the second reference line', ref_wav: `${SUITE_STORE}/voices/voice2.wav`, remote_wav: '', created: 1, source: 'test', ref_dur_s: 4 },
+      } };
+    const C345 = makeCtx({ fastTimers: true, capsSpecSeed645: true, castSpecSeed904: true,
+      wireModelsById54: { '10.0.0.10': PRIMDOC345, '10.0.0.34': SLOTDOC345 }, fsSeed: { [STATE]: JSON.stringify(VSEED345) } });
+    mod.apply(C345.ctx, { specs_dir: `${SUITE_HOME}/gits/audio.cpp/model_specs` });
+    const api345 = C345.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    // The spec catalog is a shared 10-minute cache and earlier blocks paid one read; move the clock past the TTL
+    // (the T-590 / T-784 pattern: patched, used, put back) so THIS ctx's own mocks are the catalog the gate reads.
+    const realClock345 = Date.now;
+    const baseClock345 = realClock345();
+    Date.now = function () { return baseClock345 + 900000; };
+    try {
+      const add345 = JSON.parse((await call(api345, '/api/deepamp/endpoint_add', 'POST',
+        { fn: 'tts', url: 'http://10.0.0.34:8963', label: 'T345', models: ['plaincast-tts', 'vibecast-tts'] })).body);
+      const slotId345 = (add345.endpoint && add345.endpoint.id) || add345.id || '';
+      // Warm the aimed slot-s own record through its endpoint_models read - T-345 wires that read to keep the
+      // slot-s copy - then the primary's: the lane-wide cache ends on the primary-s list, which does NOT carry
+      // the cast models, exactly the wave-1 cache shape the gap measured.
+      const em345 = JSON.parse((await call(api345, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: slotId345 })).body);
+      ok('T-345 warm-up: the aimed slot-s list read answers with THIS slot-s own list and keeps its copy',
+        em345.ok === true && String((((em345.endpoint || {}).models || [])).join(',')) === 'plaincast-tts,vibecast-tts',
+        { ok: em345.ok, models: (((em345.endpoint || {}).models || [])).join(',') });
+      await tick(30);
+      JSON.parse((await call(api345, '/api/deepamp/get_models?fn=tts', 'GET')).body);
+      await tick(30);
+      const DIALOGUE345 = [
+        { name: 'voice1', text: 'First voice. The station is holding position and the readout is steady.' },
+        { name: 'voice2', text: 'Second voice. Then the second speaker answers, in order, on the same take.' },
+      ];
+      // (a) the aimed slot lists a model the lane-wide cache does not: the bar now RUNS on it - and this family
+      // declares no cast channel, so the batch is refused naming the record. The old code skipped the bar and made a row.
+      const s1345 = JSON.parse((await call(api345, '/api/deepamp/dispatch_batch', 'POST',
+        { fn: 'tts', model: 'plaincast-tts', endpoint_id: slotId345, dialogue: DIALOGUE345 })).body);
+      ok('T-345: an aimed model the lane-wide cache misses is resolved from the aimed slot and the cast bar runs on it',
+        s1345.ok === false && /plaincast_tts|voice_samples/.test(String(s1345.error || '')),
+        { ok: s1345.ok, e: String(s1345.error || '').slice(0, 160) });
+      // (b) the same aimed list carries a family that DOES declare the cast: admitted, parts planned.
+      const s2345 = JSON.parse((await call(api345, '/api/deepamp/dispatch_batch', 'POST',
+        { fn: 'tts', model: 'vibecast-tts', endpoint_id: slotId345, dialogue: DIALOGUE345 })).body);
+      ok('T-345: the aimed slot-s own record resolves a cast-declaring family too - admitted with parts planned',
+        s2345.ok === true && Array.isArray(s2345.parts) && s2345.parts.length >= 1,
+        { ok: s2345.ok, parts: (s2345.parts || []).length, e: String(s2345.error || '').slice(0, 120) });
+      // (c) an aimed model in NO held list: fail closed, naming the model and the read that settles it.
+      const s3345 = JSON.parse((await call(api345, '/api/deepamp/dispatch_batch', 'POST',
+        { fn: 'tts', model: 'ghostcast_x_345', endpoint_id: slotId345, dialogue: DIALOGUE345 })).body);
+      ok('T-345: an aimed model in no held list is refused naming the model and the read to take first',
+        s3345.ok === false && /ghostcast_x_345/.test(String(s3345.error || '')) && /endpoint_models/.test(String(s3345.error || '')),
+        { ok: s3345.ok, e: String(s3345.error || '').slice(0, 200) });
+    } finally { Date.now = realClock345; }
+    C345.bag.release && C345.bag.release();
+
+    // Source pins: the aimed resolution and the fail-closed gate, both at the batch door.
+    const SRC345 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+    ok('T-345 source: the batch door resolves the model from the aimed slot-s own record first',
+      /var raw = findRaw\(fn, model, body\.endpoint_id \|\| undefined\);/.test(SRC345), '');
+    ok('T-345 source: the fail-closed gate fires on an aimed-but-unresolvable model; no-aim stays permissive',
+      /if \(body\.endpoint_id && !raw\) \{/.test(SRC345) && /an unknown is not a licence/.test(SRC345), '');
+  }
+
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
