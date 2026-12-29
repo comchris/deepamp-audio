@@ -8415,6 +8415,46 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     ok('T-217: a render after save_voice uploads the current sample (T-1024 contract change: the cache is dropped, so there is no staged copy to invalidate — the render re-pushes either way)',
       rs217.ok === true && ups217(C217).length === 4 && ups217(C217)[3] === PRIM217B + ' voice1.wav', ups217(C217));
 
+    // T-1141 v2 (operator redirect 2026-12-29, ruling on item 340): the long-down flow - a row waiting
+    // behind a spent-down endpoint ERRORS with a naming message, the endpoint leaves placement, and the
+    // re-issue drops its pin back onto the lane. Short blips still park-and-recover (T-217/T-236 pins).
+    const C1141 = mk217();
+    await tick(30);
+    const api1141 = C1141.api;
+    C1141.bag.opts.healthFail = true;
+    await call(api1141, '/api/deepamp/endpoint_health', 'POST', { fn: 'tts' });   // settle the cache offline
+    const d1141 = J(await call(api1141, '/api/deepamp/dispatch_tts', 'POST', { fn: 'tts', model: 'qwen3-tts', voice: 'voice1', text: 'long down flow', endpoint_id: 'primary' }));
+    await tick(250);
+    const r1141a = J(await call(api1141, '/api/deepamp/job_status?job_id=' + d1141.job_id, 'GET'));
+    ok('T-1141: within the bounded window the row parks at the boot gate behind the down endpoint, naming it',
+      !!r1141a.endpoint_boot_wait && r1141a.status === 'queued',
+      { status: r1141a.status, err: String(r1141a.error || '').slice(0, 80), boot: r1141a.endpoint_boot_wait });
+    // The window is REAL time (four recheck intervals): walk the fake clock through it, as other
+    // clock tests in this suite do, and let the row's own drains fire inside it.
+    const realNow1141 = Date.now;
+    try {
+      Date.now = function () { return realNow1141() + 61000; };
+      await tick(500);
+    } finally { Date.now = realNow1141; }
+    const r1141b = J(await call(api1141, '/api/deepamp/job_status?job_id=' + d1141.job_id, 'GET'));
+    ok('T-1141, added with the operator redirect of 2026-12-29 on item 340: once the probe window is spent and the endpoint '
+       + 'has not answered online, the waiting row ERRORS naming the endpoint and pointing at re-issue - it does not park forever',
+      r1141b.status === 'error' && /offline/.test(String(r1141b.error || '')) && /re-issue/.test(String(r1141b.error || ''))
+       && !r1141b.endpoint_boot_wait,
+      { status: r1141b.status, err: String(r1141b.error || '').slice(0, 160) });
+    // Re-issue drops the pin onto the lane (the pinned endpoint is spent-down) and asks it the cheap question.
+    // The node comes back BEFORE the re-issue: the retry's own probe answers online, clears the
+    // long-offline flag, and the new row runs on the recovered endpoint - the whole chain observable.
+    C1141.bag.opts.healthFail = false;
+    const rj1141 = J(await call(api1141, '/api/deepamp/retry_job', 'POST', { job_id: d1141.job_id }));
+    await tick(400);
+    const rnew1141 = rj1141.job_id ? J(await call(api1141, '/api/deepamp/job_status?job_id=' + rj1141.job_id, 'GET')) : null;
+    ok('T-1141, added with the operator redirect of 2026-12-29 on item 340: the re-issue drops the pin off the spent-down endpoint '
+       + 'back onto the lane (the new row carries no pin), and its own probe of that endpoint - the only stimulus - brings the node back into play so the new row runs on it',
+      rj1141.ok === true && !!rj1141.job_id && !!rnew1141 && rnew1141.endpoint_pinned !== true
+       && (rnew1141.status === 'ok' || rnew1141.status === 'running'),
+      { ok: rj1141.ok, newJob: rj1141.job_id, pinned: rnew1141 && rnew1141.endpoint_pinned, status: rnew1141 && rnew1141.status });
+
     console.log('\n--- T-217 (b): a PINNED dispatch uploads to the PINNED endpoint, not the primary ---');
     const P217 = mk217({ holdShell: true });
     await tick(40);
@@ -17065,8 +17105,8 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // placed row and marks only a named pin; and the pump still re-decides an unmarked row on every pass, which is
     // the half that lets a redo move when a machine frees up.
     const redecide646 = SRC221.match(/\n  function reDecidePlacement607\([\s\S]*?\n  \}\n/) || SRC221.match(/endpoint_pinned === true\) return null;/);
-    ok('T-646 contract: a retry reads the caller\'s marker and nothing else, the placement stamp still stamps without marking, and an unmarked row stays re-decidable',
-      /if \(rj\.endpoint_pinned !== true\) return \{ pin: '', why: '', from: '' \};/.test(rpBody)
+    ok('T-646 contract: a retry reads the caller\'s marker and nothing else, the placement stamp still stamps without marking, and an unmarked row stays re-decidable (T-1141 contract change: retry also reads the row\'s died-behind record so the re-issue can ask about the endpoint it waited on - operator redirect 2026-12-29: "there is a re-issue button in the playlist that needs to re-schedule the new job back on the lane so another endpoint can run it")',
+      /if \(rj\.endpoint_pinned !== true( && !waitEp1141)?\) return \{ pin: '', why: '', from: '' \};/.test(rpBody)
       && (SRC221.match(/if \(pinNamed === true\) job\.endpoint_pinned = true;/g) || []).length === 1
       && /job\.endpoint_id = lane607;/.test(SRC221)
       && (SRC221.match(/job\.endpoint_pinned === true\) return null;/g) || []).length >= 1

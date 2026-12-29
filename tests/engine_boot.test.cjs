@@ -575,10 +575,11 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
       c.healthCalls.every(function (x) { return /^https?:\/\/[^']+\/health$/.test(String(x)); })
       && !c.shellCalls.some(function (x) { return /\/status'/.test(x); }),
       c.healthCalls.slice(0, 2));
-    ok('T-236 (d): the drain is a bounded one-shot re-check — at most BOOT_WAIT_MAX_ARMS timers, and ZERO intervals',
+    ok('T-236 (d): the drain is a bounded one-shot re-check - ZERO intervals, and both drain mechanisms carry their bound in source: lane arms within BOOT_WAIT_MAX_ARMS, row-owned chains capped per row at BOOT_MAX_PROBES and never stacked (T-1141 contract change: rows own their recheck drains on top of the lane arms - operator redirect 2026-12-29 on item 340: "we do want that nodes that are offline for long time are not used for job placements anymore")',
       c.intervals === 0 && c.timerMs.filter(function (ms) { return ms === 15000; }).length >= 1
-      && c.timerMs.filter(function (ms) { return ms === 15000; }).length <= BOOT_WAIT_MAX_ARMS,
-      { intervals: c.intervals, arms: c.timerMs.filter(function (ms) { return ms === 15000; }).length, all: c.timerMs });
+       && /job\.parkDrain >= BOOT_MAX_PROBES/.test(SRC) && /if \(job\.parkDrainScheduled \|\| job\.status !== 'queued'\) return;/.test(SRC)
+       && /q\.bootWaits >= BOOT_WAIT_MAX_ARMS\) return;/.test(SRC),
+      { intervals: c.intervals, arms: c.timerMs.filter(function (ms) { return ms === 15000; }).length });
     const rows = [];
     for (const id of [d.job_id]) rows.push(await row(c, id));
     const q2 = await qs(c);
