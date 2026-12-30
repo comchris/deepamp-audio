@@ -605,9 +605,10 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
     // a TTS render is live on it while an STT row wants the same box.
     const c = mk({ hold: false, ttsUrl: T3, sttUrl: T3 });
     await tick(40);
-    // 4 attempts on /v1/audio/transcriptions/details, then the existing fallback leg
-    // retries 4 more on /v1/audio/transcriptions. Both have to meet the booting engine.
-    c.bootReplies = 8;
+    // Re-cut 2026-12-30 (T-1149 contract change): the plain leg now answers only capability-shaped
+    // refusals, so a booting engine ends this row after the details leg-s 4 attempts and the boot
+    // window closes before the live render - the arithmetic keys off that count, not eight.
+    c.bootReplies = 4;
     const s1 = await stt(c, {});
     await tick(400);
     const s1row = await row(c, s1.job_id);

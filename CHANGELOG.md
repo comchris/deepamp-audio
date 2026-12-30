@@ -220,6 +220,55 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## The first pre-ship review pass: twenty-four defects from two chunks fixed with pins; the grace watchdog stays open on its card (T-1149) (2026-12-30 — operator card tap, verbatim option: "Fix majors + mechanical now", behind the standing review instruction "can we do a code review to find issues like this - using a single subagent with same provider and model as you at a time, to review all files accordingly and also check for privacy leaks and other obvious errors we have to take a look at prior to shipping")
+
+Two review chunks reported (lib 14000-21000 and lib 21000-end; the remaining chunks run serially and
+join later). Twenty-four fixes landed from them, each with a source pin where the shape is checkable:
+
+- The ASR plain-route fallback re-posted on ANY non-zero exit (timeout, busy 503, transport drop),
+  spending a second full deadline wall against the sibling diar lane-s stated rule; it now fires only
+  on capability-shaped refusals and carries the first attempt-s sentence when the fallback fails too.
+- An aborted or bad-json transcription returned "accepted" into finishAsr, which then logged stt_done
+  and wrote an empty sidecar over a stopped row; both paths now stop before logging.
+- The slot-park exhaustion branch never pumped after finishing (the requeue branch above it does), so
+  queued rows sat unplaced until an unrelated event; and its timer plus the exhaustion status write
+  could overwrite a cancel that landed inside the window - both now respect _ended/aborted.
+- Two install-row end paths (an answer already terminal on the first ask, and the aborted record whose
+  30 s internal timer carries no signal) never drained the machine-s install queue, stranding parked
+  installs forever while a later ask jumped the busy check; every terminal path drains now.
+- convertFormat guarded nothing around shellx.resolve while its sibling guards it; the delivery cp leg
+  carried no signal and no status recheck, so a cancel during the copy still wrote delivered_path and
+  an ok deliver record.
+- Wording and bounds: the diar legs name their own requests distinctly (the chunk sentence named a
+  chunker this plugin does not have, and a second fix that made it equal to the batch leg-s name would
+  have tripped the no-duplicate-legs contract); the task-route catch no longer reads as "fallback" on
+  primary dispatches; the audit attach probes one byte past its ceiling so an exactly-at-ceiling report
+  is not called bigger than it is; a cast preview no longer defaults to a model the sibling doors
+  refuse; two stale 300 s justifications now name the job_timeout wall (T-1148); the scan bound-s
+  comment counts what it counts.
+- From the second chunk: the speech-probe success path fell through to the unknown-route handler on
+  every call and logged a bogus input refusal; the task dispatch answer read the tts pause while T-995
+  can route the row to the stt lane; a cancelled batch part counted as running forever; the model-family
+  chain never received the endpoint id its comment claims it uses (three call sites now pass it);
+  endpoint_failures read answered wrong methods as reads; two endpoint_update refusals told callers to
+  pass a key T-928 retired (its pin re-cut with a dated note, as did the resolver-call count pin whose
+  fourth argument moved); one duplicated comment line went; one path-shape comment now carries the
+  <home> form the guide allows. One reviewer finding was REVERTED on contract: routing the
+  model_capabilities wrong-method 405 through the logging notAllowed would have written a perf record
+  on a refusal, which T-248a pins this verb against - the bare answer stays.
+
+Measured: host suite green at commit with the T-1149 pin block (ten pins across both chunks, plus the
+two dated re-cuts and the engine_boot fixture re-cut whose boot-reply arithmetic keyed off the old
+eight-attempt flow); full matrix RC=0 across every suite at commit. Privacy pass over both ranges found
+no machine names, addresses, paths, credentials or transcripts beyond the one shape nit fixed above.
+
+Deferred by necessity, not forgotten: save_voice re-save staging (the registry path is overwritten
+before the transcript leg can fail - needs its own careful pass) and the mix-audio function-s indent
+artifact (cosmetic, large whitespace diff). The lane-call grace watchdog (120 s on blocking verbs)
+remains OPEN on card grace-shape-1148 pending the operator-s tap.
+
+**State: BUILT AND PINS GREEN - live on a harness restart, which is the operator's press.**
+
 ## The stt net legs' hardcoded 300 s deadline was the cut that ended long transcriptions - job_timeout is now their budget (T-1148) (2026-12-30 — operator ruling, verbatim: "what fix do you recommend - sounds like something we should implement now also, 120s sounds too short - why do we set it where ? do we have other timeouts not exposed / visible ?")
 
 Measured before: ap-2249 and ap-2250, transcriptions of the 143.04 s moss crossover take on CPU nemotron (~2.2x realtime needing ~315 s), both died with "the request was cut at 30006x ms, which is below this plugin-s own job_timeout_sec (5400 s)". The boundary bracketed from three sides: ap-2245 (a 121 s take) finished its leg in ~277 s under the wall; T-908-s sentence names the transport-s deadline when the cut sits below job_timeout; and the stt inference calls are `kind: 'net'` descriptors, which T-1114 deliberately leaves unwrapped by the shell wall - so their own hardcoded `timeoutMs: 300000` WAS the deadline, armed per request and never re-armed against the row-s budget. The adjacent ap-2248 in the same window died differently and is not this card-s subject: after a unit restart the package sat on disk but out of the engine-s listed set until reloaded (the census-lag shape), so the engine answered `unknown model id`.

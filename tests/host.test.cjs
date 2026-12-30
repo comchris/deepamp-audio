@@ -24115,7 +24115,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     // accepts too. The claim is unchanged: a body naming nothing is refused with the field list.
     // RE-CUT 2026-12-14 (hosts-endpoints extension): the alias field joins the list. The claim is
     // unchanged: a body naming nothing is refused with the field list.
-      nothing502.ok === false && nothing502.error === 'nothing to change — pass url, route, enabled, batch_allowed, models, backend, lanes, models_root, max_loaded_models, api_key, alias or build (T-503: paused is no longer an endpoint key)',
+      // Re-cut 2026-12-30 (T-1149 contract change): the review pass found both "nothing to change" refusals
+      // told callers to pass a key T-928 retired; the ruling to fix majors + mechanical now moved the sentence.
+      nothing502.ok === false && nothing502.error === 'nothing to change — pass url, route, enabled, batch_allowed, models, backend, lanes, models_root, max_loaded_models, api_key or alias (T-503: paused is no longer an endpoint key)',
       nothing502.error);
     ok('T-502: a press that DOES move a value answers ok and names the key it moved in `changed`',
       real502.ok === true && real502.changed && real502.changed.join(',') === 'enabled'
@@ -28343,7 +28345,9 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
     ok('T-663 contract: DIAR_DEFAULT_MODEL663 is defined once, every diar fallback reads it (through the resolver since T-880), the intent of the press rides beside it, and no diar-default model literal survives in the host',
       (SRC663.match(/var DIAR_DEFAULT_MODEL663 = 'nemotron-3-diar';/g) || []).length === 1
       && (SRC663.match(/chainModelByFamily663\(/g) || []).length === 5
-      && (SRC663.match(/'nemotron_3_diar', DIAR_DEFAULT_MODEL663\)/g) || []).length === 3
+      // Re-cut 2026-12-30 (T-1149 contract change): the resolver calls now carry the aimed endpoint id as a
+      // fourth argument, so the count matches the call prefix rather than its closing paren.
+      && (SRC663.match(/chainModelByFamily663\('stt', 'nemotron_3_diar', DIAR_DEFAULT_MODEL663/g) || []).length === 3
       && (SRC663.match(/= 'nemotron_3_diar'/g) || []).length === 0
       && (SRC663.match(/diar_model_from_default:/g) || []).length === 3
       && (SRC663.match(/job\.diar_model_from_default === true/g) || []).length === 2
@@ -31197,6 +31201,41 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
       && /var d = \{[\s\S]{0,600}timeoutMs: genTimeoutMs\(\)/.test(body1148), '');
     ok('T-1148 source: no bare 300 s deadline survives anywhere inside runStt - the net legs skip the shell wall, so that number was the cut',
       body1148.indexOf('timeoutMs: 300000') === -1 && start1148 > 0, '');
+  }
+
+  // ── T-1149: review-pass fix batch (chunk lib 14000-21000) ───────────────────────────────
+  {
+    const SRC1149 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+    ok('T-1149: the ASR plain fallback only re-posts capability-shaped refusals and carries the first sentence',
+      /var firstErr1149 = r\.engineErr/.test(SRC1149) && /plain route failed too: /.test(SRC1149)
+      && /if \(!\/unknown\|unsupported\|not supported\|no such\|404\/i\.test\(firstErr1149\)\) \{/.test(SRC1149), '');
+    ok('T-1149: the slot-park exhaustion branch pumps after finishing, and its timer respects a cancel',
+      /hold_ms: ENGINE_SLOT_HOLD_MS \}\);\n\s+releaseQueueSlot\(fn, job994\);[\s\S]{0,420}pump\(fn\)/.test(SRC1149)
+      && /if \(job994\._ended === true \|\| job994\.status === 'aborted'\) return;/.test(SRC1149), '');
+    ok('T-1149: every terminal or aborted install path drains the machine-s install queue',
+      (SRC1149.match(/startQueuedInstalls953\(hostKeyOf\(url953\)\);/g) || []).length >= 3, '');
+    ok('T-1149: an aborted or bad-json transcription stops before finishAsr logs or writes a sidecar',
+      (SRC1149.match(/job\.__asrStopped1149 = true; return false;/g) || []).length === 2
+      && /if \(job\.status === 'aborted' \|\| job\.__asrStopped1149 === true\) return;/.test(SRC1149), '');
+    ok('T-1149: the diar legs name their own requests, distinctly, and the task route no longer reads as a fallback',
+      /markAborted\(job, 'the diarization request'\)/.test(SRC1149)
+      && /markAborted\(job, 'the diarization task route request'\)/.test(SRC1149)
+      && !/a diarization chunk request/.test(SRC1149)
+      && /'diar task route: '/.test(SRC1149), '');
+    ok('T-1149: convertFormat guards a throwing resolve and the delivery cp carries the row-s signal plus a recheck',
+      /catch \(e1149\) \{/.test(SRC1149) && /conversion could not start: /.test(SRC1149)
+      && /command: 'cp -f ' \+ sq\(src\) \+ ' ' \+ sq\(target\),\n\s+timeoutMs: 60000,\n\s+signal: ac \? ac\.signal : undefined,/.test(SRC1149)
+      && /if \(job\.status === 'aborted'\) return;   \/\/ T-1149: a cancel during the copy/.test(SRC1149), '');
+    ok('T-1149: the audit attach probes one byte past its ceiling and refuses only above it',
+      /length: AUDIT_REPORT_MAX \+ 1 \}/.test(SRC1149) && /b\.byteLength > AUDIT_REPORT_MAX/.test(SRC1149), '');
+    ok('T-1149: a cast preview names no model and refuses the caller that names none',
+      /var model = String\(\(body && body\.model\) \|\| ''\);/.test(SRC1149)
+      && /no model named - a cast preview needs one/.test(SRC1149), '');
+    ok('T-1149: the speech probe returns after answering, the task answer reads its own lane, and the retired build key is gone from both refusals',
+      /it is not a voice with no speech\.' \}\);\n\s+return;   \/\/ T-1149/.test(SRC1149)
+      && /paused: !!queues\[lane995\]\.paused,/.test(SRC1149)
+      && /if \(!isClear && method !== 'GET' && method !== 'POST'\) \{ notAllowed\(\); return; \}/.test(SRC1149)
+      && !/alias or build \(T-503/.test(SRC1149), '');
   }
 
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
