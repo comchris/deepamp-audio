@@ -67,9 +67,10 @@ checked rather than assumed:
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
 
-> **Arrangement noted 2026-12-30 (pre-ship review):** below this head the cards run newest first from T-1151 down;
-> the historical block that follows (T-981 through T-1126) keeps its own oldest-first reading order and is kept
-> whole for that reason. The guides' "newest first" claim names the run above the block.
+> **Arrangement noted 2026-12-30 (pre-ship review), reworded 2026-12-30 at tracker item 363:** below this head sits
+> the historical block (T-981 through T-1126), kept whole in its own oldest-first reading order; beneath it the cards
+> run newest first from the top card down, and older dated journal sections follow further down. The guides' "newest
+> first" claim names that run — this block is the dated exception the guides point at.
 
 ## The install row prints its sizes in stepped units, and never claims a state the engine has not reported (T-981)
 
@@ -224,6 +225,12 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 **Measured.** Before: over-cap DL = 413 document; convert press silent until completion. After: over-cap DL streams every byte with one serve_stream record; convert row visible as running at the press and settles on its own. Host suite green after the re-cuts; full matrix RC=0 across 22 suites at commit.
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
+
+## The lane-call grace no longer ends in a bare wall for the verbs that block on a row — at expiry the answer carries that row's id, live status and the job_status read (T-1153) (2026-12-30 — grace card option 1 "route answers early with row id at expiry", operator: "do as suggested now")
+
+The one 120 s lane-call grace answered a spent call with a wall error naming nothing, while the verb's row kept running and was readable all along — an agent whose call spent its full grace on a transcription had no row to poll (TODOS item 65, shape (c)). A blocking verb now registers the row it waits on into a per-call registry riding node's AsyncLocalStorage: dispatch_stt (ASR and diar single-dispatch alike) and the speaker-analysis chain each hand their job over at wait start, and the FIRST registration wins — an expired chain call names the verb's own contract row, not a later internal leg. The expiry answer keeps ok:false and the wall reason, and gains job_id, the row's live status and a note naming job_status as the read; nothing is cancelled and the row runs to its terminal state either way. The windowed diar path's chunk dispatches ride handleDispatchStt in-process, so they register through the same store.
+
+**Measured.** Before: expiry answered the wall error alone. After: the same fault plus the row when one was registered. The T-879 ratchet held where it stands (a1/a2/a4/a6/a7 untouched — the constant still appears exactly three times), a3 and a5 re-cut under dated (T-1153 contract change) notes per that line's own notice, a8/a9 added; audio_tools 139 pass / 0 fail at both the pre-refinement and first-wins trees; final matrix RC=0 across every suite at commit. **State: BUILT AND TESTED — host-side, goes live on the operator's next restart press.**
 
 ## The upgrade-compat wave for the scheduled DSH 0.4 switch lands before the switch: the engines range admits both runs, and the timer read resolves whichever spelling the host serves, at call time (T-1152) (2026-12-30 — operator brief, verbatim: "for a later harness upgrade - we might have to alter the code aswell, so we might do it now")
 

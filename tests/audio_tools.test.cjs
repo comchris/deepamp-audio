@@ -889,15 +889,17 @@ function makeToolCtx(lane, agents) {
       const m = /function laneCall715\(verb, opts\) \{[\s\S]*?\n  \}/.exec(HOSTG);
       return m ? m[0] : '';
     })();
-    ok('T-879 a3: the watchdog uses the constant and not a literal, its answer names the number it waited for, and the settled guard means a late row answer cannot overwrite the fault the caller was given',
-      /setTimeout\(function \(\) \{[\s\S]*?the lane did not answer within ' \+ LANE_CALL_GRACE715 \+ ' ms' \}\);/.test(callBodyG)
+    ok('T-879 a3 RE-CUT (T-1153 contract change 2026-12-30 — grace card option 1 "route answers early with row id at expiry", operator: "do as suggested now"): the watchdog uses the constant and not a literal, its answer names the number it waited for, and the settled guard means a late row answer cannot overwrite the fault the caller was given — the expiry answer is built once as ans715 and extended with the registered row; the sentence, the constant-as-argument and the settled guard are unchanged',
+      /var ans715 = \{ ok: false, error: 'the lane did not answer within ' \+ LANE_CALL_GRACE715 \+ ' ms' \};/.test(callBodyG)
+      && /ans715\.job_id = callState715\.row\.id;/.test(callBodyG)
       && /, LANE_CALL_GRACE715\);/.test(callBodyG) && /if \(settled715\) return;/.test(callBodyG),
       callBodyG.slice(0, 120));
     ok('T-879 a4: the grace is one number for every verb — no per-verb timeout, no per-verb branch inside the lane call — which is exactly the shape the v0.1.2 item names to change, and the change must pass through this line',
       !!callBodyG && !/timeoutMs/.test(callBodyG) && !/switch \(verb\)|verbGrace|GRACE_FOR/.test(callBodyG),
       { lane_call_body_bytes: callBodyG.length });
-    ok('T-879 a5: reaching the grace is a reported fault with no cancellation attached — the answer carries only ok:false and its reason, the lane call holds no abort or cancel call, and the row stays a row the caller can read with job_status',
-      /finish715\(\{ ok: false, error: 'the lane did not answer within /.test(callBodyG)
+    ok('T-879 a5 RE-CUT (T-1153 contract change 2026-12-30 — grace card option 1): reaching the grace is still a reported fault with no cancellation attached — the answer carries ok:false and its reason, plus when the verb registered a blocking row that row-s id, live status and a job_status note; the lane call holds no abort or cancel call, and the row keeps running for the caller to read with job_status',
+      /error: 'the lane did not answer within /.test(callBodyG)
+      && /ans715\.job_id = callState715\.row\.id;/.test(callBodyG)
       && !/\babort\b|cancelJob|\.cancel\(/.test(callBodyG),
       { cancels_inside_lane_call: /\babort\b|cancelJob|\.cancel\(/.test(callBodyG) });
     ok('T-879 a6: the watchdog is unref-ed — waiting on the lane never holds the process open — so a stuck agent is never made into a stuck host',
@@ -906,6 +908,17 @@ function makeToolCtx(lane, agents) {
       (TOOLSG.match(/timeoutMs/g) || []).length === 1 && !/timeoutMs\s*:/.test(TOOLSG)
       && /no tool declares a `timeoutMs` because a lane call cannot be cooperatively cancelled from/.test(TOOLSG),
       { timeoutMs_occurrences: (TOOLSG.match(/timeoutMs/g) || []).length });
+    ok('T-1153 a8: the blocking verbs register their row for the grace — dispatch_stt and the speaker-analysis chain each hand their job to the per-call registry, the first registration wins so an expired chain call names the verb-s own row rather than a later leg, and the lane call runs handleApi inside that registry-s context',
+      (HOSTG.match(/registerBlockingRow715\(job\);/g) || []).length === 2
+      && /function registerBlockingRow715\(job\) \{/.test(HOSTG)
+      && /if \(st715 && !st715\.row\) st715\.row = job;/.test(HOSTG)
+      && /als715\.run\(callState715, function \(\) \{ return handleApi\(req715, res715\); \}\)/.test(callBodyG),
+      null);
+    ok('T-1153 a9: the registry rides node-s own AsyncLocalStorage and nothing else new — one import, one instance, three references to it',
+      /import \{ AsyncLocalStorage \} from 'node:async_hooks';/.test(HOSTG)
+      && (HOSTG.match(/new AsyncLocalStorage\(\)/g) || []).length === 1
+      && (HOSTG.match(/als715/g) || []).length === 3,
+      null);
   }
 
 
