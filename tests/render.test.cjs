@@ -2832,7 +2832,9 @@ function voidViolations(runtime) {
     // T-656 (2026-10-26): e-1 IS in T210_REG, so the chip carries the short slot word and the hover carries the
     // derived name with the id kept in brackets. A slot the registry does not name still prints the raw id (the
     // T-349 + T-503 scenario above pins that half).
-    if (ownTxt(waits[0]) !== 'TTS2 slot busy') throw new Error('slot chip label: ' + ownTxt(waits[0]));
+    // (T-1145 contract change 2026-12-30) the chip word shortened at the operator's word: "TTSx slot busy -> TTSx
+    // busy ... too long and result in buttons in second line" - the hover keeps the full saying.
+    if (ownTxt(waits[0]) !== 'TTS2 busy') throw new Error('slot chip label: ' + ownTxt(waits[0]));
     const tip = String(waits[0].props.title || '');
     const NEED = ['endpoint TTS2: cpu2.test [id e-1]', 'http://cpu2.test:8963', 'already rendering ap-0601',
       // U-18 kept its rule sentence; T-1104 (2026-12-19) re-cut the wording to the lane-aware slot rule.
@@ -2924,7 +2926,8 @@ function voidViolations(runtime) {
     if (waits.some(function (t) { return !t.trim(); })) throw new Error('an empty wait chip was rendered');
     // T-656: both chips of a slot the registry names carry the short slot word; the empty url on the WAIT key does
     // not undo that, because the name is read off the registry entry, not off the wait object.
-    if (waits.indexOf('TTS2 slot busy') < 0) throw new Error('slot chip: ' + waits.join(' | '));
+    // (T-1145 contract change 2026-12-30: the word itself shortened at the operator-s word - see the note above.)
+    if (waits.indexOf('TTS2 busy') < 0) throw new Error('slot chip: ' + waits.join(' | '));
     // An unrecognised reason is not dropped and not invented away: it says what the host means.
     if (waits.indexOf('TTS2 not known to be serving') < 0) throw new Error('unknown-reason chip: ' + waits.join(' | '));
     const tips = withCls(tree, 'audio-play-ep-wait').map(function (e) { return String(e.props.title || ''); });

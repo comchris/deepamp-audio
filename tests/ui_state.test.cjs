@@ -6372,7 +6372,10 @@ let shim_rt = null;
     // (e-1 -> TTS2, e-3 -> TTS3); the machine and the registry id ride the hover. Sort order moved because the
     // labels moved. A slot the registry does not name still prints its raw id - pinned in render.test's
     // T-349 + T-503 scenario, where e-10 / e-5 / e-6 are not in T210_REG.
-    t231_waits.join(' | ') === 'TTS3 engine not answering | TTS3 slot busy | cpu2.test at cap | waits on TTS2',
+    // (T-1145 contract change 2026-12-30) the slot chip's word shortened at the operator-s word: "TTSx slot busy
+    // -> TTSx busy ... too long and result in buttons in second line" - the hover keeps the full saying. All three
+    // expectations in this block name the chip-s visible text and move with it; none is weakened.
+    t231_waits.join(' | ') === 'TTS3 busy | TTS3 engine not answering | cpu2.test at cap | waits on TTS2',
     t231_waits);
   const t231_tags = t231_byClass(t231_rPl, 'audio-play-row-lane').map(ownText);
   check('T-306 CONTRACT CHANGE: a deferred row says "no endpoint yet" by carrying its lane with NO slot number, and the unassigned chip is gone',
@@ -6382,7 +6385,7 @@ let shim_rt = null;
   check('T-231/T-236: the deferred row gains no wait chip',
     t231_byClass(t231_rPl, 'audio-play-ep-wait').map(ownText).filter(function (t) { return /ap-1001/.test(t); }).length === 0,
     t231_byClass(t231_rPl, 'audio-play-ep-wait').map(ownText));
-  const t231_slotChip = t231_byClass(t231_rPl, 'audio-play-ep-wait').filter(function (e) { return ownText(e) === 'TTS3 slot busy'; })[0];
+  const t231_slotChip = t231_byClass(t231_rPl, 'audio-play-ep-wait').filter(function (e) { return ownText(e) === 'TTS3 busy'; })[0];
   const t231_slotTip = String(((t231_slotChip || {}).props || {}).title || '');
   check('T-231 + T-656: the slot chip names the endpoint by its slot word, and its tooltip names the machine, keeps the id, names the job holding it and says WAIT, not failure or rejection',
     !!t231_slotChip && /endpoint TTS3: gpu1\.test \[id e-3\]/.test(t231_slotTip) && /gpu1\.test:8963/.test(t231_slotTip)
@@ -6443,7 +6446,7 @@ let shim_rt = null;
   const t231_rOne = render195();
   const t231_oneChips = t231_byClass(t231_rOne, 'audio-play-ep-wait');
   check('T-231/T-236: exactly ONE chip per parked row — a park key with no job_id or no health_error still renders its chip, not an empty one',
-    t231_oneChips.length === 2 && t231_oneChips.map(ownText).sort().join(' | ') === 'TTS3 probe in flight | TTS3 slot busy'
+    t231_oneChips.length === 2 && t231_oneChips.map(ownText).sort().join(' | ') === 'TTS3 busy | TTS3 probe in flight'
     && t231_oneChips.every(function (e) { return ownText(e).trim().length > 0 && String(e.props.title || '').length > 0; }),
     t231_oneChips.map(function (e) { return [ownText(e), e.props.title]; }));
   check('T-236: an empty health_error adds no dangling "last probe error:" to the tooltip',
@@ -8544,13 +8547,21 @@ let shim_rt = null;
       t607_countClass('audio-play-pinned607').length === 1 && t607_marker('ap-6071').length === 1
         && t607_marker('ap-6072').length === 0 && t607_marker('ap-6073').length === 0,
       { markers: t607_countClass('audio-play-pinned607').map(function (e) { return e.props.key; }), per_row: ['ap-6071', 'ap-6072', 'ap-6073'].map(function (i) { return t607_marker(i).length; }) });
-    check('T-607: the marker says who decided in operator words, and its hover names the endpoint, the machine, and what a pin does NOT do - it never moves the row',
-      t607_marker('ap-6071').length === 1 && ownText(t607_marker('ap-6071')[0]) === 'pinned by you'
+    // (T-1145 contract change 2026-12-30) the marker-s word shortened at the operator's word: "the tags
+    // 'pinned by you' -> 'pinned' ... are too long and result in buttons in second line ... please shorten the text
+    // for the tags" - the hover keeps the full saying.
+    check('T-607 (T-1145 contract change): the marker carries the short word, and its hover names the endpoint, the machine, and what a pin does NOT do - it never moves the row',
+      t607_marker('ap-6071').length === 1 && ownText(t607_marker('ap-6071')[0]) === 'pinned'
         && /you named this endpoint when you sent the row: e-1/.test(String(t607_marker('ap-6071')[0].props.title))
         && /cpu2\.test:8963/.test(String(t607_marker('ap-6071')[0].props.title))
         && /NEVER moved to another endpoint/.test(String(t607_marker('ap-6071')[0].props.title))
         && /if it is waiting, it waits HERE/.test(String(t607_marker('ap-6071')[0].props.title)),
       t607_marker('ap-6071').length ? String(t607_marker('ap-6071')[0].props.title) : 'no marker');
+    // T-1144 source pin: the fast-forward handoff yields to the gate that already queued this arrival in the same
+    // pass - the reported two-autoplay restarted a take ~0.2 s in when both hands fired on one row.
+    const SRC1144 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'client.js'), 'utf8');
+    check('T-1144 source: the ff-resolution branch checks gate ownership before the forced walk handoff',
+      /var inGate348 = false;/.test(SRC1144) && /if \(!\(agentPlayRef\.current && inGate348\)\)/.test(SRC1144), '');
     check('T-607 + T-656: the marker is not an amber wait chip - the pinned row wears its own wait chip AND the marker, in two colour families, because "who chose" and "what it waits for" are two facts (and the chip is the short slot word, machine and id on its hover)',
       t607_find('audio-play-ep-wait', 'ap-6071:epwait').length === 1
         && ownText(t607_find('audio-play-ep-wait', 'ap-6071:epwait')[0]) === 'waits on TTS2'
