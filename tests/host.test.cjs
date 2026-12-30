@@ -610,6 +610,11 @@ function makeCtx(opts) {
         if (opts.convert468 === true && /^mkdir -p '[^']*\/dl_tmp'$/.test(spec.command)) {
           return { exitCode: 0, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
         }
+        // T-1147: the per-model unload seam - a fixture that wants its engine to answer unload with
+        // success declares it; without it the path keeps whatever the default responder gives.
+        if (opts.unloadOk1147 === true && /\/v1\/models\/unload/.test(spec.command)) {
+          return { exitCode: 0, stdout: { text: '{}' }, stderr: { text: '' }, aborted: false };
+        }
         if (opts.convert468 === true && /^rm -f '[^']*\/dl_tmp\/[^']*'$/.test(spec.command)) {
           delete bag.fsMap[spec.command.slice(7, -1)];
           return { exitCode: 0, stdout: { text: '' }, stderr: { text: '' }, aborted: false };
@@ -31117,6 +31122,67 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
       /var raw = findRaw\(fn, model, body\.endpoint_id \|\| undefined\);/.test(SRC345), '');
     ok('T-345 source: the fail-closed gate fires on an aimed-but-unresolvable model; no-aim stays permissive',
       /if \(body\.endpoint_id && !raw\) \{/.test(SRC345) && /an unknown is not a licence/.test(SRC345), '');
+  }
+
+  // ── T-1147: per-lane resident replacement ─────────────────────────────────────────────
+  {
+    const J1147 = function (r) { try { return JSON.parse(r.body); } catch (e) { return {}; } };
+    const URL1147 = 'http://10.0.1147:8963';
+    const DOC1147 = { object: 'list', data: [
+      { id: 'y1147_tts_q8_0', family: 'plaincast_tts', task: 'tts', mode: 'offline', loaded: true },
+      { id: 'z1147_asr_q8_0', family: 'citrinet_asr', task: 'asr', mode: 'offline', loaded: true },
+      { id: 'w1147_asr_q8_0', family: 'citrinet_asr', task: 'asr', mode: 'offline', loaded: false },
+      { id: 'v1147_vad_f32', family: 'firered_stream_vad', task: 'vad', mode: 'offline', loaded: true },
+      { id: 'x1147_tts_q8_0', family: 'plaincast_tts', task: 'tts', mode: 'offline', loaded: false },
+    ] };
+    const VSEED1147 = { version: 3, endpoints: { tts: { url: URL1147, route: 'speech' }, stt: { url: URL1147, route: 'speech' } }, counter: 5, playlist: [], voices: {} };
+    const C1147 = makeCtx({ unloadOk1147: true, fastTimers: true, wireModelsById54: { [URL1147]: DOC1147 }, fsSeed: { [STATE]: JSON.stringify(VSEED1147) } });
+    mod.apply(C1147.ctx, {});
+    const api1147 = C1147.bag.registered.find(function (x) { return x.path === '/api/deepamp'; }).handler;
+    await tick(30);
+    await call(api1147, '/api/deepamp/endpoint_models', 'POST', { fn: 'tts', id: 'primary' });
+    const disp1147 = J1147(await call(api1147, '/api/deepamp/dispatch_tts', 'POST',
+      { fn: 'tts', model: 'x1147_tts_q8_0', text: 'per-lane probe line one' }));
+    await tick(300);
+    const legs1147 = legBodies(C1147.bag, /\/v1\/models\/unload/);
+    ok('T-1147: a lane-s dispatch unloads its own previous resident before the engine legs start, by id and in one call each',
+      legs1147.length === 1 && legs1147[0] && legs1147[0].id === 'y1147_tts_q8_0', legs1147);
+    ok('T-1147: the other lane-s resident and any non-tts/asr task (vad) are never touched by that replacement',
+      !legs1147.some(function (b1147) { return String(b1147.id).indexOf('z1147') === 0 || String(b1147.id).indexOf('v1147') === 0; }), legs1147);
+    const row1147 = J1147(await call(api1147, '/api/deepamp/job_status?job_id=' + encodeURIComponent(disp1147.job_id), 'GET'));
+    ok('T-1147: the row carries the replacement in its own note, naming what was cleared',
+      /per-lane resident unloaded before dispatch: y1147_tts_q8_0/.test(String(row1147.note || '')), { note: row1147.note });
+    // The holder branch is defensive: T-1102 serializes one active row per lane per endpoint, so a
+    // running job can never co-hold a same-lane resident an HTTP dispatch could reach. It is pinned at
+    // the source instead, the way the batch door-s aimed resolution is (T-345 source pins).
+    const SRC1147 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+    ok('T-1147 source: a model a running job holds is never unloaded, and the lane-s task decides the swap',
+      /var slots1147 = \(queues\[fn\] && queues\[fn\]\.slots\) \|\| \[\];/.test(SRC1147)
+      && /var wantTask = \(job\.kind === 'stt' \|\| job\.kind === 'diar' \|\| job\.kind === 'sasr'\) \? 'asr' : 'tts';/.test(SRC1147), '');
+    const legsBeforeStt1147 = legBodies(C1147.bag, /\/v1\/models\/unload/).length;
+    const sttDisp1147 = J1147(await call(api1147, '/api/deepamp/dispatch_stt', 'POST',
+      { model: 'w1147_asr_q8_0', file_path: '/tmp/w1147.wav' }));
+    await tick(300);
+    const legsStt1147 = legBodies(C1147.bag, /\/v1\/models\/unload/);
+    ok('T-1147: the stt lane mirrors the rule - its own previous asr resident is what a new stt model replaces',
+      legsStt1147.length === legsBeforeStt1147 + 1
+      && legsStt1147[legsStt1147.length - 1].id === 'z1147_asr_q8_0', legsStt1147);
+    const offGet1147 = J1147(await call(api1147, '/api/deepamp/per_lane_resident', 'GET'));
+    const legsBeforeOff1147 = legBodies(C1147.bag, /\/v1\/models\/unload/).length;
+    const offSet1147 = J1147(await call(api1147, '/api/deepamp/per_lane_resident', 'POST', { enabled: false }));
+    const offGet21147 = J1147(await call(api1147, '/api/deepamp/per_lane_resident', 'GET'));
+    const dispOff1147 = J1147(await call(api1147, '/api/deepamp/dispatch_tts', 'POST',
+      { fn: 'tts', model: 'x1147_tts_q8_0', text: 'per-lane probe line three' }));
+    await tick(300);
+    ok('T-1147: the switch reads back, and OFF leaves today-s behaviour byte-identical - no replacement fires',
+      offGet1147.ok === true && offGet1147.is_default === true && offSet1147.ok === true && offSet1147.per_lane_resident === false
+      && offGet21147.per_lane_resident === false && offGet21147.is_default === false
+      && legBodies(C1147.bag, /\/v1\/models\/unload/).length === legsBeforeOff1147 && !!dispOff1147.job_id, { get: offGet1147, set: offSet1147 });
+  const bad1147 = await call(api1147, '/api/deepamp/per_lane_resident', 'POST', { enabled: 'yes' });
+  ok('T-1147: a non-boolean on the switch is refused with its own words and spends nothing',
+    /enabled must be true or false/.test(String(J1147(bad1147).error || '')) && legBodies(C1147.bag, /\/v1\/models\/unload/).length === legsBeforeOff1147,
+    { err: String(J1147(bad1147).error || '').slice(0, 80) });
+    C1147.bag.release && C1147.bag.release();
   }
 
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');

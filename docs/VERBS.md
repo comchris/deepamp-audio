@@ -158,6 +158,7 @@ answers — is read in the session that needs it, never copied here.
 | `set_endpoint` | POST only `{fn, url[, route][, force]}` | The older single-slot setting, kept so an older caller still lands somewhere sensible. |
 | `prefer_primary` | GET or POST | Whether placement prefers the primary slot when more than one can serve. It is a re-sort **inside** the free group, never a tier above it. |
 | `lane_auto_pause` | GET or POST | Whether each lane auto-pauses on failure streaks; default on for both. POST `{"fn","enabled"}` sets one lane; nothing re-pumps and no pause is lifted by the switch. |
+| `per_lane_resident` | GET or POST `{"enabled":…}` | Whether each lane holds exactly one loaded model per endpoint: a lane-s dispatch unloads its own previous resident before the engine legs start (T-1147). Default on; a model a running job holds, the other lane-s resident and any non-tts/asr task are never touched. |
 | `endpoint_failures_clear` | GET or POST `{fn[, id]}` | Throw away the failure history for a slot. That history is how a slot's recent behaviour is known. |
 
 **A held slot is not an invitation.** An entry can carry an operator hold, and a hold covers the **machine** behind
