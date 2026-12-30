@@ -108,7 +108,7 @@ open instead of reading a file it does not have — the same shape as item 1 of 
 
 | Row id | Name | Loads | Waits for |
 |---|---|---|---|
-| `deepamp-host` | `@<scope>/deepamp-audio` | `lib/index.js` via the `.` export | `webServer`, `shell`, `fs`, `timer` |
+| `deepamp-host` | `@<scope>/deepamp-audio` | `lib/index.js` via the `.` export | `webServer`, `shell`, `fs` |
 | `tool-deepamp-audio` | `@<scope>/deepamp-audio/tools` | `tools/index.js` via `./tools` | `agents`, `tools`, `systemPrompt`, `audioPlay` |
 
 1. The browser half is not a row. A second row naming the same package would load `lib/index.js` twice
