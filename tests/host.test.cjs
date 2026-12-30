@@ -31185,6 +31185,20 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
     C1147.bag.release && C1147.bag.release();
   }
 
+  // ── T-1148: stt net legs carry job_timeout as their own deadline ────────────────────────
+  {
+    const SRC1148 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+    const start1148 = SRC1148.indexOf('function runStt(');
+    const end1148 = SRC1148.indexOf('\n  function stageUploadError908', start1148 + 20);
+    const body1148 = SRC1148.slice(start1148, end1148 > 0 ? end1148 : start1148 + 40000);
+    ok('T-1148: the three stt net legs name job_timeout as their deadline, not a hardcoded 300 s',
+      /var dspec = \{[\s\S]{0,700}timeoutMs: genTimeoutMs\(\)/.test(body1148)
+      && /var tspec = \{[\s\S]{0,600}timeoutMs: genTimeoutMs\(\)/.test(body1148)
+      && /var d = \{[\s\S]{0,600}timeoutMs: genTimeoutMs\(\)/.test(body1148), '');
+    ok('T-1148 source: no bare 300 s deadline survives anywhere inside runStt - the net legs skip the shell wall, so that number was the cut',
+      body1148.indexOf('timeoutMs: 300000') === -1 && start1148 > 0, '');
+  }
+
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) { console.log('HARNESS ERROR', e && e.stack); process.exitCode = 1; });
