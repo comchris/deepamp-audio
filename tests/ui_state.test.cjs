@@ -8562,6 +8562,11 @@ let shim_rt = null;
     const SRC1144 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'client.js'), 'utf8');
     check('T-1144 source: the ff-resolution branch checks gate ownership before the forced walk handoff',
       /var inGate348 = false;/.test(SRC1144) && /if \(!\(agentPlayRef\.current && inGate348\)\)/.test(SRC1144), '');
+    // T-1146 source pin: the stop door un-sees the plain take entries its queue clear drops - the swallowed
+    // arrival stayed consumed forever while rows finishing idle were never affected.
+    check('T-1146 source: stop clears the queue and releases the seen-marks of exactly the plain entries it dropped',
+      /delete seenJobsRef\.current\[unsee346\[us346\]\];/.test(SRC1144)
+        && /if \(uitem346 && typeof uitem346\.label === "string" && !uitem346\.chunkIdx && !uitem346\.streamId\)/.test(SRC1144), '');
     check('T-607 + T-656: the marker is not an amber wait chip - the pinned row wears its own wait chip AND the marker, in two colour families, because "who chose" and "what it waits for" are two facts (and the chip is the short slot word, machine and id on its hover)',
       t607_find('audio-play-ep-wait', 'ap-6071:epwait').length === 1
         && ownText(t607_find('audio-play-ep-wait', 'ap-6071:epwait')[0]) === 'waits on TTS2'
