@@ -187,7 +187,7 @@ Please verify its source and assess any risks before using it.
 8. **Where the rest of the documentation lives.** 
 [AGENTS.md](AGENTS.md) is the agent guide: the verbs, what the plugin
 refuses, how a job waits, how to work in this tree. [CHANGELOG.md](CHANGELOG.md) is what changed and what was
-measured, newest first. [docs/FACTS.md](docs/FACTS.md) holds verified facts and dated measurements to cite instead of
+measured, newest first above a dated historical run kept oldest-first (arrangement noted at the file head). [docs/FACTS.md](docs/FACTS.md) holds verified facts and dated measurements to cite instead of
 re-investigating — a dated line there is a pointer to verify, not a current answer.
 [docs/VERBS.md](docs/VERBS.md) is the verb reference for a person or an agent that calls the routes directly: what each
 one is for, what its answer holds, and what it refuses instead — and the executable contract in

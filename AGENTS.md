@@ -33,7 +33,7 @@ section 10.
    suggested package set — by role and by the size of the machine that has to carry it, each with its cost and the
    date it was measured** (its §5 item 4; the rule and its limit are in 5.2 below).
 6. `docs/` — the measured records and the section guides (section 10).
-7. `CHANGELOG.md` — completed cards, newest first. An id cited in a code comment resolves here.
+7. `CHANGELOG.md` — completed cards, newest first above a dated historical run kept oldest-first (arrangement noted at the file head). An id cited in a code comment resolves here.
 
 Open work for this plugin **is in this package**: `TODOS.md`, created 2026-11-12 at the operator's word — its
 two founding ruling quotes are carried on its own lines. Its part one is the open-cards index — every open item

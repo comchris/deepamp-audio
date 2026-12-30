@@ -14730,7 +14730,7 @@ const tick = function (ms) { return new Promise(function (r) { setTimeout(r, ms 
 
   // ================= T-234a (2026-10-07): ENGINE DEVICE-LOST IS WEDGE-FAMILY EVIDENCE =========
   // The natural occurrence, not a synthetic wedge. On 2026-10-07 a normal pipeline probe placed a
-  // moss_ttsd batch on e-3 (gpu1, Vulkan, RX 5700, 8 GB): 298 867 ms of generation, then
+  // moss_ttsd batch on e-3, a GPU node (its card class and spec live in LOCALHOSTS.md): 298 867 ms of generation, then
   //   curl exit 22: curl: (22) The requested URL returned error: 500 | body: vk::Queue::submit: ErrorDeviceLost
   // A follow-up plain take on the same endpoint failed the same way in 17 s. The engine process never
   // died (active/running, NRestarts=0), /health kept answering 200, and endpoint_registry kept e-3
@@ -20805,8 +20805,11 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       // harness-wide is the wrong direction … is there no possibility for the plugin to set a different timeout on a
       // per call basis ?") — the below-wall sentence no longer tells anyone to raise a profile number, because this
       // plugin now times the call itself. The decision being pinned is unchanged; the clause is the new sentence.
-      && /transport-s deadline on the shell row that/.test(SRC908)
-      && /ran it \(its maxTimeoutMs\)/.test(SRC908)
+      // Re-cut 2026-12-30 (T-1150 contract change): the pre-ship review found this clause misattributes -
+      // engine calls no longer ride a shell row since T-1113/T-1114, so the sentence names the call-s own
+      // deadline; the decision being pinned is unchanged.
+      && /the ceiling that fired is this call-s own deadline/.test(SRC908)
+      && /genTimeoutMs\(\) and a shell leg rides the plugin wall/.test(SRC908)
       && !/the number\s*to raise is that one/.test(SRC908),
       { sliced_chars: wallSrc908.length, below: wallFn908 ? wallFn908(600051, 3600) : '', at: wallFn908 ? wallFn908(3600075, 3600) : '', fast: wallFn908 ? wallFn908(40, 3600) : '' });
     ok('T-908 (b): a staged voice sample that the engine refuses for its upload route says which switch to turn, and both staging doors ask the same helper — one sentence, not two:',
@@ -30298,7 +30301,8 @@ const smuggleVoices592 = { voice1: Object.assign(VOICE592('voice1', 22.8), { spe
       // scope @comchris is a public identifier and is not what this matches. The historical mentions were
       // re-expressed to @<scope>; CHANGELOG T-1021 item 5 is the dated note.
       'the account handle or this machine-s home path': /(?<!\w)mepaw\b|\/home\/mepaw\b/,
-      'a machine name of this fleet': /\b(mintiger|bender|dllama[0-9]?)\b/i,
+      // Dated note 2026-12-30: the lane primary-s self-reported hostname joins the refused list (pre-ship review).
+      'a machine name of this fleet': /\b(mintiger|bender|dllama[0-9]?|audio7)\b/i,
       'a hostname on the local .lan domain': /\b[a-z0-9][a-z0-9-]*\.lan\b/i,
       'the workspace backup directory named as a path': /[\/~]BACKUPS[\/~]/,
       // Added 2026-12-06 (private-data sweep, item 38): the class that let a real node address ride into
@@ -31236,6 +31240,19 @@ await call(api1045, '/api/deepamp/endpoint_library?fn=tts&id=primary', 'GET');
       && /paused: !!queues\[lane995\]\.paused,/.test(SRC1149)
       && /if \(!isClear && method !== 'GET' && method !== 'POST'\) \{ notAllowed\(\); return; \}/.test(SRC1149)
       && !/alias or build \(T-503/.test(SRC1149), '');
+  }
+
+  // ── T-1150: review batch A - privacy shapes, byte total, alias restore, wall sentence ────
+  {
+    const SRC1150 = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'index.js'), 'utf8');
+    ok('T-1150: no node-local path or hardware measurement survives in the tracked host half',
+      !/\/opt\/quickrobot/.test(SRC1150) && !/\/mnt\/llama/.test(SRC1150) && !/4 cores \/ 61 GiB/.test(SRC1150), '');
+    ok('T-1150: a re-staged voice moves the running byte total by the difference, and the alias restores',
+      /var prev1150 = m\.map\[name\];\n\s+if \(prev1150\) m\.bytes -= \(Number\(prev1150\.bytes\) \|\| 0\);/.test(SRC1150)
+      && /alias: \(typeof re\.alias === 'string' && re\.alias\.trim\(\)\) \? re\.alias\.trim\(\)\.slice\(0, 64\) : '',/.test(SRC1150), '');
+    ok('T-1150: the below-job-timeout sentence names the call-s own deadline, not a transport clamp',
+      /the ceiling that fired is this call-s own deadline/.test(SRC1150)
+      && !/the transport-s deadline on the shell row that/.test(SRC1150), '');
   }
 
 console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');

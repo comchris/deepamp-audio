@@ -45,8 +45,9 @@ checked rather than assumed:
    package's.** They resolve under `<home>/projects/audio-play-cordis/`. 152 such pointers were checked on
    2026-11-04 and every real one resolves there; the pre-change copies they name were never copied here, and this
    package deliberately does not carry the 182 MB of `artifacts/`. What does travel, because the suites read them with
-   a real `readFileSync`, is three files: the two captured engine pages under `artifacts/…/fixture/` and
-   `MODEL_PROVENANCE.md`.
+   a real `readFileSync`, is two files: `docs/MODELS_TABLE.md` and `MODEL_PROVENANCE.md` (dated note 2026-12-30: the
+   two captured engine pages left the tree on 2026-12-26, T-1134 - "we want to drop those" - and the host suite
+   builds its capability pages synthetically now).
 2. **Line numbers in a card are as of the card's date, and they point at the tree it was written in.** This copy
    introduced exactly one drift, in `lib/client.js`: +39 lines inserted after `:2297` (the T-718 settings carry) and +3
    at `:26097` (the overlay comment rewrite). So a client reference at or after `:2298` in a card older than
@@ -65,6 +66,10 @@ checked rather than assumed:
    look-workflow card. The operator ruled the renumber on 2026-11-07: those two topics are now **WM-20** (tempo) and
    **WM-21** (webamp) there. Cards older than that date keep the id they cited, and a reader following one
    should read the topic, not the number. **That tracker was retired on 2026-11-27 and is read by nothing in this package (`T-934`): a `WM-nn` in a card is a dated label, never a path to open.**
+
+> **Arrangement noted 2026-12-30 (pre-ship review):** below this head the cards run newest first from T-1151 down;
+> the historical block that follows (T-981 through T-1126) keeps its own oldest-first reading order and is kept
+> whole for that reason. The guides' "newest first" claim names the run above the block.
 
 ## The install row prints its sizes in stepped units, and never claims a state the engine has not reported (T-981)
 
@@ -220,6 +225,56 @@ Two diagnoses, two fixes. **DL:** the row's download button is a plain anchor, a
 
 **State: BUILT AND TESTED — live on a harness restart, which is the operator's press.**
 
+## Review batch B: the debug tool stops misrouting a mutating act as a read, STOP ends an armed fast-forward wait instead of resuming work after it, the panel-s first seed leaves in-flight jobs eligible, and six smaller panel/tool defects go with pins (T-1151) (2026-12-30 — under the standing review ruling: "can we do a code review to find issues like this - using a single subagent with same provider and model as you at a time, to review all files accordingly and also check for privacy leaks and other obvious errors we have to take a look at prior to shipping")
+
+The panel-and-tools chunk found one always-405 path: `endpoint_failures_clear` sat in the debug tool-s
+GET-shaped table, so every call rode as a query against a host gate that takes POST only - clearing
+failure verdicts was unreachable from the tool and described there as a read. It now rides as a body,
+the two description sentences say what the act is, and an unreachable refresh expression (the tool
+surface declares no such parameter) collapses to the empty string with a note naming where the host-s
+refresh path still lives. Two garbled config comments in the same file completed.
+
+The panel chunk's majors: STOP cleared the playback queue but left an armed fast-forward wait standing,
+so a row that settled after an explicit stop resumed playback on its own - the wait is now cleared with
+the queue and the ok-branch gates on the stopped flag, mirroring the discipline the toggle-off handler
+already carried. The first-fetch seed marked every existing row seen, including queued and running ones,
+so an agent job in flight when the panel mounted never auto-played with the toggle ON; only terminal
+rows are seeded now. Six minors ride along: the paused lane button-s title opened with the verb of the
+opposite press (RESUME now), the mirror cleanup removed listeners from one of two bound elements, the
+timeout alarm compared against a literal where every sibling names its constant, the fast-forward wait
+carried a field nothing reads, and one panel comment carried a node-address form (§8 item 10).
+
+Deferred by necessity and named here so they are not forgotten: carrying chunk identity through the
+playback-queue item shape (the T-1146 guard reads fields queue items never carry - masked today by the
+seen-dedupe, fixed in a dedicated pass), the halt verb-s read-then-dispatch race, the pump/requeue
+surgery batch from the lib 7000-14000 chunk, and the screenshot privacy decision (tracked PNGs carry
+real machine names and addresses; re-shooting against a mock registry is an operator call).
+
+Measured: host suite green at commit for batch A-s pins; ui_state green at commit for batch B-s six
+pins; full matrix RC=0 across every suite at commit.
+
+**State: BUILT AND PINS GREEN - client half live on a browser refresh; host half live on a harness restart, which is the operator's press.**
+
+## Review batch A: the tracked host half gives up its node-local paths and hardware figures, a re-staged voice stops double-counting bytes, the alias survives a restart, and the below-timeout sentence names its own deadline (T-1150) (2026-12-30 — under the standing review ruling: "can we do a code review to find issues like this - using a single subagent with same provider and model as you at a time, to review all files accordingly and also check for privacy leaks and other obvious errors we have to take a look at prior to shipping")
+
+The lib 1-7000 and 7000-14000 chunks reported the first privacy class in the tracked host half: a
+comment naming another node-s installed engine tree by its absolute path, a response field naming a
+node-local mount point, and a measured-facts comment carrying one node-s core count and memory total.
+All three now carry role words and point at LOCALHOSTS.md, per §8 item 10; a pin refuses the three
+literals from returning. Two state defects ride along: a re-staged voice added its new sample-s bytes
+to the running total without subtracting the entry it replaced (the total grew by both), and an
+operator-set endpoint alias was validated, stored and persisted but never restored, so every registered
+endpoint silently lost its display name on a harness restart - the restore path now carries it with the
+same shape gate, and loaded_models/loaded_at are stated as session reads beside it. The below-job-timeout
+refusal sentence blamed a transport clamp on a shell row that engine calls no longer ride; it now names
+the call-s own deadline (net legs carry genTimeoutMs, shell legs the plugin wall, T-1113/T-1114).
+
+Measured: host suite green at commit with three T-1150 pins; full matrix RC=0 across every suite at
+commit. The review-s remaining chunks (panel and tools, suites, tracked docs) reported separately and
+join the next batch under the same ruling.
+
+**State: BUILT AND PINS GREEN - live on a harness restart, which is the operator's press.**
+
 ## The first pre-ship review pass: twenty-four defects from two chunks fixed with pins; the grace watchdog stays open on its card (T-1149) (2026-12-30 — operator card tap, verbatim option: "Fix majors + mechanical now", behind the standing review instruction "can we do a code review to find issues like this - using a single subagent with same provider and model as you at a time, to review all files accordingly and also check for privacy leaks and other obvious errors we have to take a look at prior to shipping")
 
 Two review chunks reported (lib 14000-21000 and lib 21000-end; the remaining chunks run serially and
@@ -257,7 +312,7 @@ join later). Twenty-four fixes landed from them, each with a source pin where th
   model_capabilities wrong-method 405 through the logging notAllowed would have written a perf record
   on a refusal, which T-248a pins this verb against - the bare answer stays.
 
-Measured: host suite green at commit with the T-1149 pin block (ten pins across both chunks, plus the
+Measured: host suite green at commit with the T-1149 pin block (nine pins across both chunks, plus the
 two dated re-cuts and the engine_boot fixture re-cut whose boot-reply arithmetic keyed off the old
 eight-attempt flow); full matrix RC=0 across every suite at commit. Privacy pass over both ranges found
 no machine names, addresses, paths, credentials or transcripts beyond the one shape nit fixed above.
@@ -473,7 +528,7 @@ Item 69's source dive recorded two upstream candidates (no configured/loaded gua
 
 ## The agent tools move a primary endpoint's address through the same door as every other endpoint (T-1131) (2026-12-24 — operator's card answers on TODOS item 330, verbatim: "a but usable for all endpoints ? why just primary?" and "Build now — uniform door")
 
-The gap item 330 carried: the agent tools had no door for a primary endpoint's url/route — `set_endpoint` is verb-only, and the audio7 merge of 2026-12-23 worked around it with three non-atomic registry mutations (add → promote → remove). Non-primary slots already move via `endpoint_update`; the primary id was the hole — a 400 naming set_endpoint, pinned by T-198's two assertions.
+The gap item 330 carried: the agent tools had no door for a primary endpoint's url/route — `set_endpoint` is verb-only, and the lane-s primary CPU node merge of 2026-12-23 worked around it with three non-atomic registry mutations (add → promote → remove). Non-primary slots already move via `endpoint_update`; the primary id was the hole — a 400 naming set_endpoint, pinned by T-198's two assertions.
 
 **What changed.** The primary's address write moved into one shared seam in the host (`applyPrimaryAddress`): the guards (ONE URL IS ONE ENDPOINT against a registered url; the primary-lane row guard with its force escape and running-row honesty), the bookkeeping (the endpoints write, the capability-cache drop on a real url change, queued-row re-stamp, pump + save) and the event live there once. `set_endpoint` became a thin caller of it — same behaviour, same response shapes; `endpoint_update {"id":"primary","url"|"route":…}` now rides the same seam instead of refusing. Endpoint-row fields (backend, lanes, models_root, max_loaded_models, api_key) still refuse on the primary — it has no registry row to update — and the tool description names the new reach.
 
@@ -4332,7 +4387,7 @@ Copies before the change: `scratch/lib_client.js.bak_20261113_153155_pre_T822_re
 ## Built 2026-11-12 (Berlin) — T-817: the tree is committed in this package's own repository and tagged `v0.1.0` — local only, no push, nothing bumped
 
 1. The ask, verbatim: **"do 1 - but first- check if we need the single whale svg file"**, where option 1 was *commit the tree locally and tag `v0.1.0`*. The whale answer is T-816 item 9; it was answered before the commit was taken, and the file is in the commit.
-2. The repository as it was found: `deepamp-audio/.git` initialised **2026-11-07 06:46:36**, one commit — `d0938bd Initial commit`, author `Chris <45732225+comchris@users.noreply.github.com>` — carrying **only `LICENSE`**, one tracked file, a `.gitignore` with six patterns, and the remote `https://github.com/comchris/deepamp-audio.git`. Nothing written since that morning had ever been committed. The workspace line "there is no git repo anywhere in the tree" is true of every other project here; this one is the exception, and it has been one since the rename week.
+2. The repository as it was found: `deepamp-audio/.git` initialised **2026-11-07 06:46:36**, one commit — `d0938bd Initial commit`, author `the operator-s GitHub handle (its form lives in LOCALHOSTS.md §3)` — carrying **only `LICENSE`**, one tracked file, a `.gitignore` with six patterns, and the remote `the repository remote (LOCALHOSTS.md §3)`. Nothing written since that morning had ever been committed. The workspace line "there is no git repo anywhere in the tree" is true of every other project here; this one is the exception, and it has been one since the rename week.
 3. **The commit: `a4f5cd5` — "v0.1.0: the tree at the 2026-11-12 code freeze", 88 files, 19 047 364 bytes, 139 217 insertions.** It carries `lib/index.js`, `lib/client.js`, `tools/`, `cordis.patch.yml`, `package.json`, all 26 suites, the docs, and the two engine-page fixtures in their new home inside `tests/fixture/`. Largest members: `lib/client.js` 2 256 885 B, `tests/host.test.cjs` 1 905 522 B, `CHANGELOG.md` 1 724 124 B. **The tree at the tag holds 89 files** — those 88 plus the `LICENSE` the initial commit already carried — and `git ls-tree -r v0.1.0` reads back all **26** `*.test.cjs`, both fixtures, `.gitignore`, and **zero** paths under `scratch/`, `artifacts/` or `node_modules/`. That is the read that says a clone of this repository can run `npm test`.
 4. **The tag: annotated `v0.1.0`**, message `0.1.0 - code freeze 2026-11-12. 26 suites, 5853 assertions, 0 failures.`, pointing at `a4f5cd5` (read back with `git rev-list -n1 v0.1.0`).
 5. **Identity, named because a git host shows it:** this repository has no local and no global git identity configured, and the tag failed once for exactly that reason (`fatal: empty ident name (for <the-node-account@this-host>) not allowed` — the quoted error named the account and this machine's own name; both are in `LOCALHOSTS.md` §9). Both the commit and the tag carry the identity the repository's own first commit carries, passed per-command with `-c user.name` / `-c user.email`. **No config file was written.**
@@ -4346,7 +4401,7 @@ Copies before the change: `scratch/lib_client.js.bak_20261113_153155_pre_T822_re
 
 ## Built 2026-11-12 (Berlin) — T-816: the two engine-page fixtures the host suite reads move into the tests tree, because the package's own ignore rule made the package unrunnable from a clone — tests + docs
 
-1. What was found, while being asked whether one SVG file is needed. The package has a git repository: initialised **2026-11-07 06:46**, one commit (`d0938bd`) containing **only `LICENSE`**, one tracked file, a `.gitignore`, and a remote `https://github.com/comchris/deepamp-audio.git` that this environment cannot read (`git ls-remote` → `could not read Username for 'https://github.com'`). Checking what a freeze commit would carry is what exposed the rest of this card.
+1. What was found, while being asked whether one SVG file is needed. The package has a git repository: initialised **2026-11-07 06:46**, one commit (`d0938bd`) containing **only `LICENSE`**, one tracked file, a `.gitignore`, and a remote `the repository remote (LOCALHOSTS.md §3)` that this environment cannot read (`git ls-remote` → `could not read Username for 'https://github.com'`). Checking what a freeze commit would carry is what exposed the rest of this card.
 2. **The defect:** `.gitignore` line 4 excludes `artifacts/`, and the two captured engine index pages the host suite reads with a real `readFileSync` lived under it — `artifacts/t631_voice_capable_20261023/fixture/engine_index_20261023.html` (1 932 800 B) and `artifacts/t248a_capability_reader_20261007/fixture/engine_index_20261007.html` (1 672 292 B). This file's own rule said a copy that leaves them out fails. **A clone of this package could not run its own suites.**
 3. The diagnosis the operator asked for first, verbatim: **"diagnose if we should move the needed files somewhere else instead ?!? or clean fixtures folder from old data ? maybe - otherwise go with 1"**. Cleaning is nothing: each of those directories holds exactly one file, the one its suite reads — 1 932 800 B and 1 672 292 B, nothing stale. Moving is small: the two paths are named in **8 places, all inside `tests/host.test.cjs`**, and in no code (`lib/`, `tools/` name them nowhere). The card answer was the move.
 4. Built: `tests/fixture/` created; the two card-named directories moved whole with `mv -n`, so the capture each fixture came from is still named by the path that reads it; the 8 literals changed from `'..', 'artifacts', '<card>'` to `'fixture', '<card>'`; one dated comment at the first site says why the files sit with the tests now. `.gitignore` was **not** touched — `artifacts/` stays excluded, because that is what it means: dated run output.

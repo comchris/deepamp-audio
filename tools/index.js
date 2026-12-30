@@ -421,7 +421,8 @@ function statusTool715(audioPlay) {
       if (what === 'slot_models') return lane(audioPlay, 'endpoint_models', { method: 'POST', body: { fn: args.fn, id: args.id } }).then(laneAnswer715);
       // T-946: one list across the slots of a lane, each row naming the slots that declare it. This is the
       // read that answers "what can this fleet actually do", which no single slot's list can.
-      if (what === 'lane_models') return lane(audioPlay, 'get_models', { query: { fn: args.fn || 'tts', scope: 'all', refresh: args.refresh === true ? 'all' : '' } }).then(laneAnswer715);
+      // T-1151: the tool surface declares no refresh parameter; the host-s refresh path stays reachable by direct verb call.
+      if (what === 'lane_models') return lane(audioPlay, 'get_models', { query: { fn: args.fn || 'tts', scope: 'all', refresh: '' } }).then(laneAnswer715);
       if (what === 'job') return lane(audioPlay, 'job_status', { query: { job_id: args.job_id } }).then(laneAnswer715);
       if (what === 'models') return lane(audioPlay, 'models_audit', {}).then(laneAnswer715);
       if (what === 'storage') return lane(audioPlay, 'storage_status', {}).then(laneAnswer715);
@@ -687,7 +688,7 @@ function debugTool715(audioPlay) {
     'mix_audio', 'remux_video', 'wave_peaks', 'job_flags', 'log_tail', 'perf_stats', 'perf_tail',
     'endpoint_failures', 'endpoint_failures_clear'];
   var GET1103 = { wave_peaks: 1, job_flags: 1, log_tail: 1, perf_stats: 1, perf_tail: 1,
-    endpoint_failures: 1, endpoint_failures_clear: 1 };
+    endpoint_failures: 1 };   // T-1151: clearing verdicts is a mutating act - the host gate takes POST only
   return {
     name: 'audio_debug',
     description:
@@ -701,7 +702,7 @@ function debugTool715(audioPlay) {
       params: {
         type: 'object',
         description:
-          'The verb\'s own fields for this op, exactly as docs/VERBS.md documents them — sent as the query for the GET-shaped ops (wave_peaks, job_flags, log_tail, perf_stats, perf_tail, endpoint_failures, endpoint_failures_clear) and as the body for the rest.'
+          'The verb\'s own fields for this op, exactly as docs/VERBS.md documents them — sent as the query for the GET-shaped ops (wave_peaks, job_flags, log_tail, perf_stats, perf_tail, endpoint_failures) and as the body for the rest (endpoint_failures_clear among them: clearing verdicts is a mutating act).'
       }
     },
     output: jsonOut715(),
@@ -752,8 +753,8 @@ function apply(ctx, config) {
     voices: config.voices !== undefined ? config.voices : true,
     control: config.control !== undefined ? config.control : true,
     registry: config.registry !== undefined ? config.registry : true,
-    scene_guard: config.scene_guard !== undefined ? config.scene_guard : false,   // T-903: off unless a row declar
-    debug: config.debug !== undefined ? config.debug : false,                     // T-1103: the group is off unless declaredes it
+    scene_guard: config.scene_guard !== undefined ? config.scene_guard : false,   // T-903: off unless a row declares it
+    debug: config.debug !== undefined ? config.debug : false,                     // T-1103: the group is off unless declared
   };
   var installed = new Map();
   var maybeInstall = function (agent) {

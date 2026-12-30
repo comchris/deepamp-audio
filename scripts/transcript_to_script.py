@@ -239,7 +239,7 @@ def main():
     speakers = sorted({d["name"] for d in dialogue})
     print("speakers         : %s" % ", ".join(speakers))
     print("script size      : %d characters over %d lines (plugin DIALOGUE_TEXT_MAX 4000 for one take, "
-          "BATCH_LINE_MAX 4000 per line, MAX_DIALOGUE_SPEAKERS 4)" % (chars, len(dialogue)))
+          "BATCH_LINE_MAX 4000 per line, MAX_DIALOGUE_SPEAKERS 5)" % (chars, len(dialogue)))
     return 0
 
 

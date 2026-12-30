@@ -2531,8 +2531,8 @@ let shim_rt = null;
     !!state971 && /only the page this plugin answers|allowed origins:|EVERY PAGE/.test(String(state971.props.children)),
     state971 && state971.props.children);
   const hosts983 = r971a.filter(function (e983) { return e983.props && e983.props.className === 'audio-play-origin983-hosts'; }).pop();
-  // Host fixture neutralised 2026-12-06 (private-data sweep, item 38): the mock hosts_seen address was
-  // 192.168.31.99, on the fleet's real subnet. The suites' mock addresses route nowhere (10.0.0.x), so it
+  // Host fixture neutralised 2026-12-06 (private-data sweep, item 38): the mock hosts_seen address was an
+  // address on the fleet-s real subnet (its octets left with that sweep; dated note 2026-12-30 re-expressed them out). The suites' mock addresses route nowhere (10.0.0.x), so it
   // became 10.0.0.99 and this pin reads the new value. The pin asserts the row prints the Hosts this lane
   // answered, not any particular one — the address is fixture data, and the neutral form keeps it that way.
   check('T-983: the row says the Host is fenced too, names the address the listener reports, and prints the Hosts this lane has actually answered',
@@ -15649,6 +15649,30 @@ check('T-388 source: the navigation controls open the window with the same calls
       t204_byClass(t1062_back, 'audio-play-ep-lanes').map(ownText));
   }
 
+
+  // ── T-1151: review batch B - stop ends the fast-forward wait, seed is terminal-only, ────
+  // ── the mirror cleanup mirrors the bind, and the tool surface stops misrouting clear ──────
+  {
+    const SRCB1151 = require('fs').readFileSync(TARGET, 'utf8');
+    const SRCT1151 = require('fs').readFileSync(path.join(__dirname, '..', 'tools', 'index.js'), 'utf8');
+    check('T-1151: STOP clears an armed fast-forward wait and a stopped station does not resume on arrival',
+      /if \(ffWaitRef559\) ffWaitRef559\.current = null;   \/\/ T-1151/.test(SRCB1151)
+      && /wr559\.status === "ok" && !playStopped307\.current/.test(SRCB1151), '');
+    check('T-1151: the first-fetch seed marks only terminal rows seen',
+      /items\[s0\]\.status === "error" \|\| items\[s0\]\.status === "aborted"\)\) seen\[items\[s0\]\.id\] = 1;/.test(SRCB1151), '');
+    check('T-1151: the mirror cleanup removes the stream element-s listeners too',
+      /s397\.removeEventListener\("play", mirror\)/.test(SRCB1151), '');
+    check('T-1151: the paused lane button opens with RESUME, and the timeout alarm names its constant',
+      /\? \("RESUME: new jobs on the /.test(SRCB1151) && !/\? \("PAUSE: new jobs on the /.test(SRCB1151)
+      && /n > JOB_TIMEOUT_MAX766\) \? ALARM_RED/.test(SRCB1151) && !/n > 7200\) \? ALARM_RED/.test(SRCB1151), '');
+    check('T-1151: the fast-forward wait carries only the id it reads',
+      /ffWaitRef559\.current = \{ id: r559\.id \};/.test(SRCB1151) && !/from: \(rows\[at - 1\]/.test(SRCB1151), '');
+    check('T-1151: no node-address form survives in the panel comment, and the debug tool rides clear as a POST',
+      !/cpu2\.test/.test(SRCB1151)
+      && /endpoint_failures: 1 \};   \/\/ T-1151/.test(SRCT1151)
+      && !/endpoint_failures, endpoint_failures_clear\)/.test(SRCT1151)
+      && !/refresh: args\.refresh === true/.test(SRCT1151), '');
+  }
 
   console.log('\n=== ' + pass + ' pass, ' + fail + ' fail ===');
   process.exitCode = fail ? 1 : 0;
