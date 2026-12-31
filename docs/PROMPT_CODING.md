@@ -30,14 +30,17 @@ docs as PROMPT_... and point at it from AGENTS.md").
 
 ## 2. The commands
 
-1. `npm test` - 26 suites. They are **static-and-mock**: no engine is called, no audio is rendered, no server is
+1. `npm test` - 25 suites (26 until the matrix suite left with its subject, `CHANGELOG.md` T-1092). They are **static-and-mock**: no engine is called, no audio is rendered, no server is
    started, and no test writes into a real store. A green run says the code in this tree behaves as the suites
    describe; it says nothing about a live engine, and it is not the same thing as a test run on the audio lane.
 2. One suite: `node tests/<name>.test.cjs`. Run the affected suite while working, and the whole set before a chunk
    is called done.
-3. Two files outside `tests/` are read with a real `readFileSync` and are part of the package: `MODELS_TABLE.md` and
-   `MODEL_PROVENANCE.md` in this directory. A copy that leaves either out fails. Editing those two documents is a
-   code-adjacent change. (The two captured engine pages the host suite used to read at `tests/fixture/…` left the
+3. Three files outside `tests/` are read with a real `readFileSync` and are part of the package: `MODELS_TABLE.md`,
+   `MODEL_PROVENANCE.md` and `VERBS.md` in this directory — `tests/verb_contract.test.cjs` compares that file's table
+   rows against the routes it reads out of the host and fails when the two disagree (`CHANGELOG.md` T-893). A copy
+   that leaves any of the three out fails. Editing those documents is a code-adjacent change. (This line said two
+   until 2026-12-31 — the verb pin rode with T-893/T-900 and this doorway lagged it.)
+   (The two captured engine pages the host suite used to read at `tests/fixture/…` left the
    tree on 2026-12-26 — `CHANGELOG.md` T-1134, operator ruling: "we want to drop those"; the suite builds its
    capability pages synthetically now.)
 4. Full-run logs, pre-change copies and measured dumps go to `scratch/`. Never into the old working tree
